@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { useApp } from '../context/AppContext';
@@ -9,6 +9,7 @@ import { AppButton } from '../components/AppButton';
 import { PinModal } from '../components/PinModal';
 import { clearAllThreads } from '../storage/sqlite';
 import { clearKidPin, setKidPin } from '../utils/securePin';
+import { createSettingsStyles } from './SettingsScreen.styles';
 
 const APP_VERSION = '1.0.0';
 
@@ -21,7 +22,8 @@ export function SettingsScreen() {
     updateThemePreference,
     activeProfileId,
   } = useApp();
-  const { colors, typography, spacing, radii, metrics } = useTheme();
+  const theme = useTheme();
+  const styles = useMemo(() => createSettingsStyles(theme), [theme]);
 
   const [tapCount, setTapCount] = useState(0);
   const [pinModalVisible, setPinModalVisible] = useState(false);
@@ -65,29 +67,17 @@ export function SettingsScreen() {
 
   return (
     <ScreenContainer padded>
-      <ScrollView contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.xxl }}>
-        <Text style={[typography.headline, { color: colors.text }]}>Settings</Text>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <Text style={styles.headline}>Settings</Text>
 
-        <View
-          style={[
-            styles.section,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderWidth: metrics.borderWidth.hairline,
-              borderRadius: radii.lg,
-              padding: spacing.md,
-              gap: spacing.sm,
-            },
-          ]}
-        >
-          <Text style={[typography.subtitle, { color: colors.text }]}>Appearance</Text>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Appearance</Text>
           {activeProfileId === 'elder' ? (
-            <Text style={[typography.caption, { color: colors.warning }]}>
+            <Text style={styles.warningText}>
               Elder Mode enforces high-contrast palette and 1.35x typography.
             </Text>
           ) : null}
-          <View style={[styles.row, { gap: spacing.sm }]}>
+          <View style={styles.row}>
             {themeOptions.map((opt) => (
               <AppButton
                 key={opt.id}
@@ -100,21 +90,10 @@ export function SettingsScreen() {
           </View>
         </View>
 
-        <View
-          style={[
-            styles.toggleRow,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderWidth: metrics.borderWidth.hairline,
-              borderRadius: radii.lg,
-              padding: spacing.md,
-            },
-          ]}
-        >
+        <View style={styles.toggleRow}>
           <View style={styles.toggleText}>
-            <Text style={[typography.subtitle, { color: colors.text }]}>Anonymous Benchmarks</Text>
-            <Text style={[typography.caption, { color: colors.textSecondary }]}>
+            <Text style={styles.sectionTitle}>Anonymous Benchmarks</Text>
+            <Text style={styles.caption}>
               Strict opt-in (default OFF). Sends model ID, RAM bucket, tok/s, TTFT, and peak RAM
               only. Zero chats or identifiers.
             </Text>
@@ -124,25 +103,13 @@ export function SettingsScreen() {
             value={telemetryOptIn}
             onValueChange={updateTelemetryOptIn}
             accessibilityLabel="Anonymous benchmark telemetry toggle"
-            trackColor={{ false: colors.borderStrong, true: colors.primary }}
-            thumbColor={colors.surface}
+            trackColor={{ false: theme.colors.borderStrong, true: theme.colors.primary }}
+            thumbColor={theme.colors.surface}
           />
         </View>
 
-        <View
-          style={[
-            styles.section,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderWidth: metrics.borderWidth.hairline,
-              borderRadius: radii.lg,
-              padding: spacing.md,
-              gap: spacing.sm,
-            },
-          ]}
-        >
-          <Text style={[typography.subtitle, { color: colors.text }]}>Kid Mode Parent PIN</Text>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Kid Mode Parent PIN</Text>
           <AppButton title="Set / Update PIN" onPress={() => setPinModalVisible(true)} />
           <AppButton
             title="Clear Kid PIN"
@@ -154,21 +121,9 @@ export function SettingsScreen() {
           />
         </View>
 
-        <View
-          style={[
-            styles.section,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderWidth: metrics.borderWidth.hairline,
-              borderRadius: radii.lg,
-              padding: spacing.md,
-              gap: spacing.sm,
-            },
-          ]}
-        >
-          <Text style={[typography.subtitle, { color: colors.text }]}>Local Data</Text>
-          <Text style={[typography.caption, { color: colors.textSecondary }]}>
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Local Data</Text>
+          <Text style={styles.caption}>
             Cloud backups are disabled on Android and excluded per-file on iOS.
           </Text>
           <AppButton title="Clear Chat History" variant="danger" onPress={handleClearHistory} />
@@ -179,11 +134,9 @@ export function SettingsScreen() {
           accessibilityRole="button"
           accessibilityLabel={`App version ${APP_VERSION}`}
           onPress={handleVersionTap}
-          style={[styles.versionBox, { padding: spacing.md }]}
+          style={styles.versionBox}
         >
-          <Text style={[typography.caption, { color: colors.textSecondary, textAlign: 'center' }]}>
-            Vedok Offline AI v{APP_VERSION}
-          </Text>
+          <Text style={styles.versionText}>Vedok Offline AI v{APP_VERSION}</Text>
         </Pressable>
       </ScrollView>
 
@@ -196,28 +149,3 @@ export function SettingsScreen() {
     </ScreenContainer>
   );
 }
-
-const styles = StyleSheet.create({
-  section: {
-    width: '100%',
-  },
-  row: {
-    flexDirection: 'row',
-  },
-  flex: {
-    flex: 1,
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  toggleText: {
-    flex: 1,
-    gap: 4,
-  },
-  versionBox: {
-    alignItems: 'center',
-  },
-});

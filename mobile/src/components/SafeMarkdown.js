@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, StyleSheet } from 'react-native';
 import Markdown from 'react-native-marked';
 
 import { useTheme } from '../theme/ThemeProvider';
@@ -35,72 +35,24 @@ export function confirmAndOpenUrl(url) {
  * Every link tap is intercepted with an explicit user confirmation dialog.
  */
 export function SafeMarkdown({ content, isUser = false }) {
-  const { colors, typography, spacing } = useTheme();
+  const themeValue = useTheme();
 
   const handleLinkPress = useCallback((url) => {
     confirmAndOpenUrl(url);
   }, []);
 
-  const textColor = isUser ? colors.userBubbleText : colors.assistantBubbleText;
+  const styles = useMemo(() => createStyles(themeValue, isUser), [themeValue, isUser]);
 
-  const styles = useMemo(
-    () => ({
-      text: {
-        color: textColor,
-        ...typography.body,
-      },
-      h1: {
-        color: textColor,
-        ...typography.title,
-        marginBottom: spacing.xs,
-      },
-      h2: {
-        color: textColor,
-        ...typography.subtitle,
-        marginBottom: spacing.xs,
-      },
-      h3: {
-        color: textColor,
-        ...typography.bodyMedium,
-        marginBottom: spacing.xs,
-      },
-      link: {
-        color: isUser ? colors.userBubbleText : colors.primary,
-        textDecorationLine: 'underline',
-      },
-      codespan: {
-        backgroundColor: isUser ? colors.primaryPressed : colors.codeBackground,
-        color: isUser ? colors.userBubbleText : colors.codeText,
-        ...typography.mono,
-      },
-      code: {
-        backgroundColor: isUser ? colors.primaryPressed : colors.codeBackground,
-        padding: spacing.sm,
-      },
-      blockquote: {
-        borderLeftColor: colors.borderStrong,
-        backgroundColor: colors.surfaceAlt,
-        paddingHorizontal: spacing.md,
-        paddingVertical: spacing.xs,
-      },
-      li: {
-        color: textColor,
-        ...typography.body,
-      },
-    }),
-    [colors, typography, spacing, textColor, isUser],
-  );
-
-  const theme = useMemo(
+  const markdownTheme = useMemo(
     () => ({
       colors: {
-        code: isUser ? colors.primaryPressed : colors.codeBackground,
-        link: isUser ? colors.userBubbleText : colors.primary,
-        text: textColor,
-        border: colors.border,
+        code: isUser ? themeValue.colors.primaryPressed : themeValue.colors.codeBackground,
+        link: isUser ? themeValue.colors.userBubbleText : themeValue.colors.primary,
+        text: isUser ? themeValue.colors.userBubbleText : themeValue.colors.assistantBubbleText,
+        border: themeValue.colors.border,
       },
     }),
-    [colors, isUser, textColor],
+    [themeValue, isUser],
   );
 
   return (
@@ -108,8 +60,56 @@ export function SafeMarkdown({ content, isUser = false }) {
       value={String(content || '')}
       flatListProps={{ scrollEnabled: false }}
       styles={styles}
-      theme={theme}
+      theme={markdownTheme}
       onLinkPress={handleLinkPress}
     />
   );
 }
+
+const createStyles = (theme, isUser) => {
+  const textColor = isUser ? theme.colors.userBubbleText : theme.colors.assistantBubbleText;
+  return StyleSheet.create({
+    text: {
+      color: textColor,
+      ...theme.typography.body,
+    },
+    h1: {
+      color: textColor,
+      ...theme.typography.title,
+      marginBottom: theme.spacing.xs,
+    },
+    h2: {
+      color: textColor,
+      ...theme.typography.subtitle,
+      marginBottom: theme.spacing.xs,
+    },
+    h3: {
+      color: textColor,
+      ...theme.typography.bodyMedium,
+      marginBottom: theme.spacing.xs,
+    },
+    link: {
+      color: isUser ? theme.colors.userBubbleText : theme.colors.primary,
+      textDecorationLine: 'underline',
+    },
+    codespan: {
+      backgroundColor: isUser ? theme.colors.primaryPressed : theme.colors.codeBackground,
+      color: isUser ? theme.colors.userBubbleText : theme.colors.codeText,
+      ...theme.typography.mono,
+    },
+    code: {
+      backgroundColor: isUser ? theme.colors.primaryPressed : theme.colors.codeBackground,
+      padding: theme.spacing.sm,
+    },
+    blockquote: {
+      borderLeftColor: theme.colors.borderStrong,
+      backgroundColor: theme.colors.surfaceAlt,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+    },
+    li: {
+      color: textColor,
+      ...theme.typography.body,
+    },
+  });
+};

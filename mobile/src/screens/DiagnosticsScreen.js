@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { DEFAULT_KEY_ID } from '../config/pinnedKeys';
@@ -11,7 +11,8 @@ import { formatDurationMs, formatMb, formatTokPerSec } from '../utils/formatters
 
 export function DiagnosticsScreen() {
   const { diagnostics, refreshDiagnostics, deviceRamMb, telemetryOptIn } = useApp();
-  const { colors, typography, spacing, radii, metrics } = useTheme();
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [uploadStatus, setUploadStatus] = useState('');
 
   const rows = [
@@ -48,50 +49,27 @@ export function DiagnosticsScreen() {
 
   return (
     <ScreenContainer padded>
-      <ScrollView contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.xxl }}>
-        <View style={{ gap: spacing.xs }}>
-          <Text testID="diagnostics-title" style={[typography.headline, { color: colors.text }]}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <View style={styles.header}>
+          <Text testID="diagnostics-title" style={styles.headline}>
             FDE Diagnostics
           </Text>
-          <Text style={[typography.caption, { color: colors.textSecondary }]}>
+          <Text style={styles.caption}>
             Local runtime telemetry for benchmark validation. Zero prompt or message content is
             recorded.
           </Text>
         </View>
 
-        <View
-          testID="diagnostics-table"
-          style={[
-            styles.table,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderWidth: metrics.borderWidth.hairline,
-              borderRadius: radii.lg,
-              overflow: 'hidden',
-            },
-          ]}
-        >
+        <View testID="diagnostics-table" style={styles.table}>
           {rows.map(([label, value], idx) => (
-            <View
-              key={label}
-              style={[
-                styles.row,
-                {
-                  borderBottomColor: colors.border,
-                  borderBottomWidth: idx < rows.length - 1 ? metrics.borderWidth.hairline : 0,
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.sm,
-                },
-              ]}
-            >
-              <Text style={[typography.label, { color: colors.textSecondary }]}>{label}</Text>
-              <Text style={[typography.mono, { color: colors.text }]}>{value}</Text>
+            <View key={label} style={[styles.row, idx < rows.length - 1 && styles.rowBorder]}>
+              <Text style={styles.rowLabel}>{label}</Text>
+              <Text style={styles.rowValue}>{value}</Text>
             </View>
           ))}
         </View>
 
-        <View style={{ gap: spacing.sm }}>
+        <View style={styles.actions}>
           <AppButton
             testID="diagnostics-refresh-btn"
             title="Refresh Metrics"
@@ -103,23 +81,63 @@ export function DiagnosticsScreen() {
             disabled={!telemetryOptIn || !diagnostics.modelId || !diagnostics.lastTokensPerSec}
             onPress={handleUploadSnapshot}
           />
-          {uploadStatus ? (
-            <Text style={[typography.caption, { color: colors.primary }]}>{uploadStatus}</Text>
-          ) : null}
+          {uploadStatus ? <Text style={styles.statusText}>{uploadStatus}</Text> : null}
         </View>
       </ScrollView>
     </ScreenContainer>
   );
 }
 
-const styles = StyleSheet.create({
-  table: {
-    width: '100%',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-});
+const createStyles = (theme) =>
+  StyleSheet.create({
+    scrollContent: {
+      gap: theme.spacing.lg,
+      paddingBottom: theme.spacing.xxl,
+    },
+    header: {
+      gap: theme.spacing.xs,
+    },
+    headline: {
+      ...theme.typography.headline,
+      color: theme.colors.text,
+    },
+    caption: {
+      ...theme.typography.caption,
+      color: theme.colors.textSecondary,
+    },
+    table: {
+      width: '100%',
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.border,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      borderRadius: theme.radii.lg,
+      overflow: 'hidden',
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing.md,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+    },
+    rowBorder: {
+      borderBottomColor: theme.colors.border,
+      borderBottomWidth: theme.metrics.borderWidth.hairline,
+    },
+    rowLabel: {
+      ...theme.typography.label,
+      color: theme.colors.textSecondary,
+    },
+    rowValue: {
+      ...theme.typography.mono,
+      color: theme.colors.text,
+    },
+    actions: {
+      gap: theme.spacing.sm,
+    },
+    statusText: {
+      ...theme.typography.caption,
+      color: theme.colors.primary,
+    },
+  });

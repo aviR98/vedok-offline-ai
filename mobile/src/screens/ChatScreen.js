@@ -4,7 +4,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -28,6 +27,7 @@ import {
   packSearchService,
 } from '../services/PackSearchService';
 import { telemetryService } from '../services/TelemetryService';
+import { createChatStyles } from './ChatScreen.styles';
 
 function makeId(prefix) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -48,7 +48,8 @@ export function ChatScreen() {
     deviceRamMb,
     refreshDiagnostics,
   } = useApp();
-  const { colors, typography, spacing, radii, metrics, minTouchTarget } = useTheme();
+  const theme = useTheme();
+  const styles = useMemo(() => createChatStyles(theme), [theme]);
 
   const [threadId, setThreadId] = useState(null);
   const [messages, setMessages] = useState([]);
@@ -245,24 +246,10 @@ export function ChatScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
       >
-        <View
-          style={[
-            styles.navBar,
-            {
-              backgroundColor: colors.surface,
-              borderBottomColor: colors.border,
-              borderBottomWidth: metrics.borderWidth.hairline,
-              paddingHorizontal: spacing.md,
-              paddingVertical: spacing.sm,
-              gap: spacing.xs,
-            },
-          ]}
-        >
+        <View style={styles.navBar}>
           <View style={styles.navLeft}>
-            <Text style={[typography.label, { color: colors.primary }]}>
-              {activeProfile.shortLabel} · Offline
-            </Text>
-            <Text numberOfLines={1} style={[typography.caption, { color: colors.textSecondary }]}>
+            <Text style={styles.navTitle}>{activeProfile.shortLabel} · Offline</Text>
+            <Text numberOfLines={1} style={styles.navSubtitle}>
               {modelLoading
                 ? 'Loading model…'
                 : activeModel
@@ -270,73 +257,41 @@ export function ChatScreen() {
                   : 'No model installed'}
             </Text>
           </View>
-          <View style={[styles.navActions, { gap: spacing.xs }]}>
+          <View style={styles.navActions}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="New chat"
               onPress={handleNewChat}
-              style={[
-                styles.chipBtn,
-                {
-                  minHeight: minTouchTarget,
-                  paddingHorizontal: spacing.sm,
-                  borderRadius: radii.sm,
-                  backgroundColor: colors.surfaceAlt,
-                },
-              ]}
+              style={styles.chipBtn}
             >
-              <Text style={[typography.caption, { color: colors.text }]}>New</Text>
+              <Text style={styles.chipBtnText}>New</Text>
             </Pressable>
             <Pressable
               testID="chat-nav-models"
               accessibilityRole="button"
               accessibilityLabel="Models and Packs"
               onPress={() => router.push('/models')}
-              style={[
-                styles.chipBtn,
-                {
-                  minHeight: minTouchTarget,
-                  paddingHorizontal: spacing.sm,
-                  borderRadius: radii.sm,
-                  backgroundColor: colors.surfaceAlt,
-                },
-              ]}
+              style={styles.chipBtn}
             >
-              <Text style={[typography.caption, { color: colors.text }]}>Models</Text>
+              <Text style={styles.chipBtnText}>Models</Text>
             </Pressable>
             <Pressable
               testID="chat-nav-profiles"
               accessibilityRole="button"
               accessibilityLabel="Family Profiles"
               onPress={() => router.push('/profiles')}
-              style={[
-                styles.chipBtn,
-                {
-                  minHeight: minTouchTarget,
-                  paddingHorizontal: spacing.sm,
-                  borderRadius: radii.sm,
-                  backgroundColor: colors.surfaceAlt,
-                },
-              ]}
+              style={styles.chipBtn}
             >
-              <Text style={[typography.caption, { color: colors.text }]}>Profiles</Text>
+              <Text style={styles.chipBtnText}>Profiles</Text>
             </Pressable>
             <Pressable
               testID="chat-nav-settings"
               accessibilityRole="button"
               accessibilityLabel="Settings"
               onPress={() => router.push('/settings')}
-              style={[
-                styles.chipBtn,
-                {
-                  minHeight: minTouchTarget,
-                  paddingHorizontal: spacing.sm,
-                  borderRadius: radii.sm,
-                  backgroundColor: colors.surfaceAlt,
-                },
-              ]}
+              style={styles.chipBtn}
             >
-              <Text style={[typography.caption, { color: colors.text }]}>Settings</Text>
+              <Text style={styles.chipBtnText}>Settings</Text>
             </Pressable>
           </View>
         </View>
@@ -349,49 +304,21 @@ export function ChatScreen() {
           />
         ) : null}
 
-        {modelError ? (
-          <Text
-            style={[
-              typography.caption,
-              { color: colors.danger, paddingHorizontal: spacing.md, paddingTop: spacing.xs },
-            ]}
-          >
-            {modelError}
-          </Text>
-        ) : null}
+        {modelError ? <Text style={styles.modelError}>{modelError}</Text> : null}
 
         {installedPacks.length > 0 ? (
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             style={styles.strip}
-            contentContainerStyle={{
-              paddingHorizontal: spacing.md,
-              paddingVertical: spacing.xs,
-              gap: spacing.xs,
-            }}
+            contentContainerStyle={styles.packStripContent}
           >
             <Pressable
               accessibilityRole="button"
               onPress={() => setActivePackId(null)}
-              style={[
-                styles.packChip,
-                {
-                  backgroundColor: !activePackId ? colors.primarySoft : colors.surfaceAlt,
-                  borderColor: !activePackId ? colors.primary : colors.border,
-                  borderWidth: metrics.borderWidth.hairline,
-                  borderRadius: radii.pill,
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.xs,
-                },
-              ]}
+              style={[styles.packChip, !activePackId && styles.packChipActive]}
             >
-              <Text
-                style={[
-                  typography.caption,
-                  { color: !activePackId ? colors.primary : colors.text },
-                ]}
-              >
+              <Text style={[styles.packChipText, !activePackId && styles.packChipTextActive]}>
                 No Pack
               </Text>
             </Pressable>
@@ -402,21 +329,9 @@ export function ChatScreen() {
                   key={pack.id}
                   accessibilityRole="button"
                   onPress={() => setActivePackId(pack.id)}
-                  style={[
-                    styles.packChip,
-                    {
-                      backgroundColor: selected ? colors.primarySoft : colors.surfaceAlt,
-                      borderColor: selected ? colors.primary : colors.border,
-                      borderWidth: metrics.borderWidth.hairline,
-                      borderRadius: radii.pill,
-                      paddingHorizontal: spacing.md,
-                      paddingVertical: spacing.xs,
-                    },
-                  ]}
+                  style={[styles.packChip, selected && styles.packChipActive]}
                 >
-                  <Text
-                    style={[typography.caption, { color: selected ? colors.primary : colors.text }]}
-                  >
+                  <Text style={[styles.packChipText, selected && styles.packChipTextActive]}>
                     {pack.title}
                   </Text>
                 </Pressable>
@@ -427,13 +342,11 @@ export function ChatScreen() {
 
         <View style={styles.flex}>
           {messages.length === 0 ? (
-            <View style={[styles.emptyState, { padding: spacing.xl, gap: spacing.md }]}>
-              <Text style={[typography.title, { color: colors.text, textAlign: 'center' }]}>
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyTitle}>
                 {activeModel ? 'Ready offline' : 'No offline model yet'}
               </Text>
-              <Text
-                style={[typography.bodySmall, { color: colors.textSecondary, textAlign: 'center' }]}
-              >
+              <Text style={styles.emptyBody}>
                 {activeModel
                   ? activeProfile.description
                   : 'Install a verified model once, then chat completely offline.'}
@@ -452,35 +365,18 @@ export function ChatScreen() {
               renderItem={renderItem}
               keyExtractor={(item) => item.id}
               estimatedItemSize={96}
-              contentContainerStyle={{ paddingVertical: spacing.md }}
+              contentContainerStyle={styles.listContent}
             />
           )}
         </View>
 
-        {statusNote ? (
-          <Text
-            style={[
-              typography.caption,
-              {
-                color: colors.textSecondary,
-                paddingHorizontal: spacing.md,
-                paddingBottom: spacing.xs,
-              },
-            ]}
-          >
-            {statusNote}
-          </Text>
-        ) : null}
+        {statusNote ? <Text style={styles.statusNote}>{statusNote}</Text> : null}
 
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.strip}
-          contentContainerStyle={{
-            paddingHorizontal: spacing.md,
-            paddingBottom: spacing.xs,
-            gap: spacing.xs,
-          }}
+          contentContainerStyle={styles.quickStripContent}
         >
           {activeProfile.quickActions.map((action) => (
             <Pressable
@@ -488,36 +384,14 @@ export function ChatScreen() {
               testID={`chat-quick-action-${action.id}`}
               accessibilityRole="button"
               onPress={() => setInput(action.prompt)}
-              style={[
-                styles.quickChip,
-                {
-                  minHeight: minTouchTarget,
-                  backgroundColor: colors.accentSoft,
-                  borderColor: colors.accent,
-                  borderWidth: metrics.borderWidth.hairline,
-                  borderRadius: radii.pill,
-                  paddingHorizontal: spacing.md,
-                  justifyContent: 'center',
-                },
-              ]}
+              style={styles.quickChip}
             >
-              <Text style={[typography.caption, { color: colors.accent }]}>{action.label}</Text>
+              <Text style={styles.quickChipText}>{action.label}</Text>
             </Pressable>
           ))}
         </ScrollView>
 
-        <View
-          style={[
-            styles.composer,
-            {
-              backgroundColor: colors.surface,
-              borderTopColor: colors.border,
-              borderTopWidth: metrics.borderWidth.hairline,
-              padding: spacing.sm,
-              gap: spacing.sm,
-            },
-          ]}
-        >
+        <View style={styles.composer}>
           <TextInput
             testID="chat-input"
             value={input}
@@ -527,23 +401,10 @@ export function ChatScreen() {
                 ? 'Type a question or paste an SMS…'
                 : 'Ask Vedok offline…'
             }
-            placeholderTextColor={colors.textSecondary}
+            placeholderTextColor={theme.colors.textSecondary}
             multiline
             accessibilityLabel="Chat message input"
-            style={[
-              styles.input,
-              typography.body,
-              {
-                minHeight: minTouchTarget,
-                color: colors.text,
-                backgroundColor: colors.surfaceAlt,
-                borderColor: colors.border,
-                borderWidth: metrics.borderWidth.hairline,
-                borderRadius: radii.md,
-                paddingHorizontal: spacing.md,
-                paddingVertical: spacing.sm,
-              },
-            ]}
+            style={styles.input}
           />
           {generating ? (
             <AppButton testID="chat-stop-btn" title="Stop" variant="danger" onPress={handleStop} />
@@ -555,45 +416,3 @@ export function ChatScreen() {
     </ScreenContainer>
   );
 }
-
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-  },
-  navBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  navLeft: {
-    flex: 1,
-  },
-  navActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  chipBtn: {
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  strip: {
-    flexGrow: 0,
-  },
-  packChip: {
-    justifyContent: 'center',
-  },
-  quickChip: {},
-  emptyState: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  composer: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-  },
-  input: {
-    flex: 1,
-    maxHeight: 120,
-  },
-});

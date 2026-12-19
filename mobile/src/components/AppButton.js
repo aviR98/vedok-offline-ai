@@ -1,7 +1,9 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
 import { useTheme } from '../theme/ThemeProvider';
+
+const VALID_VARIANTS = new Set(['primary', 'secondary', 'danger', 'ghost']);
 
 export function AppButton({
   title,
@@ -13,39 +15,16 @@ export function AppButton({
   testID,
   style,
 }) {
-  const { colors, typography, spacing, radii, minTouchTarget, metrics } = useTheme();
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
+  const variantKey = VALID_VARIANTS.has(variant) ? variant : 'primary';
 
-  const palette = {
-    primary: {
-      bg: colors.primary,
-      pressed: colors.primaryPressed,
-      text: colors.textInverse,
-      border: colors.primary,
-    },
-    secondary: {
-      bg: colors.surface,
-      pressed: colors.surfaceAlt,
-      text: colors.text,
-      border: colors.borderStrong,
-    },
-    danger: {
-      bg: colors.danger,
-      pressed: colors.danger,
-      text: colors.textInverse,
-      border: colors.danger,
-    },
-    ghost: {
-      bg: 'transparent',
-      pressed: colors.surfaceAlt,
-      text: colors.primary,
-      border: 'transparent',
-    },
-  }[variant] || {
-    bg: colors.primary,
-    pressed: colors.primaryPressed,
-    text: colors.textInverse,
-    border: colors.primary,
-  };
+  const indicatorColor =
+    variantKey === 'secondary'
+      ? theme.colors.text
+      : variantKey === 'ghost'
+        ? theme.colors.primary
+        : theme.colors.textInverse;
 
   return (
     <Pressable
@@ -57,33 +36,78 @@ export function AppButton({
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        {
-          minHeight: minTouchTarget,
-          borderRadius: radii.md,
-          paddingHorizontal: spacing.lg,
-          paddingVertical: spacing.sm,
-          borderWidth: variant === 'ghost' ? 0 : metrics.borderWidth.hairline,
-          borderColor: palette.border,
-          backgroundColor: pressed ? palette.pressed : palette.bg,
-          opacity: disabled ? 0.5 : 1,
-        },
+        styles[variantKey],
+        pressed && styles[`${variantKey}Pressed`],
+        disabled && styles.disabled,
         style,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color={palette.text} />
+        <ActivityIndicator color={indicatorColor} />
       ) : (
-        <Text style={[typography.bodyMedium, { color: palette.text, textAlign: 'center' }]}>
-          {title}
-        </Text>
+        <Text style={[styles.label, styles[`${variantKey}Label`]]}>{title}</Text>
       )}
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  button: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});
+const createStyles = (theme) =>
+  StyleSheet.create({
+    button: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: theme.minTouchTarget,
+      borderRadius: theme.radii.md,
+      paddingHorizontal: theme.spacing.lg,
+      paddingVertical: theme.spacing.sm,
+      borderWidth: theme.metrics.borderWidth.hairline,
+    },
+    disabled: {
+      opacity: 0.5,
+    },
+    primary: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
+    },
+    primaryPressed: {
+      backgroundColor: theme.colors.primaryPressed,
+    },
+    secondary: {
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.borderStrong,
+    },
+    secondaryPressed: {
+      backgroundColor: theme.colors.surfaceAlt,
+    },
+    danger: {
+      backgroundColor: theme.colors.danger,
+      borderColor: theme.colors.danger,
+    },
+    dangerPressed: {
+      backgroundColor: theme.colors.danger,
+    },
+    ghost: {
+      backgroundColor: 'transparent',
+      borderColor: 'transparent',
+      borderWidth: 0,
+    },
+    ghostPressed: {
+      backgroundColor: theme.colors.surfaceAlt,
+    },
+    label: {
+      ...theme.typography.bodyMedium,
+      textAlign: 'center',
+    },
+    primaryLabel: {
+      color: theme.colors.textInverse,
+    },
+    secondaryLabel: {
+      color: theme.colors.text,
+    },
+    dangerLabel: {
+      color: theme.colors.textInverse,
+    },
+    ghostLabel: {
+      color: theme.colors.primary,
+    },
+  });

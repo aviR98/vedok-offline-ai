@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { PROFILE_IDS, PROFILE_LIST } from '../config/profiles';
@@ -11,7 +11,8 @@ import { getPinLockoutStatus, hasKidPin, setKidPin, verifyKidPin } from '../util
 
 export function ProfilesScreen() {
   const { activeProfileId, switchProfile } = useApp();
-  const { colors, typography, spacing, radii, metrics } = useTheme();
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   const [pinModal, setPinModal] = useState({
     visible: false,
@@ -78,16 +79,16 @@ export function ProfilesScreen() {
 
   return (
     <ScreenContainer padded>
-      <ScrollView contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.xxl }}>
-        <View style={{ gap: spacing.xs }}>
-          <Text style={[typography.headline, { color: colors.text }]}>Family Profiles</Text>
-          <Text style={[typography.bodySmall, { color: colors.textSecondary }]}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <View style={styles.header}>
+          <Text style={styles.headline}>Family Profiles</Text>
+          <Text style={styles.subtitle}>
             Tailor font size, contrast, safety prompt, and quick actions per family member.
           </Text>
         </View>
 
         {notice ? (
-          <Text testID="profiles-notice" style={[typography.label, { color: colors.primary }]}>
+          <Text testID="profiles-notice" style={styles.notice}>
             {notice}
           </Text>
         ) : null}
@@ -98,37 +99,18 @@ export function ProfilesScreen() {
             <View
               key={profile.id}
               testID={`profile-card-${profile.id}`}
-              style={[
-                styles.card,
-                {
-                  backgroundColor: colors.surface,
-                  borderColor: active ? colors.primary : colors.border,
-                  borderWidth: active ? metrics.borderWidth.emphasis : metrics.borderWidth.hairline,
-                  borderRadius: radii.lg,
-                  padding: spacing.lg,
-                  gap: spacing.sm,
-                },
-              ]}
+              style={[styles.card, active && styles.cardActive]}
             >
               <View style={styles.rowBetween}>
-                <Text style={[typography.title, { color: colors.text }]}>{profile.label}</Text>
+                <Text style={styles.cardTitle}>{profile.label}</Text>
                 {active ? (
-                  <View
-                    style={{
-                      backgroundColor: colors.primarySoft,
-                      borderRadius: radii.pill,
-                      paddingHorizontal: spacing.sm,
-                      paddingVertical: spacing.xs,
-                    }}
-                  >
-                    <Text style={[typography.caption, { color: colors.primary }]}>Active</Text>
+                  <View style={styles.badge}>
+                    <Text style={styles.badgeText}>Active</Text>
                   </View>
                 ) : null}
               </View>
-              <Text style={[typography.bodySmall, { color: colors.textSecondary }]}>
-                {profile.description}
-              </Text>
-              <Text style={[typography.caption, { color: colors.textSecondary }]}>
+              <Text style={styles.cardBody}>{profile.description}</Text>
+              <Text style={styles.cardMeta}>
                 Font scale: {profile.fontScale}x ·{' '}
                 {profile.forceHighContrast ? 'High contrast' : 'Standard contrast'}
                 {profile.requiresPinToExit ? ' · PIN-locked exit' : ''}
@@ -158,13 +140,65 @@ export function ProfilesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    width: '100%',
-  },
-  rowBetween: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-});
+const createStyles = (theme) =>
+  StyleSheet.create({
+    scrollContent: {
+      gap: theme.spacing.lg,
+      paddingBottom: theme.spacing.xxl,
+    },
+    header: {
+      gap: theme.spacing.xs,
+    },
+    headline: {
+      ...theme.typography.headline,
+      color: theme.colors.text,
+    },
+    subtitle: {
+      ...theme.typography.bodySmall,
+      color: theme.colors.textSecondary,
+    },
+    notice: {
+      ...theme.typography.label,
+      color: theme.colors.primary,
+    },
+    card: {
+      width: '100%',
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.border,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      borderRadius: theme.radii.lg,
+      padding: theme.spacing.lg,
+      gap: theme.spacing.sm,
+    },
+    cardActive: {
+      borderColor: theme.colors.primary,
+      borderWidth: theme.metrics.borderWidth.emphasis,
+    },
+    rowBetween: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    cardTitle: {
+      ...theme.typography.title,
+      color: theme.colors.text,
+    },
+    badge: {
+      backgroundColor: theme.colors.primarySoft,
+      borderRadius: theme.radii.pill,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xs,
+    },
+    badgeText: {
+      ...theme.typography.caption,
+      color: theme.colors.primary,
+    },
+    cardBody: {
+      ...theme.typography.bodySmall,
+      color: theme.colors.textSecondary,
+    },
+    cardMeta: {
+      ...theme.typography.caption,
+      color: theme.colors.textSecondary,
+    },
+  });

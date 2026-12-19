@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { useTheme } from '../theme/ThemeProvider';
@@ -6,7 +6,8 @@ import { formatLockoutRemaining } from '../utils/formatters';
 import { AppButton } from './AppButton';
 
 function PinModalBody({ mode, onClose, onSubmit, title, subtitle, initialLockoutMs }) {
-  const { colors, typography, spacing, radii, metrics, minTouchTarget } = useTheme();
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const [pin, setPin] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -49,25 +50,12 @@ function PinModalBody({ mode, onClose, onSubmit, title, subtitle, initialLockout
   };
 
   return (
-    <View style={[styles.backdrop, { backgroundColor: colors.scrim, padding: spacing.lg }]}>
-      <View
-        testID="pin-modal-card"
-        style={[
-          styles.card,
-          {
-            backgroundColor: colors.surfaceElevated,
-            borderColor: colors.borderStrong,
-            borderWidth: metrics.borderWidth.hairline,
-            borderRadius: radii.lg,
-            padding: spacing.xl,
-            gap: spacing.md,
-          },
-        ]}
-      >
-        <Text testID="pin-modal-title" style={[typography.title, { color: colors.text }]}>
+    <View style={styles.backdrop}>
+      <View testID="pin-modal-card" style={styles.card}>
+        <Text testID="pin-modal-title" style={styles.title}>
           {title || (mode === 'setup' ? 'Set Parent PIN' : 'Enter Parent PIN')}
         </Text>
-        <Text style={[typography.bodySmall, { color: colors.textSecondary }]}>
+        <Text style={styles.subtitle}>
           {subtitle ||
             (mode === 'setup'
               ? 'Choose a 4–8 digit PIN stored securely on this device to exit Kid Mode.'
@@ -79,38 +67,21 @@ function PinModalBody({ mode, onClose, onSubmit, title, subtitle, initialLockout
           value={pin}
           onChangeText={(val) => setPin(val.replace(/[^0-9]/g, '').slice(0, 8))}
           placeholder="4–8 digits"
-          placeholderTextColor={colors.textSecondary}
+          placeholderTextColor={theme.colors.textSecondary}
           keyboardType="number-pad"
           secureTextEntry
           editable={remainingMs <= 0 && !busy}
           accessibilityLabel="Parent PIN input"
-          style={[
-            styles.input,
-            typography.title,
-            {
-              minHeight: minTouchTarget,
-              color: colors.text,
-              backgroundColor: colors.surfaceAlt,
-              borderColor: error ? colors.danger : colors.borderStrong,
-              borderWidth: metrics.borderWidth.hairline,
-              borderRadius: radii.md,
-              paddingHorizontal: spacing.md,
-              textAlign: 'center',
-            },
-          ]}
+          style={[styles.input, Boolean(error) && styles.inputError]}
         />
 
         {remainingMs > 0 ? (
-          <Text style={[typography.label, { color: colors.danger, textAlign: 'center' }]}>
-            Locked for {formatLockoutRemaining(remainingMs)}
-          </Text>
+          <Text style={styles.errorText}>Locked for {formatLockoutRemaining(remainingMs)}</Text>
         ) : error ? (
-          <Text style={[typography.label, { color: colors.danger, textAlign: 'center' }]}>
-            {error}
-          </Text>
+          <Text style={styles.errorText}>{error}</Text>
         ) : null}
 
-        <View style={[styles.actions, { gap: spacing.sm }]}>
+        <View style={styles.actions}>
           <AppButton
             testID="pin-modal-cancel"
             title="Cancel"
@@ -159,23 +130,58 @@ export function PinModal({
   );
 }
 
-const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  card: {
-    width: '100%',
-    maxWidth: 400,
-  },
-  input: {
-    letterSpacing: 6,
-  },
-  actions: {
-    flexDirection: 'row',
-  },
-  flexBtn: {
-    flex: 1,
-  },
-});
+const createStyles = (theme) =>
+  StyleSheet.create({
+    backdrop: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: theme.colors.scrim,
+      padding: theme.spacing.lg,
+    },
+    card: {
+      width: '100%',
+      maxWidth: 400,
+      backgroundColor: theme.colors.surfaceElevated,
+      borderColor: theme.colors.borderStrong,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      borderRadius: theme.radii.lg,
+      padding: theme.spacing.xl,
+      gap: theme.spacing.md,
+    },
+    title: {
+      ...theme.typography.title,
+      color: theme.colors.text,
+    },
+    subtitle: {
+      ...theme.typography.bodySmall,
+      color: theme.colors.textSecondary,
+    },
+    input: {
+      ...theme.typography.title,
+      letterSpacing: 6,
+      minHeight: theme.minTouchTarget,
+      color: theme.colors.text,
+      backgroundColor: theme.colors.surfaceAlt,
+      borderColor: theme.colors.borderStrong,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      borderRadius: theme.radii.md,
+      paddingHorizontal: theme.spacing.md,
+      textAlign: 'center',
+    },
+    inputError: {
+      borderColor: theme.colors.danger,
+    },
+    errorText: {
+      ...theme.typography.label,
+      color: theme.colors.danger,
+      textAlign: 'center',
+    },
+    actions: {
+      flexDirection: 'row',
+      gap: theme.spacing.sm,
+    },
+    flexBtn: {
+      flex: 1,
+    },
+  });

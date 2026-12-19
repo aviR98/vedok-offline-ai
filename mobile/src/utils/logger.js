@@ -31,9 +31,11 @@ const isDev = typeof __DEV__ !== 'undefined' ? __DEV__ : process.env.NODE_ENV !=
 
 export const logger = Object.freeze({
   debug(tag, meta) {
+    // eslint-disable-next-line no-console
     if (isDev) console.debug(`[${tag}]`, meta !== undefined ? sanitize(meta) : '');
   },
   info(tag, meta) {
+    // eslint-disable-next-line no-console
     if (isDev) console.info(`[${tag}]`, meta !== undefined ? sanitize(meta) : '');
   },
   warn(tag, meta) {

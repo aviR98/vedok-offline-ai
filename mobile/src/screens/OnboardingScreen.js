@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { ScrollView, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { useApp } from '../context/AppContext';
@@ -10,6 +10,7 @@ import { fetchSignedManifest, getCachedManifest } from '../services/CatalogServi
 import { modelDownloader } from '../services/ModelDownloader';
 import { recommendOnboardingTiers } from '../utils/deviceGuard';
 import { formatBytes, formatMb } from '../utils/formatters';
+import { createOnboardingStyles } from './OnboardingScreen.styles';
 
 export function OnboardingScreen() {
   const router = useRouter();
@@ -20,13 +21,17 @@ export function OnboardingScreen() {
     refreshLocalState,
     ensureActiveModelLoaded,
   } = useApp();
-  const { colors, typography, spacing, radii, metrics } = useTheme();
+  const theme = useTheme();
+  const styles = useMemo(() => createOnboardingStyles(theme), [theme]);
 
   const [manifest, setManifest] = useState(() => getCachedManifest());
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [downloadingId, setDownloadingId] = useState(null);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState(null);
+
+  const progressPct = Math.min(100, Math.max(0, Math.round(progress * 100)));
+  const progressFillWidth = useMemo(() => ({ width: `${progressPct}%` }), [progressPct]);
 
   const recommendations = useMemo(
     () => recommendOnboardingTiers(manifest?.payload?.models || [], deviceRamMb),
@@ -70,61 +75,25 @@ export function OnboardingScreen() {
     if (!model) return null;
     const isBusy = downloadingId === model.id;
     return (
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: colors.surface,
-            borderColor: colors.borderStrong,
-            borderWidth: metrics.borderWidth.hairline,
-            borderRadius: radii.lg,
-            padding: spacing.lg,
-            gap: spacing.sm,
-          },
-        ]}
-      >
+      <View style={styles.card}>
         <View style={styles.cardHeader}>
-          <Text style={[typography.subtitle, { color: colors.text }]}>{title}</Text>
-          <View
-            style={[
-              styles.badge,
-              {
-                backgroundColor: colors.primarySoft,
-                borderRadius: radii.pill,
-                paddingHorizontal: spacing.sm,
-                paddingVertical: spacing.xs,
-              },
-            ]}
-          >
-            <Text style={[typography.caption, { color: colors.primary }]}>{badgeLabel}</Text>
+          <Text style={styles.cardTitle}>{title}</Text>
+          <View style={styles.badge}>
+            <Text style={styles.badgeText}>{badgeLabel}</Text>
           </View>
         </View>
-        <Text style={[typography.bodySmall, { color: colors.textSecondary }]}>{tagline}</Text>
-        <Text style={[typography.caption, { color: colors.textSecondary }]}>
+        <Text style={styles.cardBody}>{tagline}</Text>
+        <Text style={styles.cardMeta}>
           Download size: {formatBytes(model.size_bytes)} · Memory needed: ~
           {formatMb(model.estimated_ram_mb)}
         </Text>
         {isBusy && (
-          <View
-            style={[
-              styles.progressTrack,
-              { backgroundColor: colors.surfaceAlt, borderRadius: radii.pill },
-            ]}
-          >
-            <View
-              style={[
-                styles.progressFill,
-                {
-                  width: `${Math.min(100, Math.round(progress * 100))}%`,
-                  backgroundColor: colors.primary,
-                  borderRadius: radii.pill,
-                },
-              ]}
-            />
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, progressFillWidth]} />
           </View>
         )}
         <AppButton
-          title={isBusy ? `Downloading ${Math.round(progress * 100)}%` : `Choose ${title}`}
+          title={isBusy ? `Downloading ${progressPct}%` : `Choose ${title}`}
           loading={isBusy}
           disabled={Boolean(downloadingId) && !isBusy}
           onPress={() => handleDownloadChoice(model)}
@@ -135,53 +104,22 @@ export function OnboardingScreen() {
 
   return (
     <ScreenContainer padded>
-      <ScrollView
-        contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.xxl }}
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={{ gap: spacing.sm }}>
-          <Text style={[typography.display, { color: colors.text }]}>
-            Private AI, on your phone
-          </Text>
-          <Text style={[typography.body, { color: colors.textSecondary }]}>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <Text style={styles.display}>Private AI, on your phone</Text>
+          <Text style={styles.body}>
             No accounts, no cloud chats, works in airplane mode once one brain is saved on your
             device.
           </Text>
-          <View
-            testID="onboarding-ram-banner"
-            style={[
-              styles.pill,
-              {
-                backgroundColor: colors.primarySoft,
-                borderRadius: radii.md,
-                padding: spacing.md,
-              },
-            ]}
-          >
-            <Text style={[typography.label, { color: colors.primary }]}>
-              Detected phone memory: {formatMb(deviceRamMb)}
-            </Text>
+          <View testID="onboarding-ram-banner" style={styles.ramBanner}>
+            <Text style={styles.ramText}>Detected phone memory: {formatMb(deviceRamMb)}</Text>
           </View>
         </View>
 
         {!manifest ? (
-          <View
-            style={[
-              styles.card,
-              {
-                backgroundColor: colors.surface,
-                borderColor: colors.border,
-                borderWidth: metrics.borderWidth.hairline,
-                borderRadius: radii.lg,
-                padding: spacing.lg,
-                gap: spacing.md,
-              },
-            ]}
-          >
-            <Text style={[typography.subtitle, { color: colors.text }]}>
-              Find your best offline assistant
-            </Text>
-            <Text style={[typography.bodySmall, { color: colors.textSecondary }]}>
+          <View style={styles.promptCard}>
+            <Text style={styles.cardTitle}>Find your best offline assistant</Text>
+            <Text style={styles.cardBody}>
               We verify a signed list of free models so you only see options safe for your phone.
             </Text>
             <AppButton
@@ -192,7 +130,7 @@ export function OnboardingScreen() {
             />
           </View>
         ) : (
-          <View style={{ gap: spacing.md }}>
+          <View style={styles.choicesGroup}>
             {renderChoiceCard(
               'Fast & Light',
               'Snappy replies and gentle on battery. Best for quick everyday answers.',
@@ -210,23 +148,10 @@ export function OnboardingScreen() {
           </View>
         )}
 
-        <View
-          style={[
-            styles.toggleRow,
-            {
-              backgroundColor: colors.surface,
-              borderColor: colors.border,
-              borderWidth: metrics.borderWidth.hairline,
-              borderRadius: radii.md,
-              padding: spacing.md,
-            },
-          ]}
-        >
+        <View style={styles.toggleRow}>
           <View style={styles.toggleText}>
-            <Text style={[typography.label, { color: colors.text }]}>
-              Share anonymous speed numbers
-            </Text>
-            <Text style={[typography.caption, { color: colors.textSecondary }]}>
+            <Text style={styles.toggleLabel}>Share anonymous speed numbers</Text>
+            <Text style={styles.toggleCaption}>
               Optional (off by default). Never shares chats, prompts, or personal info.
             </Text>
           </View>
@@ -235,14 +160,14 @@ export function OnboardingScreen() {
             value={telemetryOptIn}
             onValueChange={updateTelemetryOptIn}
             accessibilityLabel="Share anonymous speed numbers"
-            trackColor={{ false: colors.borderStrong, true: colors.primary }}
-            thumbColor={colors.surface}
+            trackColor={{ false: theme.colors.borderStrong, true: theme.colors.primary }}
+            thumbColor={theme.colors.surface}
           />
         </View>
 
-        {error ? <Text style={[typography.label, { color: colors.danger }]}>{error}</Text> : null}
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
-        <View style={{ gap: spacing.sm }}>
+        <View style={styles.footerActions}>
           <AppButton
             title="Browse All Models & Packs"
             variant="secondary"
@@ -259,34 +184,3 @@ export function OnboardingScreen() {
     </ScreenContainer>
   );
 }
-
-const styles = StyleSheet.create({
-  card: {
-    width: '100%',
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  badge: {},
-  pill: {},
-  progressTrack: {
-    height: 8,
-    overflow: 'hidden',
-    width: '100%',
-  },
-  progressFill: {
-    height: '100%',
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  toggleText: {
-    flex: 1,
-    gap: 4,
-  },
-});

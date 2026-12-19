@@ -1,31 +1,17 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { AppButton } from './AppButton';
 
 export function DisclaimerBanner({ text, acknowledged, onAcknowledge }) {
-  const { colors, typography, spacing, radii, metrics } = useTheme();
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
 
   return (
-    <View
-      accessibilityRole="alert"
-      style={[
-        styles.banner,
-        {
-          backgroundColor: colors.warningSoft,
-          borderColor: colors.warning,
-          borderWidth: metrics.borderWidth.emphasis,
-          borderRadius: radii.md,
-          marginHorizontal: spacing.md,
-          marginTop: spacing.sm,
-          padding: spacing.md,
-          gap: spacing.sm,
-        },
-      ]}
-    >
-      <Text style={[typography.label, { color: colors.warning }]}>Important Safety Notice</Text>
-      <Text style={[typography.bodySmall, { color: colors.text }]}>{text}</Text>
+    <View accessibilityRole="alert" style={styles.banner}>
+      <Text style={styles.title}>Important Safety Notice</Text>
+      <Text style={styles.body}>{text}</Text>
       {!acknowledged && onAcknowledge && (
         <AppButton
           title="I Understand (Informational Only)"
@@ -37,8 +23,25 @@ export function DisclaimerBanner({ text, acknowledged, onAcknowledge }) {
   );
 }
 
-const styles = StyleSheet.create({
-  banner: {
-    width: 'auto',
-  },
-});
+const createStyles = (theme) =>
+  StyleSheet.create({
+    banner: {
+      width: 'auto',
+      backgroundColor: theme.colors.warningSoft,
+      borderColor: theme.colors.warning,
+      borderWidth: theme.metrics.borderWidth.emphasis,
+      borderRadius: theme.radii.md,
+      marginHorizontal: theme.spacing.md,
+      marginTop: theme.spacing.sm,
+      padding: theme.spacing.md,
+      gap: theme.spacing.sm,
+    },
+    title: {
+      ...theme.typography.label,
+      color: theme.colors.warning,
+    },
+    body: {
+      ...theme.typography.bodySmall,
+      color: theme.colors.text,
+    },
+  });

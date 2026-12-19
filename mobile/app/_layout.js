@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -8,17 +8,19 @@ import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
 
 function ThemedStack() {
   const { colors, isDark } = useTheme();
+  const screenOptions = useMemo(
+    () => ({
+      headerStyle: { backgroundColor: colors.surface },
+      headerTintColor: colors.text,
+      contentStyle: { backgroundColor: colors.background },
+      headerShadowVisible: false,
+    }),
+    [colors.background, colors.surface, colors.text],
+  );
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: colors.surface },
-          headerTintColor: colors.text,
-          contentStyle: { backgroundColor: colors.background },
-          headerShadowVisible: false,
-        }}
-      >
+      <Stack screenOptions={screenOptions}>
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="chat" options={{ title: 'Vedok Chat', headerBackVisible: false }} />
         <Stack.Screen name="onboarding" options={{ title: 'Setup' }} />
