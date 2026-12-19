@@ -1,7 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 
 export const APP_DB_NAME = 'vedok.db';
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 const BASE_PRAGMAS_SQL = `
 PRAGMA journal_mode = WAL;
@@ -93,6 +93,29 @@ CREATE VIRTUAL TABLE IF NOT EXISTS chat_fts USING fts5(
 );
 `;
 
+const MIGRATION_V3_SQL = `
+CREATE TABLE IF NOT EXISTS personas (
+  id TEXT PRIMARY KEY NOT NULL,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  system_prompt TEXT NOT NULL DEFAULT '',
+  icon TEXT NOT NULL DEFAULT 'sparkles',
+  default_pack_id TEXT,
+  is_builtin INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS user_memory (
+  id TEXT PRIMARY KEY NOT NULL,
+  content TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'preference',
+  enabled INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+`;
+
 let appDbPromise = null;
 let ftsEnabled = false;
 
@@ -131,6 +154,7 @@ function normalizeMessageRow(row) {
     ...row,
     citations: parseCitations(row.citations_json),
     truncated: Boolean(row.truncated),
+    parent_msg_id: row.parent_msg_id ?? null,
   };
 }
 
@@ -176,6 +200,7 @@ export async function runMigrations(db) {
   const versionRow =
     typeof db.getFirstAsync === 'function' ? await db.getFirstAsync('PRAGMA user_version;') : null;
   let version = Number(versionRow?.user_version ?? 0);
+  let ranV2 = false;
 
   if (version < 1) {
     await db.execAsync(MIGRATION_V1_SQL);
@@ -198,16 +223,31 @@ export async function runMigrations(db) {
     );
     await db.execAsync(DOWNLOAD_QUEUE_SQL);
     await initChatFts(db);
-    await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
-    return { version: SCHEMA_VERSION, ftsEnabled };
+    await db.execAsync('PRAGMA user_version = 2;');
+    version = 2;
+    ranV2 = true;
   }
 
-  try {
-    await db.execAsync(DOWNLOAD_QUEUE_SQL);
-    await db.getFirstAsync('SELECT 1 FROM chat_fts LIMIT 1;');
-    ftsEnabled = true;
-  } catch {
-    ftsEnabled = await initChatFts(db);
+  if (version < 3) {
+    const msgCols = await getTableColumns(db, 'messages');
+    await addColumnIfMissing(db, 'messages', msgCols, 'parent_msg_id', 'TEXT');
+    await db.execAsync(
+      'CREATE INDEX IF NOT EXISTS idx_messages_thread_parent ON messages(thread_id, parent_msg_id, created_at);',
+    );
+    await db.execAsync(MIGRATION_V3_SQL);
+    await db.execAsync(`PRAGMA user_version = ${SCHEMA_VERSION};`);
+    version = SCHEMA_VERSION;
+  }
+
+  await db.execAsync(DOWNLOAD_QUEUE_SQL);
+  await db.execAsync(MIGRATION_V3_SQL);
+  if (!ranV2) {
+    try {
+      await db.getFirstAsync('SELECT 1 FROM chat_fts LIMIT 1;');
+      ftsEnabled = true;
+    } catch {
+      ftsEnabled = await initChatFts(db);
+    }
   }
   return { version, ftsEnabled };
 }
@@ -627,22 +667,360 @@ export async function addMessage({
   citationsJson = null,
   truncated = false,
   modelId = null,
+  parentMsgId = null,
 }) {
   const db = await getAppDb();
   const serializedCitations =
     typeof citationsJson === 'string' ? citationsJson : serializeCitations(citations);
   const truncatedInt = truncated ? 1 : 0;
+  const safeParentId = parentMsgId ?? null;
 
   await runInTransaction(db, async () => {
     await db.runAsync(
       `INSERT INTO messages (
-        id, thread_id, role, content, created_at, citations_json, truncated, model_id
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
-      [id, threadId, role, content, createdAt, serializedCitations, truncatedInt, modelId],
+        id, thread_id, role, content, created_at, citations_json, truncated, model_id, parent_msg_id
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+      [
+        id,
+        threadId,
+        role,
+        content,
+        createdAt,
+        serializedCitations,
+        truncatedInt,
+        modelId,
+        safeParentId,
+      ],
     );
     await db.runAsync('UPDATE threads SET updated_at = ? WHERE id = ?;', [createdAt, threadId]);
     await syncMessageFts(db, { id, threadId, content });
   });
+}
+
+export async function getMessageById(messageId) {
+  const db = await getAppDb();
+  const row = await db.getFirstAsync('SELECT * FROM messages WHERE id = ? LIMIT 1;', [messageId]);
+  return row ? normalizeMessageRow(row) : null;
+}
+
+export async function setMessageParentId(messageId, parentMsgId) {
+  const db = await getAppDb();
+  await db.runAsync('UPDATE messages SET parent_msg_id = ? WHERE id = ?;', [
+    parentMsgId ?? null,
+    messageId,
+  ]);
+}
+
+export async function getMessageBranches(threadId, parentMsgId = null) {
+  const db = await getAppDb();
+  const rows =
+    parentMsgId === null || parentMsgId === undefined
+      ? await db.getAllAsync(
+          'SELECT * FROM messages WHERE thread_id = ? AND parent_msg_id IS NULL ORDER BY created_at ASC;',
+          [threadId],
+        )
+      : await db.getAllAsync(
+          'SELECT * FROM messages WHERE thread_id = ? AND parent_msg_id = ? ORDER BY created_at ASC;',
+          [threadId, parentMsgId],
+        );
+  return (rows || []).map(normalizeMessageRow);
+}
+
+export async function getSiblingMessages(messageId) {
+  const target = await getMessageById(messageId);
+  if (!target) return [];
+  if (!target.parent_msg_id) return [target];
+  return getMessageBranches(target.thread_id, target.parent_msg_id);
+}
+
+export async function addMessageBranch({
+  id,
+  threadId,
+  parentMsgId,
+  role = 'assistant',
+  content,
+  createdAt = Date.now(),
+  citations = null,
+  citationsJson = null,
+  truncated = false,
+  modelId = null,
+}) {
+  if (!parentMsgId) {
+    throw new Error('addMessageBranch requires a parentMsgId.');
+  }
+  await addMessage({
+    id,
+    threadId,
+    role,
+    content,
+    createdAt,
+    citations,
+    citationsJson,
+    truncated,
+    modelId,
+    parentMsgId,
+  });
+  return {
+    id,
+    thread_id: threadId,
+    parent_msg_id: parentMsgId,
+    role,
+    content,
+    created_at: createdAt,
+    citations: Array.isArray(citations) ? citations : parseCitations(citationsJson),
+    truncated: Boolean(truncated),
+    model_id: modelId,
+  };
+}
+
+export async function listPersonas() {
+  const db = await getAppDb();
+  const rows = await db.getAllAsync(
+    'SELECT * FROM personas ORDER BY is_builtin DESC, updated_at DESC;',
+  );
+  return (rows || []).map((row) => ({ ...row, is_builtin: Boolean(row.is_builtin) }));
+}
+
+export async function getPersonaById(personaId) {
+  const db = await getAppDb();
+  const row = await db.getFirstAsync('SELECT * FROM personas WHERE id = ? LIMIT 1;', [personaId]);
+  return row ? { ...row, is_builtin: Boolean(row.is_builtin) } : null;
+}
+
+export async function upsertPersona(persona) {
+  const db = await getAppDb();
+  const now = Date.now();
+  const record = {
+    id: String(persona.id),
+    name: String(persona.name || 'Untitled Persona')
+      .trim()
+      .slice(0, 60),
+    description: String(persona.description || '')
+      .trim()
+      .slice(0, 200),
+    system_prompt: String(persona.system_prompt ?? persona.systemPrompt ?? '').slice(0, 2000),
+    icon: String(persona.icon || 'sparkles').slice(0, 32),
+    default_pack_id: persona.default_pack_id ?? persona.defaultPackId ?? null,
+    is_builtin: persona.is_builtin || persona.isBuiltin ? 1 : 0,
+    created_at: persona.created_at || now,
+    updated_at: now,
+  };
+  await db.runAsync(
+    `INSERT INTO personas (
+      id, name, description, system_prompt, icon, default_pack_id, is_builtin, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      name = excluded.name,
+      description = excluded.description,
+      system_prompt = excluded.system_prompt,
+      icon = excluded.icon,
+      default_pack_id = excluded.default_pack_id,
+      updated_at = excluded.updated_at;`,
+    [
+      record.id,
+      record.name,
+      record.description,
+      record.system_prompt,
+      record.icon,
+      record.default_pack_id,
+      record.is_builtin,
+      record.created_at,
+      record.updated_at,
+    ],
+  );
+  return { ...record, is_builtin: Boolean(record.is_builtin) };
+}
+
+export async function deletePersona(personaId) {
+  const db = await getAppDb();
+  await db.runAsync('DELETE FROM personas WHERE id = ? AND is_builtin = 0;', [personaId]);
+}
+
+export async function listUserMemory({ enabledOnly = false } = {}) {
+  const db = await getAppDb();
+  const where = enabledOnly ? ' WHERE enabled = 1' : '';
+  const rows = await db.getAllAsync(`SELECT * FROM user_memory${where} ORDER BY updated_at DESC;`);
+  return (rows || []).map((row) => ({ ...row, enabled: Boolean(row.enabled) }));
+}
+
+export async function upsertUserMemory(entry) {
+  const db = await getAppDb();
+  const now = Date.now();
+  const record = {
+    id: String(entry.id),
+    content: String(entry.content || '')
+      .trim()
+      .slice(0, 500),
+    category: String(entry.category || 'preference').slice(0, 32),
+    enabled: entry.enabled === false || entry.enabled === 0 ? 0 : 1,
+    created_at: entry.created_at || now,
+    updated_at: now,
+  };
+  if (!record.content) {
+    throw new Error('Memory entry content cannot be empty.');
+  }
+  await db.runAsync(
+    `INSERT INTO user_memory (
+      id, content, category, enabled, created_at, updated_at
+    ) VALUES (?, ?, ?, ?, ?, ?)
+    ON CONFLICT(id) DO UPDATE SET
+      content = excluded.content,
+      category = excluded.category,
+      enabled = excluded.enabled,
+      updated_at = excluded.updated_at;`,
+    [
+      record.id,
+      record.content,
+      record.category,
+      record.enabled,
+      record.created_at,
+      record.updated_at,
+    ],
+  );
+  return { ...record, enabled: Boolean(record.enabled) };
+}
+
+export async function toggleUserMemory(memoryId, enabled) {
+  const db = await getAppDb();
+  const enabledInt = enabled ? 1 : 0;
+  const now = Date.now();
+  await db.runAsync('UPDATE user_memory SET enabled = ?, updated_at = ? WHERE id = ?;', [
+    enabledInt,
+    now,
+    memoryId,
+  ]);
+  return { id: memoryId, enabled: Boolean(enabledInt), updated_at: now };
+}
+
+export async function deleteUserMemory(memoryId) {
+  const db = await getAppDb();
+  await db.runAsync('DELETE FROM user_memory WHERE id = ?;', [memoryId]);
+}
+
+export async function clearUserMemory() {
+  const db = await getAppDb();
+  await db.runAsync('DELETE FROM user_memory;');
+}
+
+export async function exportDatabaseSnapshot() {
+  const db = await getAppDb();
+  const [threads, messages, personas, userMemory] = await Promise.all([
+    db.getAllAsync('SELECT * FROM threads ORDER BY updated_at ASC;'),
+    db.getAllAsync('SELECT * FROM messages ORDER BY created_at ASC;'),
+    db.getAllAsync('SELECT * FROM personas ORDER BY updated_at ASC;'),
+    db.getAllAsync('SELECT * FROM user_memory ORDER BY updated_at ASC;'),
+  ]);
+  return {
+    schema_version: SCHEMA_VERSION,
+    exported_at: Date.now(),
+    threads: threads || [],
+    messages: messages || [],
+    personas: personas || [],
+    user_memory: userMemory || [],
+  };
+}
+
+export async function importDatabaseSnapshot(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object') {
+    throw new Error('Invalid backup snapshot.');
+  }
+  const db = await getAppDb();
+  const threads = Array.isArray(snapshot.threads) ? snapshot.threads : [];
+  const messages = Array.isArray(snapshot.messages) ? snapshot.messages : [];
+  const personas = Array.isArray(snapshot.personas) ? snapshot.personas : [];
+  const userMemory = Array.isArray(snapshot.user_memory) ? snapshot.user_memory : [];
+  const now = Date.now();
+
+  await runInTransaction(db, async () => {
+    for (const t of threads) {
+      if (!t?.id) continue;
+      await db.runAsync(
+        `INSERT OR REPLACE INTO threads (
+          id, profile_id, title, active_pack_id, pinned, archived, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);`,
+        [
+          String(t.id),
+          String(t.profile_id || 'standard'),
+          String(t.title || 'Restored Chat').slice(0, 80),
+          t.active_pack_id ?? null,
+          t.pinned ? 1 : 0,
+          t.archived ? 1 : 0,
+          Number(t.created_at || now),
+          Number(t.updated_at || now),
+        ],
+      );
+      await syncThreadFts(db, String(t.id), String(t.title || 'Restored Chat').slice(0, 80));
+    }
+
+    for (const m of messages) {
+      if (!m?.id || !m?.thread_id) continue;
+      await db.runAsync(
+        `INSERT OR REPLACE INTO messages (
+          id, thread_id, role, content, created_at, citations_json, truncated, model_id, parent_msg_id
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        [
+          String(m.id),
+          String(m.thread_id),
+          ['user', 'assistant', 'system'].includes(m.role) ? m.role : 'assistant',
+          String(m.content || ''),
+          Number(m.created_at || now),
+          typeof m.citations_json === 'string' ? m.citations_json : null,
+          m.truncated ? 1 : 0,
+          m.model_id ?? null,
+          m.parent_msg_id ?? null,
+        ],
+      );
+      await syncMessageFts(db, {
+        id: String(m.id),
+        threadId: String(m.thread_id),
+        content: String(m.content || ''),
+      });
+    }
+
+    for (const p of personas) {
+      if (!p?.id) continue;
+      await db.runAsync(
+        `INSERT OR REPLACE INTO personas (
+          id, name, description, system_prompt, icon, default_pack_id, is_builtin, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);`,
+        [
+          String(p.id),
+          String(p.name || 'Persona').slice(0, 60),
+          String(p.description || '').slice(0, 200),
+          String(p.system_prompt || '').slice(0, 2000),
+          String(p.icon || 'sparkles').slice(0, 32),
+          p.default_pack_id ?? null,
+          p.is_builtin ? 1 : 0,
+          Number(p.created_at || now),
+          Number(p.updated_at || now),
+        ],
+      );
+    }
+
+    for (const u of userMemory) {
+      if (!u?.id || !u?.content) continue;
+      await db.runAsync(
+        `INSERT OR REPLACE INTO user_memory (
+          id, content, category, enabled, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?);`,
+        [
+          String(u.id),
+          String(u.content).slice(0, 500),
+          String(u.category || 'preference').slice(0, 32),
+          u.enabled === false || u.enabled === 0 ? 0 : 1,
+          Number(u.created_at || now),
+          Number(u.updated_at || now),
+        ],
+      );
+    }
+  });
+
+  return {
+    threads: threads.length,
+    messages: messages.length,
+    personas: personas.length,
+    user_memory: userMemory.length,
+  };
 }
 
 export async function updateMessage(
