@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Fast pre-commit secret guard when gitleaks is not installed locally.
 
-Blocks staged files that match forbidden secret filenames or contain private key
-headers. Never prints matched secret contents.
+Blocks staged files that match forbidden secret/artifact filenames or contain
+private keys, cloud/CI tokens, or embedded Redis credentials. Never prints
+matched secret contents.
 """
 
 from __future__ import annotations
@@ -16,14 +17,62 @@ from pathlib import Path
 ALLOWED_ENV_NAMES = {".env.example"}
 ALLOWED_ED25519_NAMES = {"ed25519_test_vector.json"}
 
-FORBIDDEN_SUFFIXES = (".pem", ".key")
-PRIVATE_KEY_HEADER_RE = re.compile(
-    rb"-----BEGIN\s+(?:[A-Z0-9]+\s+)*PRIVATE\s+KEY-----"
+FORBIDDEN_SUFFIXES = (
+    ".pem",
+    ".key",
+    ".keystore",
+    ".jks",
+    ".p8",
+    ".p12",
+    ".mobileprovision",
+    ".gguf",
+    ".sqlite",
+    ".sqlite3",
+)
+
+CONTENT_RULES: tuple[tuple[str, re.Pattern[bytes]], ...] = (
+    (
+        "private key header detected (redacted)",
+        re.compile(rb"-----BEGIN\s+(?:[A-Z0-9]+\s+)*PRIVATE\s+KEY-----"),
+    ),
+    (
+        "Ed25519 private seed/key assignment detected (redacted)",
+        re.compile(
+            rb"(?i)(?:MANIFEST_SIGNING_PRIVATE_KEY(?:_B64)?|ED25519_PRIVATE_KEY(?:_B64)?|ED25519_SEED)"
+            rb"\s*[:=]\s*[\"']?[A-Za-z0-9+/=_-]{40,}[\"']?"
+        ),
+    ),
+    (
+        "EXPO_TOKEN secret detected (redacted)",
+        re.compile(
+            rb"(?i)\bEXPO_TOKEN\s*[:=]\s*[\"']?(?!<|\$\{|REPLACE|EXAMPLE|DUMMY|YOUR_)[A-Za-z0-9_-]{20,}"
+        ),
+    ),
+    (
+        "VERCEL_TOKEN secret detected (redacted)",
+        re.compile(
+            rb"(?i)\bVERCEL_TOKEN\s*[:=]\s*[\"']?(?!<|\$\{|REPLACE|EXAMPLE|DUMMY|YOUR_)[A-Za-z0-9_-]{20,}"
+        ),
+    ),
+    (
+        "REDIS_URL with embedded credentials detected (redacted)",
+        re.compile(
+            rb"(?i)\b(?:REDIS_URL|RATE_LIMIT_STORAGE_URI)\s*[:=]\s*[\"']?rediss?://[^:\s\"'<>]+:[^@\s\"'<>]+@"
+        ),
+    ),
+    (
+        "GitHub personal access token detected (redacted)",
+        re.compile(rb"\bghp_[A-Za-z0-9]{36}\b"),
+    ),
+    (
+        "AWS access key ID detected (redacted)",
+        re.compile(rb"\bAKIA[0-9A-Z]{16}\b"),
+    ),
 )
 
 
 def is_forbidden_filename(rel_path: str) -> str | None:
-    """Return violation reason if rel_path matches a forbidden secret filename."""
+    """Return violation reason if rel_path matches a forbidden secret/artifact filename."""
     name = Path(rel_path).name
     lower_name = name.lower()
 
@@ -33,7 +82,7 @@ def is_forbidden_filename(rel_path: str) -> str | None:
         return f"forbidden env file ({name})"
 
     if lower_name.endswith(FORBIDDEN_SUFFIXES):
-        return f"forbidden key/cert file ({name})"
+        return f"forbidden key/artifact file ({name})"
 
     if lower_name.startswith("ed25519_") and lower_name not in ALLOWED_ED25519_NAMES:
         return f"forbidden ed25519 key material ({name})"
@@ -41,9 +90,22 @@ def is_forbidden_filename(rel_path: str) -> str | None:
     return None
 
 
+def find_content_violations(content: bytes, *, rel_path: str = "") -> list[str]:
+    """Return redacted descriptions of any secret patterns matched in content."""
+    name = Path(rel_path).name.lower() if rel_path else ""
+    hits: list[str] = []
+    for reason, pattern in CONTENT_RULES:
+        if name in ALLOWED_ENV_NAMES and reason.startswith("REDIS_URL"):
+            # Allow documented placeholder URIs like rediss://:<token>@... in .env.example
+            continue
+        if pattern.search(content) is not None:
+            hits.append(reason)
+    return hits
+
+
 def has_private_key_header(content: bytes) -> bool:
     """Return True if raw bytes contain a PEM/OpenSSH private key header."""
-    return PRIVATE_KEY_HEADER_RE.search(content) is not None
+    return CONTENT_RULES[0][1].search(content) is not None
 
 
 def _run_git(args: list[str]) -> bytes:
@@ -78,8 +140,8 @@ def scan_entries(entries: list[tuple[str, bytes]]) -> list[tuple[str, str]]:
         if name_reason is not None:
             violations.append((rel_path, name_reason))
             continue
-        if has_private_key_header(content):
-            violations.append((rel_path, "private key header detected (redacted)"))
+        for reason in find_content_violations(content, rel_path=rel_path):
+            violations.append((rel_path, reason))
     return violations
 
 
@@ -89,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
     group.add_argument(
         "--all",
         action="store_true",
-        help="Scan all tracked files in the repository instead of staged files.",
+        help="Scan all tracked files from the git index instead of only staged files.",
     )
     group.add_argument(
         "--files",
@@ -108,9 +170,7 @@ def main(argv: list[str] | None = None) -> int:
             entries.append((raw_path, path.read_bytes()))
     elif args.all:
         for rel_path in get_tracked_paths():
-            path = Path(rel_path)
-            if path.is_file():
-                entries.append((rel_path, path.read_bytes()))
+            entries.append((rel_path, read_staged_blob(rel_path)))
     else:
         for rel_path in get_staged_paths():
             entries.append((rel_path, read_staged_blob(rel_path)))

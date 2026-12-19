@@ -1,0 +1,49 @@
+title = "Vedok Offline AI Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "vedok-ed25519-private-seed"
+description = "Raw or Base64-encoded Ed25519 signing seed / private key environment value"
+regex = '''(?i)(?:MANIFEST_SIGNING_PRIVATE_KEY(?:_B64)?|ED25519_PRIVATE_KEY(?:_B64)?|ED25519_SEED)\s*[:=]\s*["']?([A-Za-z0-9+/=_-]{40,})["']?'''
+secretGroup = 1
+tags = ["key", "ed25519", "signing"]
+
+[[rules]]
+id = "vedok-expo-token"
+description = "Expo CLI access token assignment"
+regex = '''(?i)\bEXPO_TOKEN\s*[:=]\s*["']?([A-Za-z0-9_-]{20,})["']?'''
+secretGroup = 1
+tags = ["token", "expo"]
+  [[rules.allowlists]]
+  regexTarget = "secret"
+  regexes = [
+    '''(?i)^(?:REPLACE|EXAMPLE|DUMMY|YOUR_|PLACEHOLDER)''',
+  ]
+
+[[rules]]
+id = "vedok-vercel-token"
+description = "Vercel access token assignment"
+regex = '''(?i)\bVERCEL_TOKEN\s*[:=]\s*["']?([A-Za-z0-9_-]{20,})["']?'''
+secretGroup = 1
+tags = ["token", "vercel"]
+  [[rules.allowlists]]
+  regexTarget = "secret"
+  regexes = [
+    '''(?i)^(?:REPLACE|EXAMPLE|DUMMY|YOUR_|PLACEHOLDER)''',
+  ]
+
+[[rules]]
+id = "vedok-redis-url-creds"
+description = "Redis URL containing embedded credentials"
+regex = '''rediss?://[^\s:@/"'<>]+:[^\s@/"'<>]+@[^\s/"'<>]+'''
+tags = ["redis", "credentials"]
+
+[[allowlists]]
+description = "Public keys and documented example templates"
+paths = [
+  '''(^|/)\.env\.example$''',
+  '''(^|/)ed25519_test_vector\.json$''',
+  '''backend/app/data/public_keys\.json$''',
+]
