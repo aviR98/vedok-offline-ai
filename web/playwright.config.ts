@@ -49,6 +49,7 @@ export default defineConfig({
       timeout: 180_000,
       env: {
         NEXT_PUBLIC_API_BASE_URL: apiBaseUrl,
+        NEXT_PUBLIC_ALLOW_INSECURE_LOCAL_API: 'true',
       },
     },
   ],

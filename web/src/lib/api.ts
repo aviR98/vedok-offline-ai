@@ -1,19 +1,56 @@
 import { EMPTY_TELEMETRY_SUMMARY, FALLBACK_MANIFEST } from './fallbackData';
 import { computeManifestFilter } from './ramGuard';
-import type { ApiResult, Platform, SignedManifestResponse, TelemetrySummaryResponse } from './types';
+import type {
+  ApiResult,
+  Platform,
+  SignedManifestResponse,
+  TelemetrySummaryResponse,
+} from './types';
 
 const DEFAULT_API_BASE_URL = 'http://localhost:8000';
 const REQUEST_TIMEOUT_MS = 4000;
+const SHA256_HEX_RE = /^[a-f0-9]{64}$/i;
+
+function isLoopbackHost(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+}
 
 export function getApiBaseUrl(): string {
-  const raw = (process.env.NEXT_PUBLIC_API_BASE_URL || DEFAULT_API_BASE_URL).trim();
+  const isProd = process.env.NODE_ENV === 'production';
+  const allowInsecureLocal = process.env.NEXT_PUBLIC_ALLOW_INSECURE_LOCAL_API === 'true';
+  const raw = (process.env.NEXT_PUBLIC_API_BASE_URL || '').trim();
+
+  if (isProd) {
+    if (!raw) {
+      throw new Error(
+        'NEXT_PUBLIC_API_BASE_URL must be set to an https:// URL in production builds (set NEXT_PUBLIC_ALLOW_INSECURE_LOCAL_API=true only for local loopback E2E).',
+      );
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(raw);
+    } catch {
+      throw new Error(`Invalid NEXT_PUBLIC_API_BASE_URL in production: "${raw}".`);
+    }
+    if (parsed.protocol === 'https:') {
+      return parsed.toString().replace(/\/+$/, '');
+    }
+    if (parsed.protocol === 'http:' && allowInsecureLocal && isLoopbackHost(parsed.hostname)) {
+      return parsed.toString().replace(/\/+$/, '');
+    }
+    throw new Error(
+      `NEXT_PUBLIC_API_BASE_URL must use https:// in production builds (got "${parsed.protocol}//${parsed.host}").`,
+    );
+  }
+
+  const candidate = raw || DEFAULT_API_BASE_URL;
   try {
-    const parsed = new URL(raw);
+    const parsed = new URL(candidate);
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
       return parsed.toString().replace(/\/+$/, '');
     }
   } catch {
-    // Fall through to safe local default.
+    // Fall through to safe local default in non-production environments.
   }
   return DEFAULT_API_BASE_URL;
 }
@@ -22,11 +59,87 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0;
+}
+
+function isPositiveFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+function isValidIsoTimestamp(value: unknown): value is string {
+  return isNonEmptyString(value) && Number.isFinite(Date.parse(value));
+}
+
+function isValidHttpsUrl(value: unknown): boolean {
+  if (!isNonEmptyString(value)) return false;
+  try {
+    return new URL(value).protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function isValidSignatureEntry(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.key_id) &&
+    value.algorithm === 'Ed25519' &&
+    isNonEmptyString(value.signature)
+  );
+}
+
+function isValidModelEntry(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.id) &&
+    isNonEmptyString(value.name) &&
+    isNonEmptyString(value.family) &&
+    isNonEmptyString(value.quant) &&
+    isNonEmptyString(value.kv_cache_quant) &&
+    isPositiveFiniteNumber(value.context_length) &&
+    isPositiveFiniteNumber(value.size_bytes) &&
+    isPositiveFiniteNumber(value.estimated_ram_mb) &&
+    typeof value.sha256 === 'string' &&
+    SHA256_HEX_RE.test(value.sha256) &&
+    isValidHttpsUrl(value.download_url) &&
+    Array.isArray(value.platforms) &&
+    value.platforms.length > 0 &&
+    value.platforms.every((p) => p === 'ios' || p === 'android') &&
+    isNonEmptyString(value.license) &&
+    isNonEmptyString(value.min_app_version)
+  );
+}
+
 function isValidManifestResponse(value: unknown): value is SignedManifestResponse {
   if (!isRecord(value)) return false;
-  if (value.schema_version !== '1' || value.algorithm !== 'Ed25519') return false;
+  if (
+    value.schema_version !== '1' ||
+    value.algorithm !== 'Ed25519' ||
+    value.canonicalization !== 'RFC8785'
+  ) {
+    return false;
+  }
+  if (!isNonEmptyString(value.key_id) || !isNonEmptyString(value.signature)) return false;
+  if (value.signatures !== undefined && value.signatures !== null) {
+    if (
+      !Array.isArray(value.signatures) ||
+      value.signatures.length === 0 ||
+      !value.signatures.every(isValidSignatureEntry)
+    ) {
+      return false;
+    }
+  }
   if (!isRecord(value.payload)) return false;
-  return Array.isArray(value.payload.models) && value.payload.models.length > 0;
+  if (!isNonEmptyString(value.payload.manifest_version)) return false;
+  if (!isValidIsoTimestamp(value.payload.issued_at)) return false;
+  if (!isValidIsoTimestamp(value.payload.expires_at)) return false;
+  if (Date.parse(value.payload.expires_at) <= Date.now()) return false;
+  return (
+    Array.isArray(value.payload.models) &&
+    value.payload.models.length > 0 &&
+    value.payload.models.every(isValidModelEntry)
+  );
 }
 
 function isValidTelemetrySummary(value: unknown): value is TelemetrySummaryResponse {
