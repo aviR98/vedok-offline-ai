@@ -11,7 +11,11 @@ appId: app.vedok.offlineai
 - tapOn:
     id: "onboarding-explore-chat-btn"
 - tapOn:
-    id: "chat-nav-profiles"
+    id: "chat-nav-drawer"
+- assertVisible:
+    id: "thread-drawer"
+- tapOn:
+    id: "drawer-nav-profiles"
 
 # Switch to Elder Mode and verify high-contrast indicator + scam checker action on Chat.
 - assertVisible:
@@ -31,7 +35,9 @@ appId: app.vedok.offlineai
 
 # Switch to Kid Mode and verify PIN setup prompt appears.
 - tapOn:
-    id: "chat-nav-profiles"
+    id: "chat-nav-drawer"
+- tapOn:
+    id: "drawer-nav-profiles"
 - scrollUntilVisible:
     element:
       id: "profile-select-kid"
