@@ -113,15 +113,14 @@ export function SettingsScreen() {
           ]}
         >
           <View style={styles.toggleText}>
-            <Text style={[typography.subtitle, { color: colors.text }]}>
-              Anonymous Benchmarks
-            </Text>
+            <Text style={[typography.subtitle, { color: colors.text }]}>Anonymous Benchmarks</Text>
             <Text style={[typography.caption, { color: colors.textSecondary }]}>
               Strict opt-in (default OFF). Sends model ID, RAM bucket, tok/s, TTFT, and peak RAM
               only. Zero chats or identifiers.
             </Text>
           </View>
           <Switch
+            testID="settings-telemetry-switch"
             value={telemetryOptIn}
             onValueChange={updateTelemetryOptIn}
             accessibilityLabel="Anonymous benchmark telemetry toggle"
@@ -176,6 +175,7 @@ export function SettingsScreen() {
         </View>
 
         <Pressable
+          testID="settings-version-tap"
           accessibilityRole="button"
           accessibilityLabel={`App version ${APP_VERSION}`}
           onPress={handleVersionTap}

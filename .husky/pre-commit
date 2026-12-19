@@ -1,0 +1,11 @@
+npx --no-install lint-staged
+
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks protect --staged --redact --verbose
+else
+  PY_BIN="python3"
+  if [ -x "backend/.venv/bin/python" ]; then
+    PY_BIN="backend/.venv/bin/python"
+  fi
+  "$PY_BIN" scripts/check_secrets.py
+fi

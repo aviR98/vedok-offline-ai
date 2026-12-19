@@ -50,7 +50,9 @@ export function DiagnosticsScreen() {
     <ScreenContainer padded>
       <ScrollView contentContainerStyle={{ gap: spacing.lg, paddingBottom: spacing.xxl }}>
         <View style={{ gap: spacing.xs }}>
-          <Text style={[typography.headline, { color: colors.text }]}>FDE Diagnostics</Text>
+          <Text testID="diagnostics-title" style={[typography.headline, { color: colors.text }]}>
+            FDE Diagnostics
+          </Text>
           <Text style={[typography.caption, { color: colors.textSecondary }]}>
             Local runtime telemetry for benchmark validation. Zero prompt or message content is
             recorded.
@@ -58,6 +60,7 @@ export function DiagnosticsScreen() {
         </View>
 
         <View
+          testID="diagnostics-table"
           style={[
             styles.table,
             {
@@ -89,7 +92,12 @@ export function DiagnosticsScreen() {
         </View>
 
         <View style={{ gap: spacing.sm }}>
-          <AppButton title="Refresh Metrics" variant="secondary" onPress={refreshDiagnostics} />
+          <AppButton
+            testID="diagnostics-refresh-btn"
+            title="Refresh Metrics"
+            variant="secondary"
+            onPress={refreshDiagnostics}
+          />
           <AppButton
             title="Send Anonymous Benchmark"
             disabled={!telemetryOptIn || !diagnostics.modelId || !diagnostics.lastTokensPerSec}

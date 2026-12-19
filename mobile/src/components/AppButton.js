@@ -10,19 +10,46 @@ export function AppButton({
   disabled = false,
   loading = false,
   accessibilityLabel,
+  testID,
   style,
 }) {
   const { colors, typography, spacing, radii, minTouchTarget, metrics } = useTheme();
 
   const palette = {
-    primary: { bg: colors.primary, pressed: colors.primaryPressed, text: colors.textInverse, border: colors.primary },
-    secondary: { bg: colors.surface, pressed: colors.surfaceAlt, text: colors.text, border: colors.borderStrong },
-    danger: { bg: colors.danger, pressed: colors.danger, text: colors.textInverse, border: colors.danger },
-    ghost: { bg: 'transparent', pressed: colors.surfaceAlt, text: colors.primary, border: 'transparent' },
-  }[variant] || { bg: colors.primary, pressed: colors.primaryPressed, text: colors.textInverse, border: colors.primary };
+    primary: {
+      bg: colors.primary,
+      pressed: colors.primaryPressed,
+      text: colors.textInverse,
+      border: colors.primary,
+    },
+    secondary: {
+      bg: colors.surface,
+      pressed: colors.surfaceAlt,
+      text: colors.text,
+      border: colors.borderStrong,
+    },
+    danger: {
+      bg: colors.danger,
+      pressed: colors.danger,
+      text: colors.textInverse,
+      border: colors.danger,
+    },
+    ghost: {
+      bg: 'transparent',
+      pressed: colors.surfaceAlt,
+      text: colors.primary,
+      border: 'transparent',
+    },
+  }[variant] || {
+    bg: colors.primary,
+    pressed: colors.primaryPressed,
+    text: colors.textInverse,
+    border: colors.primary,
+  };
 
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel || title}
       accessibilityState={{ disabled: disabled || loading, busy: loading }}

@@ -1,0 +1,36 @@
+appId: app.vedok.offlineai
+---
+- launchApp:
+    clearState: true
+
+- tapOn:
+    id: "onboarding-explore-chat-btn"
+- tapOn:
+    id: "chat-nav-profiles"
+
+# Switch to Elder Mode and verify high-contrast indicator + scam checker action on Chat.
+- assertVisible:
+    id: "profile-card-elder"
+- assertVisible: ".*High contrast.*"
+- tapOn:
+    id: "profile-select-elder"
+- assertVisible:
+    id: "profiles-notice"
+- assertVisible: "Switched to Elder Mode."
+
+- back
+- assertVisible: "Elder · Offline"
+- assertVisible:
+    id: "chat-quick-action-scam_check"
+- assertVisible: "Check SMS / WhatsApp for Scam"
+
+# Switch to Kid Mode and verify PIN setup prompt appears.
+- tapOn:
+    id: "chat-nav-profiles"
+- tapOn:
+    id: "profile-select-kid"
+- assertVisible:
+    id: "pin-modal-title"
+- assertVisible: "Set Parent PIN"
+- assertVisible:
+    id: "pin-modal-input"

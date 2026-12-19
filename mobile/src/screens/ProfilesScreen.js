@@ -7,18 +7,18 @@ import { useTheme } from '../theme/ThemeProvider';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { AppButton } from '../components/AppButton';
 import { PinModal } from '../components/PinModal';
-import {
-  getPinLockoutStatus,
-  hasKidPin,
-  setKidPin,
-  verifyKidPin,
-} from '../utils/securePin';
+import { getPinLockoutStatus, hasKidPin, setKidPin, verifyKidPin } from '../utils/securePin';
 
 export function ProfilesScreen() {
   const { activeProfileId, switchProfile } = useApp();
   const { colors, typography, spacing, radii, metrics } = useTheme();
 
-  const [pinModal, setPinModal] = useState({ visible: false, mode: 'verify', targetProfile: null, lockoutMs: 0 });
+  const [pinModal, setPinModal] = useState({
+    visible: false,
+    mode: 'verify',
+    targetProfile: null,
+    lockoutMs: 0,
+  });
   const [notice, setNotice] = useState('');
 
   const handleSelectProfile = async (profileId) => {
@@ -86,13 +86,18 @@ export function ProfilesScreen() {
           </Text>
         </View>
 
-        {notice ? <Text style={[typography.label, { color: colors.primary }]}>{notice}</Text> : null}
+        {notice ? (
+          <Text testID="profiles-notice" style={[typography.label, { color: colors.primary }]}>
+            {notice}
+          </Text>
+        ) : null}
 
         {PROFILE_LIST.map((profile) => {
           const active = profile.id === activeProfileId;
           return (
             <View
               key={profile.id}
+              testID={`profile-card-${profile.id}`}
               style={[
                 styles.card,
                 {
@@ -129,6 +134,7 @@ export function ProfilesScreen() {
                 {profile.requiresPinToExit ? ' · PIN-locked exit' : ''}
               </Text>
               <AppButton
+                testID={`profile-select-${profile.id}`}
                 title={active ? 'Currently Active' : `Switch to ${profile.label}`}
                 disabled={active}
                 variant={active ? 'secondary' : 'primary'}
@@ -143,7 +149,9 @@ export function ProfilesScreen() {
         visible={pinModal.visible}
         mode={pinModal.mode}
         lockoutRemainingMs={pinModal.lockoutMs}
-        onClose={() => setPinModal({ visible: false, mode: 'verify', targetProfile: null, lockoutMs: 0 })}
+        onClose={() =>
+          setPinModal({ visible: false, mode: 'verify', targetProfile: null, lockoutMs: 0 })
+        }
         onSubmit={handlePinSubmit}
       />
     </ScreenContainer>

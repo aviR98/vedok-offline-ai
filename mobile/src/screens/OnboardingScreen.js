@@ -140,12 +140,15 @@ export function OnboardingScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={{ gap: spacing.sm }}>
-          <Text style={[typography.display, { color: colors.text }]}>Private AI, on your phone</Text>
+          <Text style={[typography.display, { color: colors.text }]}>
+            Private AI, on your phone
+          </Text>
           <Text style={[typography.body, { color: colors.textSecondary }]}>
             No accounts, no cloud chats, works in airplane mode once one brain is saved on your
             device.
           </Text>
           <View
+            testID="onboarding-ram-banner"
             style={[
               styles.pill,
               {
@@ -182,6 +185,7 @@ export function OnboardingScreen() {
               We verify a signed list of free models so you only see options safe for your phone.
             </Text>
             <AppButton
+              testID="onboarding-check-options-btn"
               title="Check Recommended Options"
               loading={loadingCatalog}
               onPress={handleLoadOptions}
@@ -227,6 +231,7 @@ export function OnboardingScreen() {
             </Text>
           </View>
           <Switch
+            testID="onboarding-telemetry-switch"
             value={telemetryOptIn}
             onValueChange={updateTelemetryOptIn}
             accessibilityLabel="Share anonymous speed numbers"
@@ -235,9 +240,7 @@ export function OnboardingScreen() {
           />
         </View>
 
-        {error ? (
-          <Text style={[typography.label, { color: colors.danger }]}>{error}</Text>
-        ) : null}
+        {error ? <Text style={[typography.label, { color: colors.danger }]}>{error}</Text> : null}
 
         <View style={{ gap: spacing.sm }}>
           <AppButton
@@ -246,6 +249,7 @@ export function OnboardingScreen() {
             onPress={() => router.push('/models')}
           />
           <AppButton
+            testID="onboarding-explore-chat-btn"
             title="Explore App Offline First"
             variant="ghost"
             onPress={() => router.replace('/chat')}

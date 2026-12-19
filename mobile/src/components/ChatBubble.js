@@ -72,10 +72,7 @@ export const ChatBubble = memo(function ChatBubble({ message }) {
                   },
                 ]}
               >
-                <Text
-                  numberOfLines={1}
-                  style={[typography.caption, { color: colors.primary }]}
-                >
+                <Text numberOfLines={1} style={[typography.caption, { color: colors.primary }]}>
                   Open link (confirm): {url}
                 </Text>
               </Pressable>

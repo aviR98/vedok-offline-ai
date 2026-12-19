@@ -29,16 +29,16 @@ export function buildContextMessages({
   reserveResponseTokens = 512,
 }) {
   const profile = getProfile(profileId);
-  const systemText = ragContext
-    ? `${profile.systemPrompt}\n\n${ragContext}`
-    : profile.systemPrompt;
+  const systemText = ragContext ? `${profile.systemPrompt}\n\n${ragContext}` : profile.systemPrompt;
 
   const pinnedSystem = { role: 'system', content: systemText };
   const budgetTokens = Math.max(256, maxContextTokens - reserveResponseTokens);
   const systemTokens = estimateTokens(systemText);
 
   const normalizedHistory = Array.isArray(history)
-    ? history.filter((m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string')
+    ? history.filter(
+        (m) => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string',
+      )
     : [];
 
   const latestUser = userMessage ? { role: 'user', content: String(userMessage) } : null;
@@ -114,7 +114,10 @@ export class InferenceService {
     this.attachAppStateListener();
 
     const startMs = this.nowFn();
-    const ctxLen = Math.min(modelRecord.context_length || DEFAULT_CONTEXT_LENGTH, DEFAULT_CONTEXT_LENGTH);
+    const ctxLen = Math.min(
+      modelRecord.context_length || DEFAULT_CONTEXT_LENGTH,
+      DEFAULT_CONTEXT_LENGTH,
+    );
     this.context = await this.initLlamaFn({
       model: modelRecord.local_uri,
       n_ctx: ctxLen,
@@ -199,7 +202,12 @@ export class InferenceService {
       const tokensPerSec = Number(((totalTokens / elapsedMs) * 1000).toFixed(2));
       const peakRamMb = Math.max(
         64,
-        Math.round(result?.peak_ram_mb || this.diagnostics.lastPeakRamMb || this.activeModel?.estimated_ram_mb || 512),
+        Math.round(
+          result?.peak_ram_mb ||
+            this.diagnostics.lastPeakRamMb ||
+            this.activeModel?.estimated_ram_mb ||
+            512,
+        ),
       );
 
       this.diagnostics = {
@@ -252,7 +260,11 @@ export class InferenceService {
   }
 
   getDiagnostics() {
-    return { ...this.diagnostics, isLoaded: Boolean(this.context), isGenerating: this.isGenerating };
+    return {
+      ...this.diagnostics,
+      isLoaded: Boolean(this.context),
+      isGenerating: this.isGenerating,
+    };
   }
 }
 

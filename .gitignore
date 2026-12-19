@@ -6,6 +6,8 @@ out/
 dist/
 web-build/
 coverage/
+test-results/
+playwright-report/
 *.tsbuildinfo
 mobile/ios/
 mobile/android/

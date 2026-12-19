@@ -11,7 +11,11 @@ export function resolveThemeMode({ themePreference, activeProfileId, systemSchem
   if (activeProfileId === 'elder') {
     return 'elderHighContrast';
   }
-  if (themePreference === 'light' || themePreference === 'dark' || themePreference === 'elderHighContrast') {
+  if (
+    themePreference === 'light' ||
+    themePreference === 'dark' ||
+    themePreference === 'elderHighContrast'
+  ) {
     return themePreference;
   }
   return systemScheme === 'dark' ? 'dark' : 'light';

@@ -1,0 +1,22 @@
+appId: app.vedok.offlineai
+---
+- launchApp:
+    clearState: true
+
+- tapOn:
+    id: "onboarding-explore-chat-btn"
+
+- assertVisible:
+    id: "chat-input"
+- assertVisible:
+    id: "chat-send-btn"
+
+- tapOn:
+    id: "chat-input"
+- inputText: "Hello offline Vedok"
+- tapOn:
+    id: "chat-send-btn"
+
+# Without a downloaded model, handleSend routes cleanly to Onboarding without crashing.
+- assertVisible:
+    id: "onboarding-ram-banner"

@@ -106,9 +106,8 @@ export function verifySignedEnvelope(
     return { valid: false, reason: 'Unsupported signature algorithm or canonicalization.' };
   }
   const keyId = envelope.key_id;
-  const publicKeyB64 = keyId && Object.prototype.hasOwnProperty.call(pinnedKeys, keyId)
-    ? pinnedKeys[keyId]
-    : null;
+  const publicKeyB64 =
+    keyId && Object.prototype.hasOwnProperty.call(pinnedKeys, keyId) ? pinnedKeys[keyId] : null;
   if (!publicKeyB64) {
     return { valid: false, reason: `Untrusted signing key_id: ${String(keyId)}` };
   }

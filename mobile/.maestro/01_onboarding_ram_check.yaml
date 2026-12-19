@@ -1,0 +1,11 @@
+appId: app.vedok.offlineai
+---
+- launchApp:
+    clearState: true
+
+- assertVisible:
+    id: "onboarding-ram-banner"
+- assertVisible: "Detected phone memory:.*"
+- assertVisible:
+    id: "onboarding-telemetry-switch"
+    checked: false

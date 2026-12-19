@@ -156,7 +156,9 @@ export class ModelDownloader {
     try {
       await this.deps.downloadToFile(entry.download_url, tmpUri, onProgress);
 
-      const actualHash = String(await this.deps.sha256(tmpUri)).trim().toLowerCase();
+      const actualHash = String(await this.deps.sha256(tmpUri))
+        .trim()
+        .toLowerCase();
       if (actualHash !== entry.sha256) {
         await this.deps.deleteIfExists(tmpUri);
         throw new Error('SHA-256 integrity check failed; downloaded file deleted.');

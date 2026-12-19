@@ -51,6 +51,7 @@ function PinModalBody({ mode, onClose, onSubmit, title, subtitle, initialLockout
   return (
     <View style={[styles.backdrop, { backgroundColor: colors.scrim, padding: spacing.lg }]}>
       <View
+        testID="pin-modal-card"
         style={[
           styles.card,
           {
@@ -63,7 +64,7 @@ function PinModalBody({ mode, onClose, onSubmit, title, subtitle, initialLockout
           },
         ]}
       >
-        <Text style={[typography.title, { color: colors.text }]}>
+        <Text testID="pin-modal-title" style={[typography.title, { color: colors.text }]}>
           {title || (mode === 'setup' ? 'Set Parent PIN' : 'Enter Parent PIN')}
         </Text>
         <Text style={[typography.bodySmall, { color: colors.textSecondary }]}>
@@ -74,6 +75,7 @@ function PinModalBody({ mode, onClose, onSubmit, title, subtitle, initialLockout
         </Text>
 
         <TextInput
+          testID="pin-modal-input"
           value={pin}
           onChangeText={(val) => setPin(val.replace(/[^0-9]/g, '').slice(0, 8))}
           placeholder="4–8 digits"
@@ -110,12 +112,14 @@ function PinModalBody({ mode, onClose, onSubmit, title, subtitle, initialLockout
 
         <View style={[styles.actions, { gap: spacing.sm }]}>
           <AppButton
+            testID="pin-modal-cancel"
             title="Cancel"
             variant="secondary"
             onPress={onClose}
             style={styles.flexBtn}
           />
           <AppButton
+            testID="pin-modal-submit"
             title={mode === 'setup' ? 'Save PIN' : 'Unlock'}
             variant="primary"
             loading={busy}

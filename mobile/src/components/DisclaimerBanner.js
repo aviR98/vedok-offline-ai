@@ -24,9 +24,7 @@ export function DisclaimerBanner({ text, acknowledged, onAcknowledge }) {
         },
       ]}
     >
-      <Text style={[typography.label, { color: colors.warning }]}>
-        Important Safety Notice
-      </Text>
+      <Text style={[typography.label, { color: colors.warning }]}>Important Safety Notice</Text>
       <Text style={[typography.bodySmall, { color: colors.text }]}>{text}</Text>
       {!acknowledged && onAcknowledge && (
         <AppButton

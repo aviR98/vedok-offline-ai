@@ -96,9 +96,7 @@ export function ChatScreen() {
       streamTextRef.current += chunk;
       const msgId = streamMsgIdRef.current;
       const nextText = streamTextRef.current;
-      setMessages((prev) =>
-        prev.map((m) => (m.id === msgId ? { ...m, content: nextText } : m)),
-      );
+      setMessages((prev) => prev.map((m) => (m.id === msgId ? { ...m, content: nextText } : m)));
     }, FLUSH_INTERVAL_MS);
     flushBufferRef.current = buffer;
     return () => {
@@ -142,9 +140,19 @@ export function ChatScreen() {
       setThreadId(currentThreadId);
     }
 
-    const userMsg = { id: makeId('msg'), thread_id: currentThreadId, role: 'user', content: trimmed };
+    const userMsg = {
+      id: makeId('msg'),
+      thread_id: currentThreadId,
+      role: 'user',
+      content: trimmed,
+    };
     const assistantId = makeId('msg');
-    const assistantMsg = { id: assistantId, thread_id: currentThreadId, role: 'assistant', content: '' };
+    const assistantMsg = {
+      id: assistantId,
+      thread_id: currentThreadId,
+      role: 'assistant',
+      content: '',
+    };
 
     streamMsgIdRef.current = assistantId;
     streamTextRef.current = '';
@@ -280,6 +288,7 @@ export function ChatScreen() {
               <Text style={[typography.caption, { color: colors.text }]}>New</Text>
             </Pressable>
             <Pressable
+              testID="chat-nav-models"
               accessibilityRole="button"
               accessibilityLabel="Models and Packs"
               onPress={() => router.push('/models')}
@@ -296,6 +305,7 @@ export function ChatScreen() {
               <Text style={[typography.caption, { color: colors.text }]}>Models</Text>
             </Pressable>
             <Pressable
+              testID="chat-nav-profiles"
               accessibilityRole="button"
               accessibilityLabel="Family Profiles"
               onPress={() => router.push('/profiles')}
@@ -312,6 +322,7 @@ export function ChatScreen() {
               <Text style={[typography.caption, { color: colors.text }]}>Profiles</Text>
             </Pressable>
             <Pressable
+              testID="chat-nav-settings"
               accessibilityRole="button"
               accessibilityLabel="Settings"
               onPress={() => router.push('/settings')}
@@ -354,7 +365,11 @@ export function ChatScreen() {
             horizontal
             showsHorizontalScrollIndicator={false}
             style={styles.strip}
-            contentContainerStyle={{ paddingHorizontal: spacing.md, paddingVertical: spacing.xs, gap: spacing.xs }}
+            contentContainerStyle={{
+              paddingHorizontal: spacing.md,
+              paddingVertical: spacing.xs,
+              gap: spacing.xs,
+            }}
           >
             <Pressable
               accessibilityRole="button"
@@ -371,7 +386,12 @@ export function ChatScreen() {
                 },
               ]}
             >
-              <Text style={[typography.caption, { color: !activePackId ? colors.primary : colors.text }]}>
+              <Text
+                style={[
+                  typography.caption,
+                  { color: !activePackId ? colors.primary : colors.text },
+                ]}
+              >
                 No Pack
               </Text>
             </Pressable>
@@ -394,7 +414,9 @@ export function ChatScreen() {
                     },
                   ]}
                 >
-                  <Text style={[typography.caption, { color: selected ? colors.primary : colors.text }]}>
+                  <Text
+                    style={[typography.caption, { color: selected ? colors.primary : colors.text }]}
+                  >
                     {pack.title}
                   </Text>
                 </Pressable>
@@ -409,7 +431,9 @@ export function ChatScreen() {
               <Text style={[typography.title, { color: colors.text, textAlign: 'center' }]}>
                 {activeModel ? 'Ready offline' : 'No offline model yet'}
               </Text>
-              <Text style={[typography.bodySmall, { color: colors.textSecondary, textAlign: 'center' }]}>
+              <Text
+                style={[typography.bodySmall, { color: colors.textSecondary, textAlign: 'center' }]}
+              >
                 {activeModel
                   ? activeProfile.description
                   : 'Install a verified model once, then chat completely offline.'}
@@ -437,7 +461,11 @@ export function ChatScreen() {
           <Text
             style={[
               typography.caption,
-              { color: colors.textSecondary, paddingHorizontal: spacing.md, paddingBottom: spacing.xs },
+              {
+                color: colors.textSecondary,
+                paddingHorizontal: spacing.md,
+                paddingBottom: spacing.xs,
+              },
             ]}
           >
             {statusNote}
@@ -448,11 +476,16 @@ export function ChatScreen() {
           horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.strip}
-          contentContainerStyle={{ paddingHorizontal: spacing.md, paddingBottom: spacing.xs, gap: spacing.xs }}
+          contentContainerStyle={{
+            paddingHorizontal: spacing.md,
+            paddingBottom: spacing.xs,
+            gap: spacing.xs,
+          }}
         >
           {activeProfile.quickActions.map((action) => (
             <Pressable
               key={action.id}
+              testID={`chat-quick-action-${action.id}`}
               accessibilityRole="button"
               onPress={() => setInput(action.prompt)}
               style={[
@@ -486,6 +519,7 @@ export function ChatScreen() {
           ]}
         >
           <TextInput
+            testID="chat-input"
             value={input}
             onChangeText={setInput}
             placeholder={
@@ -512,9 +546,9 @@ export function ChatScreen() {
             ]}
           />
           {generating ? (
-            <AppButton title="Stop" variant="danger" onPress={handleStop} />
+            <AppButton testID="chat-stop-btn" title="Stop" variant="danger" onPress={handleStop} />
           ) : (
-            <AppButton title="Send" variant="primary" onPress={handleSend} />
+            <AppButton testID="chat-send-btn" title="Send" variant="primary" onPress={handleSend} />
           )}
         </View>
       </KeyboardAvoidingView>

@@ -16,7 +16,7 @@ export const PROFILES = Object.freeze({
     forceHighContrast: false,
     requiresPinToExit: false,
     systemPrompt:
-      'You are Vedok, a private offline AI assistant running entirely on the user\'s device. Give concise, practical, accurate answers. If you are unsure or a question needs emergency services, say so clearly.',
+      "You are Vedok, a private offline AI assistant running entirely on the user's device. Give concise, practical, accurate answers. If you are unsure or a question needs emergency services, say so clearly.",
     quickActions: Object.freeze([
       Object.freeze({
         id: 'summarize',

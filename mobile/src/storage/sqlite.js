@@ -98,11 +98,7 @@ export async function openPackReadOnly(uri) {
   if (!databaseName.endsWith('.sqlite') && !databaseName.endsWith('.db')) {
     throw new Error('Life Pack database must be a .sqlite or .db file.');
   }
-  const db = await SQLite.openDatabaseAsync(
-    databaseName,
-    { useNewConnection: true },
-    directory,
-  );
+  const db = await SQLite.openDatabaseAsync(databaseName, { useNewConnection: true }, directory);
   await db.execAsync('PRAGMA query_only = ON;');
   return db;
 }
@@ -214,33 +210,43 @@ export async function deleteLifePack(packId) {
   await db.runAsync('DELETE FROM life_packs WHERE id = ?;', [packId]);
 }
 
-export async function createThread({ id, profileId = 'standard', title = 'New Chat', activePackId = null }) {
+export async function createThread({
+  id,
+  profileId = 'standard',
+  title = 'New Chat',
+  activePackId = null,
+}) {
   const db = await getAppDb();
   const now = Date.now();
   await db.runAsync(
     'INSERT INTO threads (id, profile_id, title, active_pack_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?);',
     [id, profileId, title.slice(0, 80), activePackId, now, now],
   );
-  return { id, profile_id: profileId, title: title.slice(0, 80), active_pack_id: activePackId, created_at: now, updated_at: now };
+  return {
+    id,
+    profile_id: profileId,
+    title: title.slice(0, 80),
+    active_pack_id: activePackId,
+    created_at: now,
+    updated_at: now,
+  };
 }
 
 export async function listThreads(profileId = null) {
   const db = await getAppDb();
   if (profileId) {
-    return db.getAllAsync(
-      'SELECT * FROM threads WHERE profile_id = ? ORDER BY updated_at DESC;',
-      [profileId],
-    );
+    return db.getAllAsync('SELECT * FROM threads WHERE profile_id = ? ORDER BY updated_at DESC;', [
+      profileId,
+    ]);
   }
   return db.getAllAsync('SELECT * FROM threads ORDER BY updated_at DESC;');
 }
 
 export async function getThreadMessages(threadId) {
   const db = await getAppDb();
-  return db.getAllAsync(
-    'SELECT * FROM messages WHERE thread_id = ? ORDER BY created_at ASC;',
-    [threadId],
-  );
+  return db.getAllAsync('SELECT * FROM messages WHERE thread_id = ? ORDER BY created_at ASC;', [
+    threadId,
+  ]);
 }
 
 export async function addMessage({ id, threadId, role, content, createdAt = Date.now() }) {

@@ -8,10 +8,7 @@ export function ScreenContainer({ children, edges = ['left', 'right', 'bottom'],
   const { colors, metrics, spacing } = useTheme();
 
   return (
-    <SafeAreaView
-      edges={edges}
-      style={[styles.safe, { backgroundColor: colors.background }]}
-    >
+    <SafeAreaView edges={edges} style={[styles.safe, { backgroundColor: colors.background }]}>
       <View
         style={[
           styles.inner,

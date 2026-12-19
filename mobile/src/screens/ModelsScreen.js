@@ -97,8 +97,10 @@ export function ModelsScreen() {
   };
 
   const badgeColors = (status) => {
-    if (status === 'allow') return { bg: colors.successSoft, fg: colors.success, label: 'Fits well' };
-    if (status === 'warn') return { bg: colors.warningSoft, fg: colors.warning, label: 'May slow phone' };
+    if (status === 'allow')
+      return { bg: colors.successSoft, fg: colors.success, label: 'Fits well' };
+    if (status === 'warn')
+      return { bg: colors.warningSoft, fg: colors.warning, label: 'May slow phone' };
     return { bg: colors.dangerSoft, fg: colors.danger, label: 'Too large' };
   };
 
@@ -141,7 +143,9 @@ export function ModelsScreen() {
                   {
                     backgroundColor: colors.surface,
                     borderColor: isActive ? colors.primary : colors.border,
-                    borderWidth: isActive ? metrics.borderWidth.emphasis : metrics.borderWidth.hairline,
+                    borderWidth: isActive
+                      ? metrics.borderWidth.emphasis
+                      : metrics.borderWidth.hairline,
                     borderRadius: radii.lg,
                     padding: spacing.md,
                     gap: spacing.xs,
@@ -167,7 +171,8 @@ export function ModelsScreen() {
                   </View>
                 </View>
                 <Text style={[typography.caption, { color: colors.textSecondary }]}>
-                  {model.quant} · {formatBytes(model.size_bytes)} · ~{formatMb(model.estimated_ram_mb)} RAM
+                  {model.quant} · {formatBytes(model.size_bytes)} · ~
+                  {formatMb(model.estimated_ram_mb)} RAM
                 </Text>
                 <View style={[styles.actions, { gap: spacing.sm, marginTop: spacing.xs }]}>
                   {installed ? (
@@ -242,7 +247,9 @@ export function ModelsScreen() {
                     />
                   ) : (
                     <AppButton
-                      title={isBusy ? `Downloading ${Math.round(progress * 100)}%` : 'Download Pack'}
+                      title={
+                        isBusy ? `Downloading ${Math.round(progress * 100)}%` : 'Download Pack'
+                      }
                       loading={isBusy}
                       disabled={Boolean(busyId) && !isBusy}
                       onPress={() => runDownload(pack, 'pack')}

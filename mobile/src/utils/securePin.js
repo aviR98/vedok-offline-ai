@@ -125,7 +125,12 @@ export async function verifyKidPin(pin, nowMs = Date.now()) {
     };
   }
   if (!isValidPinFormat(pin)) {
-    return { ok: false, reason: 'invalid_format', remainingMs: 0, attemptsLeft: MAX_FAILED_ATTEMPTS };
+    return {
+      ok: false,
+      reason: 'invalid_format',
+      remainingMs: 0,
+      attemptsLeft: MAX_FAILED_ATTEMPTS,
+    };
   }
 
   const candidate = derivePinHash(
