@@ -3,6 +3,11 @@ appId: app.vedok.offlineai
 - launchApp:
     clearState: true
 
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-explore-chat-btn"
+    timeout: 30000
+
 - tapOn:
     id: "onboarding-explore-chat-btn"
 
@@ -14,6 +19,7 @@ appId: app.vedok.offlineai
 - tapOn:
     id: "chat-input"
 - inputText: "Hello offline Vedok"
+- hideKeyboard
 - tapOn:
     id: "chat-send-btn"
 

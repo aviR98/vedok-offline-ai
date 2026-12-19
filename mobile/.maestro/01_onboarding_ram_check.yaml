@@ -3,6 +3,11 @@ appId: app.vedok.offlineai
 - launchApp:
     clearState: true
 
+- extendedWaitUntil:
+    visible:
+      id: "onboarding-ram-banner"
+    timeout: 30000
+
 - assertVisible:
     id: "onboarding-ram-banner"
 - assertVisible: "Detected phone memory:.*"

@@ -11,6 +11,10 @@ playwright-report/
 *.tsbuildinfo
 mobile/ios/
 mobile/android/
+mobile/modules/*/android/build/
+mobile/modules/*/android/.gradle/
+mobile/modules/*/android/.cxx/
+mobile/modules/*/ios/build/
 
 # Python
 __pycache__/
