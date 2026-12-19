@@ -17,16 +17,27 @@ from app.schemas.telemetry import (
     RamBucket,
     TelemetryBucketSummary,
     TelemetryOutcome,
+    TelemetrySort,
     TelemetrySummaryResponse,
 )
 
 BucketKey = tuple[str, str, Platform, RamBucket]
-SampleTuple = tuple[float | None, float | None, int | None, TelemetryOutcome]
+SampleTuple = tuple[
+    float | None,
+    float | None,
+    int | None,
+    TelemetryOutcome,
+    str | None,
+    int | None,
+]
 
 _VALID_OUTCOMES = frozenset(
     {"ok", "oom", "load_failed", "corrupt_file", "thermal_throttle", "truncated"}
 )
 _FAILURE_OUTCOMES = frozenset({"oom", "load_failed", "corrupt_file"})
+_MAD_SCALE = 1.4826
+_MAD_Z_THRESHOLD = 3.5
+_MIN_PUBLIC_BUCKET_SAMPLES = 5
 
 
 def ram_bucket_for_mb(ram_mb: int) -> RamBucket:
@@ -61,15 +72,109 @@ def _quartiles(values: list[float]) -> tuple[float, float, float]:
     return round(q1, 2), round(q2, 2), round(q3, 2)
 
 
+def _trimmed_mean(values: list[float], *, proportion: float = 0.2) -> float:
+    ordered = sorted(values)
+    trim = int(len(ordered) * proportion)
+    if trim > 0 and len(ordered) - 2 * trim >= 1:
+        ordered = ordered[trim:-trim]
+    return round(statistics.fmean(ordered), 2)
+
+
+def _mad_bounds(values: list[float]) -> tuple[float, float] | None:
+    if len(values) < 3:
+        return None
+    median = statistics.median(values)
+    mad = statistics.median([abs(v - median) for v in values])
+    if mad == 0:
+        return None
+    cutoff = _MAD_Z_THRESHOLD * _MAD_SCALE * mad
+    return (median - cutoff, median + cutoff)
+
+
+def _mad_filtered_median(values: list[float], bounds: tuple[float, float] | None) -> float:
+    if bounds is None:
+        return round(statistics.median(values), 2)
+    lo, hi = bounds
+    inliers = [v for v in values if lo <= v <= hi]
+    return round(statistics.median(inliers or values), 2)
+
+
+def _sort_buckets(
+    buckets: list[TelemetryBucketSummary],
+    sort: TelemetrySort,
+) -> list[TelemetryBucketSummary]:
+    if sort == "sample_count_desc":
+        return sorted(
+            buckets,
+            key=lambda b: (-b.sample_count, b.model_id, b.quant, b.platform, b.ram_bucket),
+        )
+    if sort == "median_tps_desc":
+        return sorted(
+            buckets,
+            key=lambda b: (
+                b.median_tokens_per_sec is None,
+                -(b.median_tokens_per_sec or 0.0),
+                b.model_id,
+                b.quant,
+                b.platform,
+                b.ram_bucket,
+            ),
+        )
+    if sort == "robust_tps_desc":
+        return sorted(
+            buckets,
+            key=lambda b: (
+                b.mad_filtered_median_tokens_per_sec is None,
+                -(b.mad_filtered_median_tokens_per_sec or 0.0),
+                b.model_id,
+                b.quant,
+                b.platform,
+                b.ram_bucket,
+            ),
+        )
+    if sort == "median_ttft_asc":
+        return sorted(
+            buckets,
+            key=lambda b: (
+                b.median_ttft_ms is None,
+                b.median_ttft_ms or 0.0,
+                b.model_id,
+                b.quant,
+                b.platform,
+                b.ram_bucket,
+            ),
+        )
+    if sort == "failure_rate_asc":
+        return sorted(
+            buckets,
+            key=lambda b: (b.failure_rate, b.model_id, b.quant, b.platform, b.ram_bucket),
+        )
+    if sort == "oom_rate_asc":
+        return sorted(
+            buckets,
+            key=lambda b: (b.oom_rate, b.model_id, b.quant, b.platform, b.ram_bucket),
+        )
+    return buckets
+
+
 def _summarize_buckets(
     snapshot: Sequence[tuple[BucketKey, list[SampleTuple]]],
     *,
     min_bucket_samples: int,
     persistence_mode: str,
+    os_major: str | None = None,
+    context_length: int | None = None,
+    sort: TelemetrySort = "default",
+    limit: int | None = None,
 ) -> TelemetrySummaryResponse:
     summaries: list[TelemetryBucketSummary] = []
-    total_samples = 0
-    for (b_model_id, quant, b_platform, ram_bucket), samples in sorted(snapshot):
+    for (b_model_id, quant, b_platform, ram_bucket), raw_samples in sorted(snapshot):
+        samples = [
+            s
+            for s in raw_samples
+            if (os_major is None or s[4] == os_major)
+            and (context_length is None or s[5] == context_length)
+        ]
         count = len(samples)
         if count < min_bucket_samples:
             continue
@@ -77,20 +182,41 @@ def _summarize_buckets(
         ttft_values = [s[1] for s in samples if s[1] is not None]
         peak_ram_values = [float(s[2]) for s in samples if s[2] is not None]
 
+        tps_bounds = _mad_bounds(tps_values)
+        ttft_bounds = _mad_bounds(ttft_values)
+        outlier_count = sum(
+            1
+            for s in samples
+            if (
+                tps_bounds is not None
+                and s[0] is not None
+                and not (tps_bounds[0] <= s[0] <= tps_bounds[1])
+            )
+            or (
+                ttft_bounds is not None
+                and s[1] is not None
+                and not (ttft_bounds[0] <= s[1] <= ttft_bounds[1])
+            )
+        )
+
         if tps_values:
             p25_tps, med_tps, p75_tps = _quartiles(tps_values)
+            trimmed_tps: float | None = _trimmed_mean(tps_values)
+            mad_med_tps: float | None = _mad_filtered_median(tps_values, tps_bounds)
         else:
-            p25_tps = med_tps = p75_tps = None
+            p25_tps = med_tps = p75_tps = trimmed_tps = mad_med_tps = None
 
         if ttft_values:
-            med_ttft = round(statistics.median(ttft_values), 2)
-            p75_ttft = _percentile(ttft_values, 0.75, digits=2)
+            med_ttft: float | None = round(statistics.median(ttft_values), 2)
+            p75_ttft: float | None = _percentile(ttft_values, 0.75, digits=2)
+            trimmed_ttft: float | None = _trimmed_mean(ttft_values)
+            mad_med_ttft: float | None = _mad_filtered_median(ttft_values, ttft_bounds)
         else:
-            med_ttft = p75_ttft = None
+            med_ttft = p75_ttft = trimmed_ttft = mad_med_ttft = None
 
         if peak_ram_values:
-            med_peak_ram = round(statistics.median(peak_ram_values), 1)
-            p95_peak_ram = _percentile(peak_ram_values, 0.95, digits=1)
+            med_peak_ram: float | None = round(statistics.median(peak_ram_values), 1)
+            p95_peak_ram: float | None = _percentile(peak_ram_values, 0.95, digits=1)
         else:
             med_peak_ram = p95_peak_ram = None
 
@@ -99,7 +225,6 @@ def _summarize_buckets(
         oom_rate = round(oom_count / count, 4)
         failure_rate = round(fail_count / count, 4)
 
-        total_samples += count
         summaries.append(
             TelemetryBucketSummary(
                 model_id=b_model_id,
@@ -110,21 +235,31 @@ def _summarize_buckets(
                 median_tokens_per_sec=med_tps,
                 p25_tokens_per_sec=p25_tps,
                 p75_tokens_per_sec=p75_tps,
+                trimmed_mean_tokens_per_sec=trimmed_tps,
+                mad_filtered_median_tokens_per_sec=mad_med_tps,
                 median_ttft_ms=med_ttft,
                 p75_ttft_ms=p75_ttft,
+                trimmed_mean_ttft_ms=trimmed_ttft,
+                mad_filtered_median_ttft_ms=mad_med_ttft,
                 median_peak_ram_mb=med_peak_ram,
                 p95_peak_ram_mb=p95_peak_ram,
+                outlier_count=outlier_count,
                 oom_rate=oom_rate,
                 failure_rate=failure_rate,
             )
         )
+
+    ordered = _sort_buckets(summaries, sort)
+    if limit is not None:
+        ordered = ordered[:limit]
+    total_samples = sum(bucket.sample_count for bucket in ordered)
 
     return TelemetrySummaryResponse(
         generated_at=datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         min_bucket_samples=min_bucket_samples,
         persistence=persistence_mode,
         total_samples=total_samples,
-        buckets=summaries,
+        buckets=ordered,
     )
 
 
@@ -157,6 +292,13 @@ class TelemetryStore(Protocol):
         *,
         platform: Platform | None = None,
         model_id: str | None = None,
+        quant: str | None = None,
+        ram_bucket: RamBucket | None = None,
+        os_major: str | None = None,
+        context_length: int | None = None,
+        min_samples: int | None = None,
+        sort: TelemetrySort = "default",
+        limit: int | None = None,
     ) -> TelemetrySummaryResponse: ...
 
     def health_check(self) -> bool: ...
@@ -194,6 +336,8 @@ class InMemoryTelemetryStore:
             float(submission.ttft_ms) if submission.ttft_ms is not None else None,
             submission.peak_ram_mb,
             submission.outcome,
+            submission.os_major,
+            submission.context_length,
         )
         with self._lock:
             bucket = self._buckets.get(key)
@@ -210,19 +354,37 @@ class InMemoryTelemetryStore:
         *,
         platform: Platform | None = None,
         model_id: str | None = None,
+        quant: str | None = None,
+        ram_bucket: RamBucket | None = None,
+        os_major: str | None = None,
+        context_length: int | None = None,
+        min_samples: int | None = None,
+        sort: TelemetrySort = "default",
+        limit: int | None = None,
     ) -> TelemetrySummaryResponse:
+        effective_min = (
+            max(self._min_bucket_samples, min_samples, _MIN_PUBLIC_BUCKET_SAMPLES)
+            if min_samples is not None
+            else self._min_bucket_samples
+        )
         with self._lock:
             snapshot = [
                 (key, list(samples))
                 for key, samples in self._buckets.items()
                 if (platform is None or key[2] == platform)
                 and (model_id is None or key[0] == model_id)
+                and (quant is None or key[1] == quant)
+                and (ram_bucket is None or key[3] == ram_bucket)
             ]
 
         return _summarize_buckets(
             snapshot,
-            min_bucket_samples=self._min_bucket_samples,
+            min_bucket_samples=effective_min,
             persistence_mode=self.persistence_mode,
+            os_major=os_major,
+            context_length=context_length,
+            sort=sort,
+            limit=limit,
         )
 
     def health_check(self) -> bool:
@@ -298,6 +460,8 @@ class RedisTelemetryStore:
                 float(submission.ttft_ms) if submission.ttft_ms is not None else None,
                 submission.peak_ram_mb,
                 submission.outcome,
+                submission.os_major,
+                submission.context_length,
             ],
             separators=(",", ":"),
         )
@@ -314,7 +478,19 @@ class RedisTelemetryStore:
         *,
         platform: Platform | None = None,
         model_id: str | None = None,
+        quant: str | None = None,
+        ram_bucket: RamBucket | None = None,
+        os_major: str | None = None,
+        context_length: int | None = None,
+        min_samples: int | None = None,
+        sort: TelemetrySort = "default",
+        limit: int | None = None,
     ) -> TelemetrySummaryResponse:
+        effective_min = (
+            max(self._min_bucket_samples, min_samples, _MIN_PUBLIC_BUCKET_SAMPLES)
+            if min_samples is not None
+            else self._min_bucket_samples
+        )
         raw_members = self._client.smembers(self._index_key)
         matched: list[tuple[BucketKey, str]] = []
         for member in raw_members:
@@ -322,16 +498,23 @@ class RedisTelemetryStore:
             key = _decode_bucket_key(member_str)
             if key is None:
                 continue
-            if (platform is None or key[2] == platform) and (
-                model_id is None or key[0] == model_id
+            if (
+                (platform is None or key[2] == platform)
+                and (model_id is None or key[0] == model_id)
+                and (quant is None or key[1] == quant)
+                and (ram_bucket is None or key[3] == ram_bucket)
             ):
                 matched.append((key, member_str))
 
         if not matched:
             return _summarize_buckets(
                 [],
-                min_bucket_samples=self._min_bucket_samples,
+                min_bucket_samples=effective_min,
                 persistence_mode=self.persistence_mode,
+                os_major=os_major,
+                context_length=context_length,
+                sort=sort,
+                limit=limit,
             )
 
         pipe = self._client.pipeline(transaction=False)
@@ -345,23 +528,33 @@ class RedisTelemetryStore:
             for item in raw_items:
                 decoded = item.decode("utf-8") if isinstance(item, bytes) else str(item)
                 parsed = json.loads(decoded)
-                if isinstance(parsed, list) and len(parsed) in (3, 4):
+                if isinstance(parsed, list) and len(parsed) in (3, 4, 5, 6):
                     tps = float(parsed[0]) if parsed[0] is not None else None
                     ttft = float(parsed[1]) if parsed[1] is not None else None
                     peak = int(parsed[2]) if parsed[2] is not None else None
-                    raw_outcome = parsed[3] if len(parsed) == 4 else "ok"
+                    raw_outcome = parsed[3] if len(parsed) >= 4 else "ok"
                     outcome = (
                         cast(TelemetryOutcome, raw_outcome)
                         if raw_outcome in _VALID_OUTCOMES
                         else "ok"
                     )
-                    samples.append((tps, ttft, peak, outcome))
+                    item_os_major = (
+                        str(parsed[4]) if len(parsed) >= 5 and parsed[4] is not None else None
+                    )
+                    item_ctx = (
+                        int(parsed[5]) if len(parsed) >= 6 and parsed[5] is not None else None
+                    )
+                    samples.append((tps, ttft, peak, outcome, item_os_major, item_ctx))
             snapshot.append((key, samples))
 
         return _summarize_buckets(
             snapshot,
-            min_bucket_samples=self._min_bucket_samples,
+            min_bucket_samples=effective_min,
             persistence_mode=self.persistence_mode,
+            os_major=os_major,
+            context_length=context_length,
+            sort=sort,
+            limit=limit,
         )
 
     def health_check(self) -> bool:
