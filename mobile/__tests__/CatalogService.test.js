@@ -1,0 +1,128 @@
+import {
+  classifyCachedEnvelope,
+  fetchSignedManifestWithStatus,
+  formatCatalogAge,
+  normalizeCatalogEnvelope,
+} from '../src/services/CatalogService';
+import { setPrefsStorageForTests } from '../src/storage/mmkv';
+
+function makeMemoryStorage() {
+  const map = new Map();
+  return {
+    map,
+    getBoolean: (k) => (map.has(k) ? map.get(k) : undefined),
+    getString: (k) => (map.has(k) ? map.get(k) : undefined),
+    set: (k, v) => map.set(k, v),
+    remove: (k) => map.delete(k),
+  };
+}
+
+const SAMPLE_ENVELOPE = {
+  schema_version: '1',
+  algorithm: 'Ed25519',
+  canonicalization: 'RFC8785',
+  key_id: 'vedok-ed25519-2026-01',
+  signature: 'sig',
+  payload: {
+    manifest_version: '1.0.0',
+    expires_at: '2026-01-01T00:00:00Z',
+    models: [{ id: 'm1', name: 'Demo 1B' }],
+  },
+};
+
+describe('CatalogService', () => {
+  let storage;
+
+  beforeEach(() => {
+    storage = makeMemoryStorage();
+    setPrefsStorageForTests(storage);
+  });
+
+  it('defaults missing lifecycle and semver fields for backward compatibility', () => {
+    const normalized = normalizeCatalogEnvelope(SAMPLE_ENVELOPE, 'manifest');
+    expect(normalized.payload.models[0].status).toBe('active');
+    expect(normalized.payload.models[0].min_app_version).toBe('1.0.0');
+  });
+
+  it('distinguishes stale_offline from invalid_sig', () => {
+    const expiredButSigned = classifyCachedEnvelope(SAMPLE_ENVELOPE, {
+      now: new Date('2026-02-01T00:00:00Z'),
+      fetchedAt: Date.parse('2025-12-20T00:00:00Z'),
+      verifyFn: (_env, { now }) => {
+        if (now.getTime() > Date.parse('2026-01-01T00:00:00Z')) {
+          return { valid: false, reason: 'Signed catalog has expired.' };
+        }
+        return { valid: true };
+      },
+    });
+    expect(expiredButSigned.status).toBe('stale_offline');
+    expect(expiredButSigned.envelope.payload.models[0].status).toBe('active');
+
+    const tampered = classifyCachedEnvelope(SAMPLE_ENVELOPE, {
+      now: new Date('2026-02-01T00:00:00Z'),
+      verifyFn: () => ({ valid: false, reason: 'Ed25519 signature mismatch.' }),
+    });
+    expect(tampered.status).toBe('invalid_sig');
+    expect(tampered.envelope).toBeNull();
+
+    const expiredAndTampered = classifyCachedEnvelope(SAMPLE_ENVELOPE, {
+      now: new Date('2026-02-01T00:00:00Z'),
+      verifyFn: (_env, { now }) =>
+        now.getTime() > Date.parse('2026-01-01T00:00:00Z')
+          ? { valid: false, reason: 'Signed catalog has expired.' }
+          : { valid: false, reason: 'Ed25519 signature mismatch.' },
+    });
+    expect(expiredAndTampered.status).toBe('invalid_sig');
+    expect(expiredAndTampered.envelope).toBeNull();
+  });
+
+  it('persists fetched_at on fresh fetch and returns stale_offline on AbortController timeout', async () => {
+    const cache = new Map();
+    const nowMs = Date.parse('2025-12-25T12:00:00Z');
+    const freshRes = await fetchSignedManifestWithStatus({
+      fetchFn: jest.fn(async () => ({
+        ok: true,
+        json: async () => SAMPLE_ENVELOPE,
+      })),
+      verifyFn: () => ({ valid: true }),
+      nowFn: () => nowMs,
+      storage,
+      getCacheFn: (k) => cache.get(k) || null,
+      setCacheFn: (k, v) => cache.set(k, v),
+    });
+    expect(freshRes.status).toBe('fresh');
+    expect(freshRes.fetchedAt).toBe(nowMs);
+
+    const abortFetch = jest.fn(
+      (_url, { signal }) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            const err = new Error('aborted');
+            err.name = 'AbortError';
+            reject(err);
+          });
+        }),
+    );
+
+    const offlineRes = await fetchSignedManifestWithStatus({
+      fetchFn: abortFetch,
+      timeoutMs: 10,
+      verifyFn: () => ({ valid: true }),
+      nowFn: () => nowMs + 86_400_000,
+      storage,
+      getCacheFn: (k) => cache.get(k) || null,
+      setCacheFn: (k, v) => cache.set(k, v),
+    });
+    expect(offlineRes.status).toBe('stale_offline');
+    expect(offlineRes.fetchedAt).toBe(nowMs);
+    expect(offlineRes.envelope.payload.models).toHaveLength(1);
+  });
+
+  it('formats catalog age labels clearly', () => {
+    const base = 1_000_000_000;
+    expect(formatCatalogAge(base, base + 20_000)).toBe('just now');
+    expect(formatCatalogAge(base, base + 5 * 60_000)).toBe('5 min ago');
+    expect(formatCatalogAge(base, base + 3 * 3_600_000)).toBe('3h ago');
+    expect(formatCatalogAge(base, base + 2 * 86_400_000)).toBe('2 days ago');
+  });
+});
