@@ -13,6 +13,7 @@ export function AppButton({
   loading = false,
   accessibilityLabel,
   testID,
+  icon = null,
   style,
 }) {
   const theme = useTheme();
@@ -45,7 +46,10 @@ export function AppButton({
       {loading ? (
         <ActivityIndicator color={indicatorColor} />
       ) : (
-        <Text style={[styles.label, styles[`${variantKey}Label`]]}>{title}</Text>
+        <>
+          {icon}
+          <Text style={[styles.label, styles[`${variantKey}Label`]]}>{title}</Text>
+        </>
       )}
     </Pressable>
   );
@@ -54,6 +58,8 @@ export function AppButton({
 const createStyles = (theme) =>
   StyleSheet.create({
     button: {
+      flexDirection: 'row',
+      gap: theme.spacing.xs,
       alignItems: 'center',
       justifyContent: 'center',
       minHeight: theme.minTouchTarget,

@@ -1,9 +1,12 @@
-import React, { useCallback, useMemo } from 'react';
-import { Alert, Linking, StyleSheet } from 'react-native';
-import Markdown from 'react-native-marked';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import Markdown, { Renderer } from 'react-native-marked';
+import { Check, Copy } from 'lucide-react-native';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { isValidHttpsUrl } from '../utils/formatters';
+import { triggerHaptic } from '../utils/haptics';
 
 export function confirmAndOpenUrl(url) {
   if (!url || typeof url !== 'string') return;
@@ -30,6 +33,76 @@ export function confirmAndOpenUrl(url) {
   ]);
 }
 
+export function CodeBlock({ code, language, isUser = false }) {
+  const theme = useTheme();
+  const styles = useMemo(() => createCodeStyles(theme, isUser), [theme, isUser]);
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const handleCopy = useCallback(async () => {
+    try {
+      await Clipboard.setStringAsync(String(code || ''));
+      await triggerHaptic('selection');
+      setCopied(true);
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setCopied(false), 1800);
+    } catch {
+      Alert.alert('Copy failed', 'Unable to copy code block on this device.');
+    }
+  }, [code]);
+
+  const langLabel = language && String(language).trim() ? String(language).trim() : 'text';
+  const iconColor = isUser ? theme.colors.userBubbleText : theme.colors.textSecondary;
+
+  return (
+    <View testID="code-block" style={styles.container}>
+      <View style={styles.header}>
+        <Text testID="code-block-lang" style={styles.lang}>
+          {langLabel}
+        </Text>
+        <Pressable
+          testID="code-block-copy"
+          accessibilityRole="button"
+          accessibilityLabel={copied ? 'Code copied' : `Copy ${langLabel} code`}
+          onPress={handleCopy}
+          style={({ pressed }) => [styles.copyBtn, pressed && styles.copyBtnPressed]}
+        >
+          {copied ? (
+            <Check size={14} color={theme.colors.success} />
+          ) : (
+            <Copy size={14} color={iconColor} />
+          )}
+          <Text style={copied ? styles.copiedText : styles.copyText}>
+            {copied ? 'Copied' : 'Copy'}
+          </Text>
+        </Pressable>
+      </View>
+      <ScrollView horizontal contentContainerStyle={styles.scrollContent}>
+        <Text selectable style={styles.codeText}>
+          {String(code || '')}
+        </Text>
+      </ScrollView>
+    </View>
+  );
+}
+
+class VedokMarkdownRenderer extends Renderer {
+  constructor(isUser) {
+    super();
+    this.isUser = isUser;
+  }
+
+  code(text, language) {
+    return <CodeBlock key={this.getKey()} code={text} language={language} isUser={this.isUser} />;
+  }
+}
+
 /**
  * Safe native Markdown renderer using react-native-marked (zero WebView / zero eval).
  * Every link tap is intercepted with an explicit user confirmation dialog.
@@ -42,6 +115,11 @@ export function SafeMarkdown({ content, isUser = false }) {
   }, []);
 
   const styles = useMemo(() => createStyles(themeValue, isUser), [themeValue, isUser]);
+  const renderer = useMemo(() => new VedokMarkdownRenderer(isUser), [isUser]);
+  const flatListProps = useMemo(
+    () => ({ scrollEnabled: false, style: styles.listContainer }),
+    [styles.listContainer],
+  );
 
   const markdownTheme = useMemo(
     () => ({
@@ -58,7 +136,8 @@ export function SafeMarkdown({ content, isUser = false }) {
   return (
     <Markdown
       value={String(content || '')}
-      flatListProps={{ scrollEnabled: false }}
+      flatListProps={flatListProps}
+      renderer={renderer}
       styles={styles}
       theme={markdownTheme}
       onLinkPress={handleLinkPress}
@@ -66,9 +145,67 @@ export function SafeMarkdown({ content, isUser = false }) {
   );
 }
 
+const createCodeStyles = (theme, isUser) =>
+  StyleSheet.create({
+    container: {
+      borderRadius: theme.radii.sm,
+      borderColor: isUser ? theme.colors.primaryPressed : theme.colors.border,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      backgroundColor: isUser ? theme.colors.primaryPressed : theme.colors.codeBackground,
+      overflow: 'hidden',
+      marginVertical: theme.spacing.xs,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: isUser ? theme.colors.primaryPressed : theme.colors.codeHeaderBg,
+      borderBottomColor: isUser ? theme.colors.primary : theme.colors.border,
+      borderBottomWidth: theme.metrics.borderWidth.hairline,
+      paddingLeft: theme.spacing.sm,
+      paddingRight: theme.spacing.xs,
+      minHeight: theme.minTouchTarget,
+    },
+    lang: {
+      ...theme.typography.caption,
+      color: isUser ? theme.colors.userBubbleText : theme.colors.textSecondary,
+      textTransform: 'uppercase',
+    },
+    copyBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: theme.spacing.xs,
+      minHeight: theme.minTouchTarget,
+      paddingHorizontal: theme.spacing.sm,
+      borderRadius: theme.radii.sm,
+    },
+    copyBtnPressed: {
+      backgroundColor: theme.colors.surfaceAlt,
+    },
+    copyText: {
+      ...theme.typography.caption,
+      color: isUser ? theme.colors.userBubbleText : theme.colors.textSecondary,
+    },
+    copiedText: {
+      ...theme.typography.caption,
+      color: theme.colors.success,
+    },
+    scrollContent: {
+      padding: theme.spacing.sm,
+    },
+    codeText: {
+      ...theme.typography.mono,
+      color: isUser ? theme.colors.userBubbleText : theme.colors.codeText,
+    },
+  });
+
 const createStyles = (theme, isUser) => {
   const textColor = isUser ? theme.colors.userBubbleText : theme.colors.assistantBubbleText;
   return StyleSheet.create({
+    listContainer: {
+      backgroundColor: 'transparent',
+    },
     text: {
       color: textColor,
       ...theme.typography.body,
