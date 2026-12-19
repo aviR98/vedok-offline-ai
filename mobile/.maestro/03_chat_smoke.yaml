@@ -5,24 +5,24 @@ appId: app.vedok.offlineai
 
 - extendedWaitUntil:
     visible:
-      id: "onboarding-explore-chat-btn"
+      id: 'onboarding-explore-chat-btn'
     timeout: 30000
 
 - tapOn:
-    id: "onboarding-explore-chat-btn"
+    id: 'onboarding-explore-chat-btn'
 
 - assertVisible:
-    id: "chat-input"
+    id: 'chat-input'
 - assertVisible:
-    id: "chat-send-btn"
+    id: 'chat-send-btn'
 
 - tapOn:
-    id: "chat-input"
-- inputText: "Hello offline Vedok"
+    id: 'chat-input'
+- inputText: 'Hello offline Vedok'
 - hideKeyboard
 - tapOn:
-    id: "chat-send-btn"
+    id: 'chat-send-btn'
 
 # Without a downloaded model, handleSend routes cleanly to Onboarding without crashing.
 - assertVisible:
-    id: "onboarding-ram-banner"
+    id: 'onboarding-ram-banner'
