@@ -48,11 +48,12 @@ function resolveApiOrigin(rawUrl: string | undefined): string {
 const apiOrigin = resolveApiOrigin(process.env.NEXT_PUBLIC_API_BASE_URL);
 const isDev = !isProd;
 
+// Static SSG pages require 'unsafe-inline' for Next.js RSC bootstrap unless nonce middleware is enabled.
 const scriptSrc = isDev
   ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"
   : "script-src 'self' 'unsafe-inline'";
 
-const contentSecurityPolicy = [
+const cspDirectives = [
   "default-src 'self'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -63,17 +64,31 @@ const contentSecurityPolicy = [
   "style-src 'self' 'unsafe-inline'",
   scriptSrc,
   `connect-src 'self' ${apiOrigin}`,
-].join('; ');
+];
+if (isProd && !allowInsecureLocalApi) {
+  cspDirectives.push('upgrade-insecure-requests');
+}
+const contentSecurityPolicy = cspDirectives.join('; ');
+
+// Exact Permissions-Policy parity with backend/vercel.json (backend/app/middleware.py should match).
+const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), browsing-topics=()';
 
 const securityHeaders = [
   { key: 'Content-Security-Policy', value: contentSecurityPolicy },
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'no-referrer' },
-  {
-    key: 'Permissions-Policy',
-    value: 'camera=(), microphone=(), geolocation=(), browsing-topics=()',
-  },
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin' },
+  { key: 'X-Permitted-Cross-Domain-Policies', value: 'none' },
+  { key: 'Permissions-Policy', value: PERMISSIONS_POLICY },
+  ...(isProd && !allowInsecureLocalApi
+    ? [
+        {
+          key: 'Strict-Transport-Security',
+          value: 'max-age=63072000; includeSubDomains; preload',
+        },
+      ]
+    : []),
 ];
 
 const nextConfig: NextConfig = {
