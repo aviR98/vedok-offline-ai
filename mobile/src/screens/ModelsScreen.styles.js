@@ -17,9 +17,26 @@ export const createModelsStyles = (theme) =>
       ...theme.typography.bodySmall,
       color: theme.colors.textSecondary,
     },
+    staleBadge: {
+      alignSelf: 'flex-start',
+      backgroundColor: theme.colors.warningSoft,
+      borderColor: theme.colors.warning,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      borderRadius: theme.radii.pill,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+    },
+    staleBadgeText: {
+      ...theme.typography.caption,
+      color: theme.colors.warning,
+    },
     statusText: {
       ...theme.typography.caption,
       color: theme.colors.primary,
+    },
+    headerActions: {
+      flexDirection: 'row',
+      gap: theme.spacing.sm,
     },
     section: {
       gap: theme.spacing.md,
@@ -64,6 +81,10 @@ export const createModelsStyles = (theme) =>
       ...theme.typography.caption,
       color: theme.colors.textSecondary,
     },
+    crowdText: {
+      ...theme.typography.caption,
+      color: theme.colors.primary,
+    },
     badge: {
       borderRadius: theme.radii.pill,
       paddingHorizontal: theme.spacing.sm,
@@ -93,6 +114,7 @@ export const createModelsStyles = (theme) =>
     actions: {
       flexDirection: 'row',
       alignItems: 'center',
+      flexWrap: 'wrap',
       gap: theme.spacing.sm,
       marginTop: theme.spacing.xs,
     },
