@@ -1,0 +1,151 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Python 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-dev.txt
+
+      - name: Lint with Ruff
+        run: ruff check .
+
+      - name: Check formatting with Ruff
+        run: ruff format --check .
+
+      - name: Run pytest
+        env:
+          ENV: test
+        run: pytest -v --strict-markers
+
+      - name: Audit runtime dependencies
+        run: pip-audit -r requirements.txt --strict --progress-spinner off
+
+      - name: Audit dev dependencies
+        run: pip-audit -r requirements-dev.txt --strict --progress-spinner off
+
+  mobile:
+    name: Mobile (Expo / RN)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Skip notice (mobile/ not yet present)
+        if: hashFiles('mobile/package.json') == ''
+        working-directory: .
+        run: echo "mobile/package.json not present yet; skipping mobile checks."
+
+      - name: Set up Node.js 22.22.3
+        if: hashFiles('mobile/package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.3"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install mobile dependencies
+        if: hashFiles('mobile/package.json') != ''
+        run: npm ci
+
+      - name: Lint mobile app
+        if: hashFiles('mobile/package.json') != ''
+        run: npm run lint
+
+      - name: Run mobile tests
+        if: hashFiles('mobile/package.json') != ''
+        run: npm test -- --ci
+
+      - name: Audit mobile dependencies
+        if: hashFiles('mobile/package.json') != ''
+        run: npm audit --audit-level=high
+
+      - name: Validate Expo public config
+        if: hashFiles('mobile/package.json') != ''
+        run: npx expo config --type public
+
+  web:
+    name: Web (Next.js)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    env:
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Skip notice (web/ not yet present)
+        if: hashFiles('web/package.json') == ''
+        working-directory: .
+        run: echo "web/package.json not present yet; skipping web checks."
+
+      - name: Set up Node.js 22.22.3
+        if: hashFiles('web/package.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.22.3"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install web dependencies
+        if: hashFiles('web/package.json') != ''
+        run: npm ci
+
+      - name: Lint web app
+        if: hashFiles('web/package.json') != ''
+        run: npm run lint
+
+      - name: Typecheck web app
+        if: hashFiles('web/package.json') != ''
+        run: npm run typecheck
+
+      - name: Build web app
+        if: hashFiles('web/package.json') != ''
+        run: npm run build
+
+      - name: Run web tests
+        if: hashFiles('web/package.json') != ''
+        run: npm run test:run
+
+      - name: Audit web dependencies
+        if: hashFiles('web/package.json') != ''
+        run: npm audit --audit-level=high

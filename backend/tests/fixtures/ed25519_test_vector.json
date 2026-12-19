@@ -1,0 +1,29 @@
+{
+  "test_only": true,
+  "note": "Disposable test-only vector for cross-language Python/JS Ed25519 + RFC 8785 verification. Not for production.",
+  "schema_version": "1",
+  "key_id": "vedok-test-vector-01",
+  "algorithm": "Ed25519",
+  "canonicalization": "RFC8785",
+  "public_key_b64": "MA1QMRo9KzExOm4vPrJ5UexZcUPe9LG5rEmK4KtOpew=",
+  "public_key_sha256": "e890a6cc8eaeaa74065614af4c19454fda3c246a43fb55b30f18f5b94c54d769",
+  "payload": {
+    "manifest_version": "2026.12.1-test",
+    "issued_at": "2026-12-19T00:00:00Z",
+    "expires_at": "2027-12-31T00:00:00Z",
+    "models": [
+      {
+        "id": "demo-1b-q4",
+        "estimated_ram_mb": 1400,
+        "platforms": [
+          "ios",
+          "android"
+        ],
+        "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "size_bytes": 123456789
+      }
+    ]
+  },
+  "canonical_json": "{\"expires_at\":\"2027-12-31T00:00:00Z\",\"issued_at\":\"2026-12-19T00:00:00Z\",\"manifest_version\":\"2026.12.1-test\",\"models\":[{\"estimated_ram_mb\":1400,\"id\":\"demo-1b-q4\",\"platforms\":[\"ios\",\"android\"],\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"size_bytes\":123456789}]}",
+  "signature_b64": "eUTYtySkFKitAKzk4Un3h64Jk8B/BRdoWvTgVGOxhz1XudEVkVk0KL84gmCC7OmTa/qI2GlmGPq+fnwOdT/QAA=="
+}

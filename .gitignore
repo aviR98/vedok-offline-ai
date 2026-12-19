@@ -1,0 +1,46 @@
+# JavaScript / Next.js / Expo
+node_modules/
+.next/
+out/
+.expo/
+dist/
+web-build/
+coverage/
+*.tsbuildinfo
+mobile/ios/
+mobile/android/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+htmlcov/
+
+# Environment & secrets / signing material
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+ed25519_*
+!ed25519_test_vector.json
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+
+# Model weights, local databases & temp files
+*.gguf
+*.bin
+*.sqlite
+*.db
+*.tmp
+
+# OS & IDE
+.DS_Store
+.vscode/
+.idea/
