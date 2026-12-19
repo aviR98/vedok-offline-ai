@@ -8,6 +8,12 @@ module.exports = {
     scheme: 'vedok',
     orientation: 'default',
     userInterfaceStyle: 'automatic',
+    icon: './assets/icon.png',
+    splash: {
+      image: './assets/splash-icon.png',
+      resizeMode: 'contain',
+      backgroundColor: '#0F6A4F',
+    },
     ios: {
       supportsTablet: true,
       bundleIdentifier: 'app.vedok.offlineai',
@@ -18,9 +24,26 @@ module.exports = {
     android: {
       package: 'app.vedok.offlineai',
       allowBackup: false,
+      adaptiveIcon: {
+        foregroundImage: './assets/adaptive-icon.png',
+        backgroundColor: '#0F6A4F',
+      },
     },
     plugins: [
       'expo-router',
+      [
+        'expo-splash-screen',
+        {
+          image: './assets/splash-icon.png',
+          imageWidth: 160,
+          resizeMode: 'contain',
+          backgroundColor: '#0F6A4F',
+          dark: {
+            image: './assets/splash-icon.png',
+            backgroundColor: '#0E1311',
+          },
+        },
+      ],
       [
         'expo-build-properties',
         {

@@ -32,17 +32,18 @@ export const createChatStyles = (theme) =>
       alignItems: 'center',
       gap: theme.spacing.xs,
     },
-    chipBtn: {
+    iconBtn: {
       justifyContent: 'center',
       alignItems: 'center',
+      minWidth: theme.minTouchTarget,
       minHeight: theme.minTouchTarget,
-      paddingHorizontal: theme.spacing.sm,
       borderRadius: theme.radii.sm,
       backgroundColor: theme.colors.surfaceAlt,
+      borderColor: theme.colors.border,
+      borderWidth: theme.metrics.borderWidth.hairline,
     },
-    chipBtnText: {
-      ...theme.typography.caption,
-      color: theme.colors.text,
+    iconBtnPressed: {
+      backgroundColor: theme.colors.border,
     },
     modelError: {
       ...theme.typography.caption,
@@ -60,6 +61,7 @@ export const createChatStyles = (theme) =>
     },
     packChip: {
       justifyContent: 'center',
+      minHeight: theme.minTouchTarget,
       backgroundColor: theme.colors.surfaceAlt,
       borderColor: theme.colors.border,
       borderWidth: theme.metrics.borderWidth.hairline,
