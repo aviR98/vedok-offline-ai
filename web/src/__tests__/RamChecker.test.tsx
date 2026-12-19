@@ -92,6 +92,28 @@ describe('RamChecker', () => {
     expect(screen.getAllByText(/Free storage required:/i).length).toBeGreaterThanOrEqual(1);
   });
 
+  it('supports up to 24 GB RAM with accessible aria-valuetext', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(JSON.stringify(LIVE_MANIFEST), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    );
+
+    render(<RamChecker />);
+
+    const slider = screen.getByRole('slider', { name: /Device Memory/i });
+    expect(slider).toHaveAttribute('max', '24');
+    expect(slider).toHaveAttribute('aria-valuetext', '6 gigabytes');
+
+    fireEvent.click(screen.getByRole('button', { name: '24 GB' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('selected-ram')).toHaveTextContent('24 GB (24576 MB)');
+    });
+    expect(slider).toHaveAttribute('aria-valuetext', '24 gigabytes');
+  });
+
   it('debounces rapid slider/preset changes by 200ms and checks platform on cached filter', async () => {
     vi.useFakeTimers();
     try {
