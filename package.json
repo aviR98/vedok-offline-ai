@@ -6,7 +6,7 @@
   "scripts": {
     "prepare": "husky",
     "check:secrets": "python3 scripts/check_secrets.py",
-    "check:contracts": "backend/.venv/bin/pytest backend/tests/test_contracts.py"
+    "check:contracts": "node scripts/run_contracts.mjs"
   },
   "devDependencies": {
     "husky": "^9.1.7",
