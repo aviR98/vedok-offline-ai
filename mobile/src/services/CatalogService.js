@@ -1,5 +1,6 @@
 import { API_ENDPOINTS, buildApiUrl } from '../config/api';
-import { getCachedEnvelope, getPrefsStorage, PREF_KEYS, setCachedEnvelope } from '../storage/mmkv';
+import { readCachedEnvelopeFile, writeCachedEnvelopeFile } from '../storage/envelopeCache';
+import { getPrefsStorage, PREF_KEYS } from '../storage/mmkv';
 import { verifySignedEnvelope } from '../utils/cryptoVerify';
 
 export const CATALOG_TIMEOUT_MS = 10_000;
@@ -160,8 +161,8 @@ async function fetchVerifiedEnvelopeWithStatus(
     verifyFn = verifySignedEnvelope,
     nowFn = () => Date.now(),
     storage = null,
-    getCacheFn = getCachedEnvelope,
-    setCacheFn = setCachedEnvelope,
+    getCacheFn = readCachedEnvelopeFile,
+    setCacheFn = writeCachedEnvelopeFile,
   } = {},
 ) {
   try {
@@ -238,7 +239,7 @@ export async function fetchSignedPacksWithStatus(options = {}) {
 }
 
 export function getCachedManifestWithStatus(options = {}) {
-  const getCacheFn = options.getCacheFn || getCachedEnvelope;
+  const getCacheFn = options.getCacheFn || readCachedEnvelopeFile;
   const cached = getCacheFn(PREF_KEYS.CACHED_MANIFEST_JSON);
   const fetchedAt = readFetchedAt(PREF_KEYS.CACHED_MANIFEST_JSON, options.storage);
   return classifyCachedEnvelope(cached, {
@@ -250,7 +251,7 @@ export function getCachedManifestWithStatus(options = {}) {
 }
 
 export function getCachedPacksWithStatus(options = {}) {
-  const getCacheFn = options.getCacheFn || getCachedEnvelope;
+  const getCacheFn = options.getCacheFn || readCachedEnvelopeFile;
   const cached = getCacheFn(PREF_KEYS.CACHED_PACKS_JSON);
   const fetchedAt = readFetchedAt(PREF_KEYS.CACHED_PACKS_JSON, options.storage);
   return classifyCachedEnvelope(cached, {
