@@ -12,13 +12,25 @@ from app.schemas.manifest import (
     MODEL_ID_PATTERN,
     SEMVER_PATTERN,
     SHA256_PATTERN,
+    LanguageTagStr,
     LifecycleStatus,
     Platform,
     SignatureEntry,
+    TagStr,
 )
 
 PACK_ID_PATTERN = r"^[a-z0-9-]+$"
 PackIdStr = Annotated[str, Field(min_length=1, max_length=64, pattern=PACK_ID_PATTERN)]
+
+
+class PackPreviewEntry(BaseModel):
+    """Bounded sample entry preview for a Life Pack (strings only; no floats)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: str = Field(min_length=1, max_length=120)
+    snippet: str = Field(min_length=1, max_length=280)
+    topic: str | None = Field(default=None, min_length=1, max_length=40, pattern=PACK_ID_PATTERN)
 
 
 class PackEntry(BaseModel):
@@ -43,6 +55,35 @@ class PackEntry(BaseModel):
     deprecated_at: str | None = Field(default=None, pattern=ISO_UTC_PATTERN)
     replaced_by: PackIdStr | None = None
     deprecation_reason: str | None = Field(default=None, min_length=1, max_length=240)
+    version: str | None = Field(default=None, min_length=1, max_length=32)
+    updated_at: str | None = Field(default=None, pattern=ISO_UTC_PATTERN)
+    entry_count: int | None = Field(default=None, ge=0, le=1_000_000)
+    languages: list[LanguageTagStr] = Field(default_factory=list, max_length=32)
+    topics: list[TagStr] = Field(default_factory=list, max_length=24)
+    source_url: str | None = Field(default=None, pattern=HTTPS_URL_PATTERN)
+    preview_entries: list[PackPreviewEntry] = Field(default_factory=list, max_length=3)
+
+
+class PackPreviewResponse(BaseModel):
+    """Bounded unsigned preview metadata returned by GET /v1/packs/{pack_id}/preview."""
+
+    schema_version: Literal["1"] = "1"
+    id: PackIdStr
+    title: str
+    summary: str
+    category: str
+    license: str
+    size_bytes: int = Field(gt=0)
+    recommended_model_id: str
+    min_app_version: str
+    status: LifecycleStatus = "active"
+    version: str | None = None
+    updated_at: str | None = None
+    entry_count: int | None = None
+    languages: list[str] = Field(default_factory=list)
+    topics: list[str] = Field(default_factory=list)
+    source_url: str | None = None
+    preview_entries: list[PackPreviewEntry] = Field(default_factory=list, max_length=3)
 
 
 class PacksPayload(BaseModel):
