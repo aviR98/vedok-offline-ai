@@ -4,18 +4,18 @@ Next.js `16.5.3` (App Router, Turbopack), React `19.3.1`, Tailwind CSS `4.3.5`, 
 
 ## Routes & Key Files
 
-| Path | Responsibility |
-| --- | --- |
-| `next.config.ts` | Security headers: `CSP` (`connect-src 'self' <apiOrigin>`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` |
-| `src/app/globals.css` | Tailwind v4 `@theme inline` tokens synced with `mobile/src/theme/colors.js` |
-| `src/app/page.tsx` | `/` — Hero, trust pillars, 3 Family Profiles, 3 Life Packs, `<RamChecker />` |
-| `src/app/benchmarks/page.tsx` | `/benchmarks` — Signed model registry + `<BenchmarksView />` |
-| `src/app/privacy/page.tsx` | `/privacy` — Static SSG (`force-static`) Play Data Safety & App Store privacy policy |
-| `src/components/RamChecker.tsx` | Interactive RAM check wired to `GET /v1/models/manifest` with offline fallback |
-| `src/components/BenchmarksView.tsx` | Model table + telemetry filters + `<5` sample k-anonymous empty state |
-| `src/components/TelemetryCharts.tsx` | Recharts (`ssr: false` dynamic import) using emitted `var(--color-*)` tokens |
-| `src/lib/{types,ramGuard,fallbackData,api}.ts` | Typed API client (`4s` abort timeout, runtime shape validation), parity RAM math, static snapshot |
-| `src/__tests__/` | 4 Vitest + RTL files (`api`, `RamChecker`, `BenchmarksView`, `privacy`) — 14 tests |
+| Path                                           | Responsibility                                                                                                                                                               |
+| ---------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `next.config.ts`                               | Security headers: `CSP` (`connect-src 'self' <apiOrigin>`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` |
+| `src/app/globals.css`                          | Tailwind v4 `@theme inline` tokens synced with `mobile/src/theme/colors.js`                                                                                                  |
+| `src/app/page.tsx`                             | `/` — Hero, trust pillars, 3 Family Profiles, 3 Life Packs, `<RamChecker />`                                                                                                 |
+| `src/app/benchmarks/page.tsx`                  | `/benchmarks` — Signed model registry + `<BenchmarksView />`                                                                                                                 |
+| `src/app/privacy/page.tsx`                     | `/privacy` — Static SSG (`force-static`) Play Data Safety & App Store privacy policy                                                                                         |
+| `src/components/RamChecker.tsx`                | Interactive RAM check wired to `GET /v1/models/manifest` with offline fallback                                                                                               |
+| `src/components/BenchmarksView.tsx`            | Model table + telemetry filters + `<5` sample k-anonymous empty state                                                                                                        |
+| `src/components/TelemetryCharts.tsx`           | Recharts (`ssr: false` dynamic import) using emitted `var(--color-*)` tokens                                                                                                 |
+| `src/lib/{types,ramGuard,fallbackData,api}.ts` | Typed API client (`4s` abort timeout, runtime shape validation), parity RAM math, static snapshot                                                                            |
+| `src/__tests__/`                               | 4 Vitest + RTL files (`api`, `RamChecker`, `BenchmarksView`, `privacy`) — 14 tests                                                                                           |
 
 ## Env & Gotchas
 
