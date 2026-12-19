@@ -1,0 +1,289 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { AlertTriangle, CheckCircle2, CloudOff, Cpu, ShieldBan, Sparkles } from 'lucide-react';
+import { fetchModelManifest } from '@/lib/api';
+import { FALLBACK_MANIFEST } from '@/lib/fallbackData';
+import {
+  computeManifestFilter,
+  evaluateRamStatus,
+  formatBytes,
+  formatRamGb,
+} from '@/lib/ramGuard';
+import type { Platform, RamStatus, SignedManifestResponse } from '@/lib/types';
+
+const RAM_PRESETS_GB = [3, 4, 6, 8, 12, 16];
+
+const STATUS_STYLES: Record<
+  RamStatus,
+  { badge: string; bar: string; icon: typeof CheckCircle2 }
+> = {
+  ok: {
+    badge: 'bg-ok-soft text-ok border-ok/30',
+    bar: 'bg-ok',
+    icon: CheckCircle2,
+  },
+  warn: {
+    badge: 'bg-warn-soft text-warn border-warn/30',
+    bar: 'bg-warn',
+    icon: AlertTriangle,
+  },
+  block: {
+    badge: 'bg-block-soft text-block border-block/30',
+    bar: 'bg-block',
+    icon: ShieldBan,
+  },
+};
+
+export function RamChecker() {
+  const [ramGb, setRamGb] = useState<number>(6);
+  const [platform, setPlatform] = useState<'all' | Platform>('all');
+  const [manifest, setManifest] = useState<SignedManifestResponse>(FALLBACK_MANIFEST);
+  const [source, setSource] = useState<'loading' | 'live' | 'fallback'>('loading');
+
+  const ramMb = ramGb * 1024;
+  const queryPlatform = platform === 'all' ? undefined : platform;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+
+    async function load() {
+      const result = await fetchModelManifest({
+        ramMb,
+        platform: queryPlatform,
+        signal: controller.signal,
+      });
+      if (!active) return;
+      setManifest(result.data);
+      setSource(result.source);
+    }
+
+    load().catch(() => {
+      // Aborted requests are expected during rapid slider adjustments.
+    });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [ramMb, queryPlatform]);
+
+  const filter =
+    manifest.filter && manifest.filter.ram_mb === ramMb
+      ? manifest.filter
+      : computeManifestFilter(manifest.payload.models, ramMb, queryPlatform);
+
+  const models = manifest.payload.models.filter(
+    (m) => !queryPlatform || m.platforms.includes(queryPlatform),
+  );
+
+  const okCount = filter.compatible_model_ids.length;
+  const warnCount = filter.warn_model_ids.length;
+  const blockCount = filter.blocked_model_ids.length;
+
+  return (
+    <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm sm:p-8">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="max-w-xl">
+          <div className="flex items-center gap-2 text-sm font-semibold text-primary">
+            <Cpu className="h-4 w-4" aria-hidden="true" />
+            <span>Interactive Device Check</span>
+          </div>
+          <h2 className="mt-1 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            Can My Phone Run Vedok?
+          </h2>
+          <p className="mt-2 text-sm leading-relaxed text-ink-muted sm:text-base">
+            Pick your device RAM to test eligibility using the exact runtime guardrails shared with
+            the mobile app: <span className="font-semibold text-ok">&lt;50% OK</span>,{' '}
+            <span className="font-semibold text-warn">50–60% Warn</span>,{' '}
+            <span className="font-semibold text-block">&ge;60% Blocked</span>.
+          </p>
+        </div>
+
+        <div
+          className="inline-flex items-center gap-2 self-start rounded-full border border-border bg-surface-alt px-3 py-1.5 text-xs font-medium text-ink-muted"
+          role="status"
+          aria-live="polite"
+        >
+          {source === 'live' ? (
+            <>
+              <span className="h-2 w-2 rounded-full bg-ok" aria-hidden="true" />
+              <span>Live manifest v{manifest.payload.manifest_version}</span>
+            </>
+          ) : source === 'loading' ? (
+            <>
+              <span className="h-2 w-2 animate-pulse rounded-full bg-ink-muted" aria-hidden="true" />
+              <span>Checking manifest&hellip;</span>
+            </>
+          ) : (
+            <>
+              <CloudOff className="h-3.5 w-3.5 text-warn" aria-hidden="true" />
+              <span>Offline catalog snapshot (v{manifest.payload.manifest_version})</span>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-6 grid gap-6 rounded-xl border border-border bg-bg p-4 sm:p-5 md:grid-cols-[1fr_auto]">
+        <div>
+          <div className="flex items-baseline justify-between gap-2">
+            <label htmlFor="device-ram-slider" className="text-sm font-semibold text-ink">
+              Device Memory (RAM)
+            </label>
+            <span className="font-mono text-lg font-bold text-primary" data-testid="selected-ram">
+              {ramGb} GB ({ramMb} MB)
+            </span>
+          </div>
+          <input
+            id="device-ram-slider"
+            type="range"
+            min={2}
+            max={16}
+            step={1}
+            value={ramGb}
+            onChange={(e) => setRamGb(Number(e.target.value))}
+            className="mt-3 h-2 w-full cursor-pointer appearance-none rounded-lg bg-border accent-primary"
+          />
+          <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Quick RAM presets">
+            {RAM_PRESETS_GB.map((preset) => {
+              const active = ramGb === preset;
+              return (
+                <button
+                  key={preset}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setRamGb(preset)}
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active
+                      ? 'border-primary bg-primary text-white'
+                      : 'border-border bg-surface text-ink hover:border-border-strong'
+                  }`}
+                >
+                  {preset} GB
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-col justify-between">
+          <span className="text-sm font-semibold text-ink">Platform</span>
+          <div
+            className="mt-2 inline-flex rounded-lg border border-border bg-surface p-1"
+            role="group"
+            aria-label="Platform filter"
+          >
+            {(['all', 'android', 'ios'] as const).map((item) => {
+              const active = platform === item;
+              const label = item === 'all' ? 'All' : item === 'ios' ? 'iOS' : 'Android';
+              return (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setPlatform(item)}
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    active ? 'bg-ink text-white' : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div
+        className="mt-5 flex flex-wrap items-center gap-3 text-sm"
+        aria-live="polite"
+        data-testid="ram-summary"
+      >
+        <span className="rounded-full bg-ok-soft px-3 py-1 font-semibold text-ok">
+          {okCount} compatible
+        </span>
+        <span className="rounded-full bg-warn-soft px-3 py-1 font-semibold text-warn">
+          {warnCount} tight fit
+        </span>
+        <span className="rounded-full bg-block-soft px-3 py-1 font-semibold text-block">
+          {blockCount} blocked
+        </span>
+      </div>
+
+      <div className="mt-5 grid gap-4 md:grid-cols-2">
+        {models.map((model) => {
+          const evalResult = evaluateRamStatus(model.estimated_ram_mb, ramMb);
+          const style = STATUS_STYLES[evalResult.status];
+          const StatusIcon = style.icon;
+          const isRecommended = filter.recommended_model_id === model.id;
+          const barWidth = Math.min(100, Math.max(4, evalResult.percent));
+
+          return (
+            <article
+              key={model.id}
+              data-testid={`model-card-${model.id}`}
+              data-status={evalResult.status}
+              className={`rounded-xl border p-4 transition-colors ${
+                isRecommended
+                  ? 'border-primary bg-primary-soft/35'
+                  : 'border-border bg-surface'
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="font-bold text-ink">{model.name}</h3>
+                    {isRecommended && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-white">
+                        <Sparkles className="h-3 w-3" aria-hidden="true" />
+                        Recommended
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 font-mono text-xs text-ink-muted">
+                    {model.quant} &middot; KV {model.kv_cache_quant} &middot; {formatBytes(model.size_bytes)}
+                  </p>
+                </div>
+
+                <span
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${style.badge}`}
+                >
+                  <StatusIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                  {evalResult.label}
+                </span>
+              </div>
+
+              <div className="mt-4">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-ink-muted">
+                    Est. runtime RAM:{' '}
+                    <strong className="font-mono text-ink">
+                      {model.estimated_ram_mb} MB ({formatRamGb(model.estimated_ram_mb)})
+                    </strong>
+                  </span>
+                  <span className="font-mono font-bold text-ink">{evalResult.percent}%</span>
+                </div>
+                <div className="relative mt-1.5 h-2.5 overflow-hidden rounded-full bg-surface-alt">
+                  <div
+                    className={`h-full rounded-full transition-all duration-200 ${style.bar}`}
+                    style={{ width: `${barWidth}%` }}
+                  />
+                  <span
+                    className="absolute top-0 bottom-0 left-[50%] w-px bg-ink/40"
+                    aria-hidden="true"
+                  />
+                  <span
+                    className="absolute top-0 bottom-0 left-[60%] w-px bg-block/60"
+                    aria-hidden="true"
+                  />
+                </div>
+                <p className="mt-2 text-xs text-ink-muted">{evalResult.reason}</p>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
