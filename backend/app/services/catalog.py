@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from collections.abc import Mapping
@@ -352,3 +353,23 @@ def compute_packs_filter(
         deprecated_pack_ids=deprecated,
         incompatible_app_version_pack_ids=incompatible_ver,
     )
+
+
+def compute_etag(signature: str, *, variant: str = "") -> str:
+    """Compute quoted SHA-256 ETag from envelope signature (and optional query variant)."""
+    raw = f"{signature}|{variant}" if variant else signature
+    return f'"{hashlib.sha256(raw.encode("utf-8")).hexdigest()}"'
+
+
+def if_none_match_hit(header_value: str | None, etag: str) -> bool:
+    """Check RFC 9110 weak-comparison If-None-Match header against an ETag value."""
+    if not header_value:
+        return False
+    target = etag.removeprefix("W/").strip()
+    for candidate in header_value.split(","):
+        tag = candidate.strip()
+        if tag == "*":
+            return True
+        if tag.removeprefix("W/").strip() == target:
+            return True
+    return False

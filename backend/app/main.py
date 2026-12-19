@@ -39,7 +39,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
-        application.state.catalog = load_catalog_state(cfg, metrics=metrics)
+        if getattr(application.state, "catalog", None) is None:
+            application.state.catalog = load_catalog_state(cfg, metrics=metrics)
         yield
 
     app = FastAPI(
@@ -77,8 +78,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         allow_origins=allowed_origins,
         allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
-        allow_headers=["Content-Type", "X-Request-ID"],
-        expose_headers=["X-Request-ID"],
+        allow_headers=["Content-Type", "X-Request-ID", "If-None-Match"],
+        expose_headers=[
+            "X-Request-ID",
+            "ETag",
+            "X-Catalog-Expires-At",
+            "X-Catalog-TTL-Seconds",
+        ],
         max_age=600,
     )
     app.add_middleware(SecurityHeadersMiddleware, is_production=is_production)
