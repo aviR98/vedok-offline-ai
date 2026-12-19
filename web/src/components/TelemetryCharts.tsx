@@ -227,7 +227,7 @@ export function TelemetryCharts({
                 <Bar
                   dataKey="peakRam"
                   name="Median Peak RAM (MiB)"
-                  fill="var(--color-dark-surface)"
+                  fill="var(--color-chart-ram)"
                   radius={[4, 4, 0, 0]}
                 />
               </BarChart>

@@ -21,6 +21,15 @@ export interface ModelEntry {
   deprecated_at?: string | null;
   replaced_by?: string | null;
   deprecation_reason?: string | null;
+  description?: string | null;
+  languages?: string[];
+  tags?: string[];
+  prompt_format?: string | null;
+  stop_tokens?: string[];
+  license_url?: string | null;
+  source_repo?: string | null;
+  min_os_version?: string | null;
+  disk_footprint_mb?: number | null;
 }
 
 export interface ManifestPayload {
@@ -64,6 +73,12 @@ export interface SignedManifestResponse {
   filter: ManifestFilter | null;
 }
 
+export interface PackPreviewEntry {
+  title: string;
+  snippet: string;
+  topic?: string | null;
+}
+
 export interface PackEntry {
   id: string;
   title: string;
@@ -80,6 +95,33 @@ export interface PackEntry {
   deprecated_at?: string | null;
   replaced_by?: string | null;
   deprecation_reason?: string | null;
+  version?: string | null;
+  updated_at?: string | null;
+  entry_count?: number | null;
+  languages?: string[];
+  topics?: string[];
+  source_url?: string | null;
+  preview_entries?: PackPreviewEntry[];
+}
+
+export interface PackPreviewResponse {
+  schema_version: '1';
+  id: string;
+  title: string;
+  summary: string;
+  category: string;
+  license: string;
+  size_bytes: number;
+  recommended_model_id: string;
+  min_app_version: string;
+  status: LifecycleStatus;
+  version: string | null;
+  updated_at: string | null;
+  entry_count: number | null;
+  languages: string[];
+  topics: string[];
+  source_url: string | null;
+  preview_entries: PackPreviewEntry[];
 }
 
 export interface PacksPayload {
@@ -138,6 +180,11 @@ export interface TelemetryBucketSummary {
   p95_peak_ram_mb: number | null;
   oom_rate: number;
   failure_rate: number;
+  trimmed_mean_tokens_per_sec?: number | null;
+  mad_filtered_median_tokens_per_sec?: number | null;
+  trimmed_mean_ttft_ms?: number | null;
+  mad_filtered_median_ttft_ms?: number | null;
+  outlier_count?: number;
 }
 
 export interface TelemetrySummaryResponse {

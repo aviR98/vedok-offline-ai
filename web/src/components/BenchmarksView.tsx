@@ -123,7 +123,10 @@ export function BenchmarksView() {
             </h2>
             <p className="mt-1 text-sm text-ink-muted">
               Manifest v{manifest.payload.manifest_version} &middot; {manifest.algorithm} +{' '}
-              {manifest.canonicalization} ({manifest.key_id})
+              {manifest.canonicalization} ({manifest.key_id}) &middot; Expires{' '}
+              <time dateTime={manifest.payload.expires_at}>
+                {manifest.payload.expires_at.slice(0, 10)}
+              </time>
             </p>
           </div>
           <span
@@ -153,6 +156,30 @@ export function BenchmarksView() {
           </span>
         </div>
 
+        {manifestSource === 'fallback' && (
+          <div
+            data-testid="manifest-offline-banner"
+            className="mt-4 flex flex-col gap-3 rounded-xl border border-warn/40 bg-warn-soft/50 px-4 py-3 text-xs text-ink sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="flex items-start gap-2">
+              <CloudOff className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden="true" />
+              <p>
+                Showing unverified static fallback model specs
+                {manifestError ? ` (${manifestError})` : ''}. Live signatures cannot be confirmed
+                until the API reconnects.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleRetry}
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-border-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+              Retry manifest
+            </button>
+          </div>
+        )}
+
         <div className="mt-5 overflow-x-auto rounded-xl border border-border bg-surface">
           <table className="min-w-full divide-y divide-border text-left text-sm">
             <thead className="bg-surface-alt text-xs font-semibold uppercase tracking-wide text-ink-muted">
@@ -174,6 +201,12 @@ export function BenchmarksView() {
                 </th>
                 <th scope="col" className="px-4 py-3">
                   Platforms
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  Min App
+                </th>
+                <th scope="col" className="px-4 py-3">
+                  SHA-256
                 </th>
                 <th scope="col" className="px-4 py-3">
                   License
@@ -201,6 +234,12 @@ export function BenchmarksView() {
                   </td>
                   <td className="px-4 py-3 text-xs capitalize text-ink-muted">
                     {model.platforms.join(', ')}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs text-ink-muted">
+                    v{model.min_app_version}
+                  </td>
+                  <td className="px-4 py-3 font-mono text-xs text-ink-muted" title={model.sha256}>
+                    {model.sha256.slice(0, 12)}&hellip;
                   </td>
                   <td className="px-4 py-3 text-xs text-ink-muted">{model.license}</td>
                 </tr>

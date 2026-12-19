@@ -13,7 +13,7 @@ import {
 } from '@/lib/ramGuard';
 import type { Platform, RamStatus, SignedManifestResponse } from '@/lib/types';
 
-const RAM_PRESETS_GB = [3, 4, 6, 8, 12, 16];
+const RAM_PRESETS_GB = [3, 4, 6, 8, 12, 16, 24];
 const FETCH_DEBOUNCE_MS = 200;
 
 const STATUS_STYLES: Record<RamStatus, { badge: string; bar: string; icon: typeof CheckCircle2 }> =
@@ -148,10 +148,10 @@ export function RamChecker() {
             id="device-ram-slider"
             type="range"
             min={2}
-            max={16}
+            max={24}
             step={1}
             value={ramGb}
-            aria-valuetext={`${ramGb} gigabytes (${ramMb} mebibytes)`}
+            aria-valuetext={`${ramGb} gigabytes`}
             onChange={(e) => setRamGb(Number(e.target.value))}
             className="mt-3 h-2 w-full cursor-pointer appearance-none rounded-lg bg-border accent-primary"
           />
@@ -169,7 +169,7 @@ export function RamChecker() {
                   onClick={() => setRamGb(preset)}
                   className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                     active
-                      ? 'border-primary bg-primary text-white'
+                      ? 'border-primary bg-primary text-on-primary'
                       : 'border-border bg-surface text-ink hover:border-border-strong'
                   }`}
                 >
@@ -197,7 +197,7 @@ export function RamChecker() {
                   aria-pressed={active}
                   onClick={() => setPlatform(item)}
                   className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                    active ? 'bg-ink text-white' : 'text-ink-muted hover:text-ink'
+                    active ? 'bg-ink text-surface' : 'text-ink-muted hover:text-ink'
                   }`}
                 >
                   {label}
@@ -247,7 +247,7 @@ export function RamChecker() {
                   <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-bold text-ink">{model.name}</h3>
                     {isRecommended && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-white">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-on-primary">
                         <Sparkles className="h-3 w-3" aria-hidden="true" />
                         Recommended
                       </span>
