@@ -35,6 +35,8 @@ function PinModalBody({ mode, onClose, onSubmit, title, subtitle, initialLockout
         if (result.remainingMs > 0) {
           setRemainingMs(result.remainingMs);
           setError(`Too many attempts. Locked for ${formatLockoutRemaining(result.remainingMs)}.`);
+        } else if (result.reason === 'corrupt') {
+          setError('Stored PIN record is corrupted. Locked for safety.');
         } else if (result.reason === 'mismatch') {
           setError(`Incorrect PIN. ${result.attemptsLeft} attempt(s) left.`);
         } else {
