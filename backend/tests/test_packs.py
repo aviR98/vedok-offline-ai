@@ -37,7 +37,11 @@ def test_packs_filter_preserves_signed_payload_integrity(client: TestClient) -> 
     assert body["filter"] == {
         "platform": "ios",
         "category": "emergency",
+        "app_version": None,
         "matching_pack_ids": ["first-aid-emergency"],
+        "revoked_pack_ids": [],
+        "deprecated_pack_ids": [],
+        "incompatible_app_version_pack_ids": [],
     }
 
 

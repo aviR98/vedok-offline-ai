@@ -24,6 +24,14 @@ def test_health_returns_ok_with_loaded_signed_catalogs(client: TestClient) -> No
     assert default_key_id is not None
     assert body["manifest_key_id"] == default_key_id
     assert body["packs_key_id"] == default_key_id
+    assert body["manifest_expires_at"] is not None
+    assert body["packs_expires_at"] is not None
+    assert body["manifest_is_expired"] is False
+    assert body["packs_is_expired"] is False
+    assert body["is_expired"] is False
+    assert body["rate_limit_backend_ok"] is True
+    assert body["telemetry_backend_ok"] is True
+    assert body["telemetry_bucket_utilization"] == 0.0
 
 
 def test_health_reports_degraded_when_manifest_missing(
@@ -35,8 +43,10 @@ def test_health_reports_degraded_when_manifest_missing(
 
     response = degraded_client.get("/health")
 
-    assert response.status_code == 200
+    assert response.status_code == 503
     body = response.json()
     assert body["status"] == "degraded"
     assert body["manifest_loaded"] is False
     assert body["manifest_key_id"] is None
+    assert degraded_client.get("/health/live").status_code == 200
+    assert degraded_client.get("/health/ready").status_code == 503
