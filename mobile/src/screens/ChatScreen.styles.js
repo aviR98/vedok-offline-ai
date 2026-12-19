@@ -5,31 +5,38 @@ export const createChatStyles = (theme) =>
     flex: {
       flex: 1,
     },
-    navBar: {
+    headerTitleBtn: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      backgroundColor: theme.colors.surface,
-      borderBottomColor: theme.colors.border,
-      borderBottomWidth: theme.metrics.borderWidth.hairline,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
+      justifyContent: 'center',
       gap: theme.spacing.xs,
+      minHeight: theme.minTouchTarget,
+      maxWidth: 210,
+      paddingHorizontal: theme.spacing.md,
+      borderRadius: theme.radii.pill,
+      backgroundColor: theme.colors.surfaceAlt,
+      borderColor: theme.colors.border,
+      borderWidth: theme.metrics.borderWidth.hairline,
     },
-    navLeft: {
-      flex: 1,
+    headerTitleBtnPressed: {
+      backgroundColor: theme.colors.border,
     },
-    navTitle: {
-      ...theme.typography.label,
+    headerTitleCol: {
+      flexShrink: 1,
+      alignItems: 'center',
+    },
+    headerProfileText: {
+      ...theme.typography.caption,
       color: theme.colors.primary,
     },
-    navSubtitle: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+    headerModelText: {
+      ...theme.typography.label,
+      color: theme.colors.text,
     },
-    navActions: {
+    headerRightRow: {
       flexDirection: 'row',
       alignItems: 'center',
+      paddingRight: theme.spacing.xs,
       gap: theme.spacing.xs,
     },
     iconBtn: {
@@ -58,6 +65,7 @@ export const createChatStyles = (theme) =>
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.xs,
       gap: theme.spacing.xs,
+      alignItems: 'center',
     },
     packChip: {
       justifyContent: 'center',
@@ -80,6 +88,22 @@ export const createChatStyles = (theme) =>
     packChipTextActive: {
       color: theme.colors.primary,
     },
+    paramsChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      minHeight: theme.minTouchTarget,
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.borderStrong,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      borderRadius: theme.radii.pill,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+    },
+    listWrap: {
+      flex: 1,
+      position: 'relative',
+    },
     emptyState: {
       flex: 1,
       justifyContent: 'center',
@@ -99,6 +123,23 @@ export const createChatStyles = (theme) =>
     },
     listContent: {
       paddingVertical: theme.spacing.md,
+    },
+    jumpBottomBtn: {
+      position: 'absolute',
+      right: theme.spacing.md,
+      bottom: theme.spacing.md,
+      minWidth: theme.minTouchTarget,
+      minHeight: theme.minTouchTarget,
+      borderRadius: theme.radii.pill,
+      backgroundColor: theme.colors.surfaceElevated,
+      borderColor: theme.colors.borderStrong,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      alignItems: 'center',
+      justifyContent: 'center',
+      elevation: 3,
+    },
+    jumpBottomBtnPressed: {
+      backgroundColor: theme.colors.surfaceAlt,
     },
     statusNote: {
       ...theme.typography.caption,
