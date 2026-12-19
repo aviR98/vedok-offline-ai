@@ -26,14 +26,51 @@ jobs:
       pull-requests: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
       - name: Run Gitleaks
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  root-tooling:
+    name: Root Tooling & Secret Guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Node.js 22.22.3
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.22.3"
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install root tooling dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Audit root dependencies
+        run: npm audit --audit-level=moderate
+
+      - name: Smoke check helper scripts
+        run: |
+          node --check scripts/lint_subproject.mjs
+          node --check scripts/run_contracts.mjs
+          node --check lint-staged.config.mjs
+
+      - name: Run secret guard tests and index scan
+        run: |
+          python3 -m unittest discover -s scripts -p "test_*.py" -v
+          python3 scripts/check_secrets.py --all
 
   changes:
     name: Detect Changed Paths
@@ -44,7 +81,7 @@ jobs:
       mobile_native: ${{ steps.filter.outputs.mobile_native }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
 
@@ -74,7 +111,7 @@ jobs:
             if echo "$CHANGED" | grep -qE '^(backend|web)/'; then
               web_or_backend=true
             fi
-            if echo "$CHANGED" | grep -qE '^(mobile/app\.config\.js|mobile/plugins/|mobile/modules/)'; then
+            if echo "$CHANGED" | grep -qE '^(mobile/app\.config\.js|mobile/package\.json|mobile/package-lock\.json|mobile/plugins/|mobile/modules/)'; then
               mobile_native=true
             fi
           fi
@@ -91,10 +128,10 @@ jobs:
         working-directory: backend
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
           cache: pip
@@ -279,39 +316,31 @@ jobs:
         working-directory: mobile
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Skip notice (mobile/ not yet present)
-        if: hashFiles('mobile/package.json') == ''
-        working-directory: .
-        run: echo "mobile/package.json not present yet; skipping mobile checks."
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node.js 22.22.3
-        if: hashFiles('mobile/package.json') != ''
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22.22.3"
           cache: npm
           cache-dependency-path: mobile/package-lock.json
 
       - name: Install mobile dependencies
-        if: hashFiles('mobile/package.json') != ''
-        run: npm ci
+        run: npm ci --no-audit --no-fund
 
       - name: Lint mobile app
-        if: hashFiles('mobile/package.json') != ''
         run: npm run lint
 
+      - name: Check mobile formatting
+        run: npm run format:check
+
       - name: Run mobile tests
-        if: hashFiles('mobile/package.json') != ''
         run: npm test -- --ci
 
       - name: Audit mobile dependencies
-        if: hashFiles('mobile/package.json') != ''
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=moderate
 
       - name: Validate Expo public config
-        if: hashFiles('mobile/package.json') != ''
         run: npx expo config --type public
 
   web:
@@ -325,39 +354,31 @@ jobs:
       NEXT_PUBLIC_API_BASE_URL: https://api.vedok.app
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Skip notice (web/ not yet present)
-        if: hashFiles('web/package.json') == ''
-        working-directory: .
-        run: echo "web/package.json not present yet; skipping web checks."
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node.js 22.22.3
-        if: hashFiles('web/package.json') != ''
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22.22.3"
           cache: npm
           cache-dependency-path: web/package-lock.json
 
       - name: Install web dependencies
-        if: hashFiles('web/package.json') != ''
-        run: npm ci
+        run: npm ci --no-audit --no-fund
 
       - name: Lint web app
-        if: hashFiles('web/package.json') != ''
         run: npm run lint
 
+      - name: Check web formatting
+        run: npm run format:check
+
       - name: Typecheck web app
-        if: hashFiles('web/package.json') != ''
         run: npm run typecheck
 
       - name: Build web app
-        if: hashFiles('web/package.json') != ''
         run: npm run build
 
       - name: Verify production build rejects unset or non-HTTPS API URL
-        if: hashFiles('web/package.json') != ''
         shell: bash
         run: |
           set -euo pipefail
@@ -372,12 +393,37 @@ jobs:
           echo "Production API URL guard verified."
 
       - name: Run web tests
-        if: hashFiles('web/package.json') != ''
         run: npm run test:run
 
       - name: Audit web dependencies
-        if: hashFiles('web/package.json') != ''
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=moderate
+
+  backend-docker:
+    name: Backend Container Build & Health Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Build backend Docker image
+        run: docker build -t vedok-backend:ci ./backend
+
+      - name: Verify container /health returns ok
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run -d --name vedok-smoke -p 127.0.0.1:8000:8000 -e ENV=test vedok-backend:ci
+          trap 'docker rm -f vedok-smoke >/dev/null 2>&1 || true' EXIT
+          for _ in $(seq 1 20); do
+            if python3 -c "import json, urllib.request; d = json.loads(urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2).read()); assert d['status'] == 'ok', d" 2>/dev/null; then
+              echo "Container /health verified: status=ok"
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs vedok-smoke
+          exit 1
 
   web-e2e:
     name: Web + Backend E2E (Playwright)
@@ -387,10 +433,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.12"
           cache: pip
@@ -403,7 +449,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Set up Node.js 22.22.3
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22.22.3"
           cache: npm
@@ -425,7 +471,7 @@ jobs:
 
       - name: Upload Playwright report on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: playwright-report
           path: web/playwright-report
@@ -443,10 +489,10 @@ jobs:
         working-directory: mobile
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Set up Node.js 22.22.3
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22.22.3"
           cache: npm
@@ -481,3 +527,35 @@ jobs:
           )
           print("AndroidManifest.xml OK:", allow_backup, extraction_rules)
           PY
+
+  mobile-ios-prebuild-check:
+    name: Mobile iOS Prebuild Check (Label / Dispatch)
+    needs: changes
+    if: needs.changes.outputs.mobile_native == 'true' && (github.event_name == 'workflow_dispatch' || contains(github.event.pull_request.labels.*.name, 'ios-prebuild'))
+    runs-on: macos-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Node.js 22.22.3
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22.22.3"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install mobile dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Generate iOS native project
+        env:
+          CI: "1"
+        run: npx expo prebuild --platform ios --no-install
+
+      - name: Assert iOS backup exclusion native module present
+        run: |
+          grep -R "NSURLIsExcludedFromBackupKey\|isExcludedFromBackup" modules/vedok-file-utils/
