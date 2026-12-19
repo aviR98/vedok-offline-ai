@@ -2,7 +2,7 @@ import canonicalize from 'canonicalize';
 import * as ed25519 from '@noble/ed25519';
 import { sha512 } from '@noble/hashes/sha2.js';
 
-import { PINNED_PUBLIC_KEYS } from '../config/pinnedKeys';
+import { KEY_METADATA, PINNED_PUBLIC_KEYS, REVOKED_KEY_IDS } from '../config/pinnedKeys';
 
 // Configure synchronous SHA-512 hash provider required by @noble/ed25519 v3.
 if (!ed25519.hashes.sha512) {
@@ -92,9 +92,81 @@ export function verifyDetachedSignature({ payload, signatureB64, publicKeyB64 })
   }
 }
 
+export function compareCatalogVersions(a, b) {
+  const parse = (v) =>
+    String(v || '')
+      .split('.')
+      .map((part) => {
+        const n = Number.parseInt(part, 10);
+        return Number.isFinite(n) ? n : 0;
+      });
+  const pa = parse(a);
+  const pb = parse(b);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i += 1) {
+    const da = pa[i] || 0;
+    const db = pb[i] || 0;
+    if (da > db) return 1;
+    if (da < db) return -1;
+  }
+  return 0;
+}
+
+function isKeyWithinValidityWindow(keyId, keyMetadata, nowMs) {
+  const meta =
+    keyMetadata && Object.prototype.hasOwnProperty.call(keyMetadata, keyId)
+      ? keyMetadata[keyId]
+      : null;
+  if (!meta) return { ok: true };
+  if (meta.status === 'revoked') {
+    return { ok: false, reason: `Signing key revoked: ${keyId}` };
+  }
+  if (meta.not_before) {
+    const startMs = Date.parse(meta.not_before);
+    if (!Number.isFinite(startMs) || nowMs < startMs) {
+      return { ok: false, reason: `Signing key not yet valid: ${keyId}` };
+    }
+  }
+  if (meta.not_after) {
+    const endMs = Date.parse(meta.not_after);
+    if (!Number.isFinite(endMs) || nowMs > endMs) {
+      return { ok: false, reason: `Signing key expired: ${keyId}` };
+    }
+  }
+  return { ok: true };
+}
+
+function extractCandidateSignatures(envelope) {
+  if (Array.isArray(envelope.signatures) && envelope.signatures.length > 0) {
+    return envelope.signatures
+      .filter((entry) => entry && typeof entry === 'object')
+      .map((entry) => ({
+        key_id: entry.key_id,
+        algorithm: entry.algorithm || envelope.algorithm,
+        signature: entry.signature,
+      }));
+  }
+  if (envelope.key_id && envelope.signature) {
+    return [
+      {
+        key_id: envelope.key_id,
+        algorithm: envelope.algorithm,
+        signature: envelope.signature,
+      },
+    ];
+  }
+  return [];
+}
+
 export function verifySignedEnvelope(
   envelope,
-  { pinnedKeys = PINNED_PUBLIC_KEYS, now = new Date() } = {},
+  {
+    pinnedKeys = PINNED_PUBLIC_KEYS,
+    revokedKeyIds = REVOKED_KEY_IDS,
+    keyMetadata = KEY_METADATA,
+    minVersion = null,
+    now = new Date(),
+  } = {},
 ) {
   if (!envelope || typeof envelope !== 'object') {
     return { valid: false, reason: 'Envelope must be an object.' };
@@ -105,24 +177,78 @@ export function verifySignedEnvelope(
   if (envelope.algorithm !== 'Ed25519' || envelope.canonicalization !== 'RFC8785') {
     return { valid: false, reason: 'Unsupported signature algorithm or canonicalization.' };
   }
-  const keyId = envelope.key_id;
-  const publicKeyB64 =
-    keyId && Object.prototype.hasOwnProperty.call(pinnedKeys, keyId) ? pinnedKeys[keyId] : null;
-  if (!publicKeyB64) {
-    return { valid: false, reason: `Untrusted signing key_id: ${String(keyId)}` };
-  }
   if (!envelope.payload || typeof envelope.payload !== 'object') {
     return { valid: false, reason: 'Missing signed payload.' };
   }
-  if (envelope.payload.expires_at) {
-    const expiresMs = Date.parse(envelope.payload.expires_at);
-    if (!Number.isFinite(expiresMs) || expiresMs < now.getTime()) {
-      return { valid: false, reason: 'Signed catalog has expired.' };
+
+  const nowMs = now instanceof Date ? now.getTime() : Date.parse(String(now));
+  if (!Number.isFinite(nowMs)) {
+    return { valid: false, reason: 'Invalid verification timestamp.' };
+  }
+
+  const expiresRaw = envelope.payload.expires_at;
+  if (typeof expiresRaw !== 'string' || expiresRaw.trim().length === 0) {
+    return { valid: false, reason: 'Missing required expires_at timestamp.' };
+  }
+  const expiresMs = Date.parse(expiresRaw);
+  if (!Number.isFinite(expiresMs)) {
+    return { valid: false, reason: 'Invalid expires_at timestamp.' };
+  }
+  if (expiresMs < nowMs) {
+    return { valid: false, reason: 'Signed catalog has expired.' };
+  }
+
+  if (minVersion !== null && minVersion !== undefined) {
+    const version = envelope.payload.manifest_version || envelope.payload.packs_version;
+    if (!version || compareCatalogVersions(version, minVersion) < 0) {
+      return { valid: false, reason: 'Catalog version rollback rejected.' };
     }
   }
-  return verifyDetachedSignature({
-    payload: envelope.payload,
-    signatureB64: envelope.signature,
-    publicKeyB64,
-  });
+
+  const candidates = extractCandidateSignatures(envelope);
+  if (candidates.length === 0) {
+    return { valid: false, reason: 'No signature entries present in envelope.' };
+  }
+
+  const revoked = new Set(revokedKeyIds || []);
+  let lastReason = 'No trusted signature matched.';
+
+  for (const candidate of candidates) {
+    const keyId = candidate.key_id;
+    if (!keyId || typeof keyId !== 'string') {
+      lastReason = 'Signature entry missing key_id.';
+      continue;
+    }
+    if (candidate.algorithm !== 'Ed25519') {
+      lastReason = `Unsupported signature algorithm for key_id: ${keyId}`;
+      continue;
+    }
+    if (revoked.has(keyId)) {
+      lastReason = `Signing key revoked: ${keyId}`;
+      continue;
+    }
+    const windowCheck = isKeyWithinValidityWindow(keyId, keyMetadata, nowMs);
+    if (!windowCheck.ok) {
+      lastReason = windowCheck.reason;
+      continue;
+    }
+    const publicKeyB64 = Object.prototype.hasOwnProperty.call(pinnedKeys, keyId)
+      ? pinnedKeys[keyId]
+      : null;
+    if (!publicKeyB64) {
+      lastReason = `Untrusted signing key_id: ${keyId}`;
+      continue;
+    }
+    const check = verifyDetachedSignature({
+      payload: envelope.payload,
+      signatureB64: candidate.signature,
+      publicKeyB64,
+    });
+    if (check.valid) {
+      return { ...check, keyId };
+    }
+    lastReason = check.reason || lastReason;
+  }
+
+  return { valid: false, reason: lastReason };
 }

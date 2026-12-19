@@ -93,7 +93,11 @@ export class ModelDownloader {
   async ensureDirectoryBackupExcluded(kind) {
     const dirUri = getTargetDirectoryUri(kind);
     await this.deps.ensureDir(dirUri);
-    await this.deps.excludeFromBackup(dirUri);
+    const ok = Boolean(await this.deps.excludeFromBackup(dirUri));
+    if (!ok) {
+      logger.warn('ModelDownloader', { event: 'dir_backup_exclusion_failed', kind });
+    }
+    return ok;
   }
 
   async downloadArtifact({
@@ -165,8 +169,17 @@ export class ModelDownloader {
       }
 
       await this.deps.moveFileAtomic(tmpUri, finalUri);
-      await this.deps.excludeFromBackup(finalUri);
-      await this.deps.excludeFromBackup(dirUri);
+      const fileExcluded = Boolean(await this.deps.excludeFromBackup(finalUri));
+      const dirExcluded = Boolean(await this.deps.excludeFromBackup(dirUri));
+      if (!fileExcluded || !dirExcluded) {
+        logger.warn('ModelDownloader', {
+          event: 'artifact_backup_exclusion_failed',
+          kind,
+          id: entry.id,
+          fileExcluded,
+          dirExcluded,
+        });
+      }
 
       if (kind === 'pack') {
         await this.deps.savePack(entry, finalUri);

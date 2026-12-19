@@ -1,5 +1,7 @@
 import { requireOptionalNativeModule } from 'expo-modules-core';
 
+import { logger } from '../../src/utils/logger';
+
 const NativeVedokFileUtils = requireOptionalNativeModule('VedokFileUtils');
 
 /**
@@ -28,9 +30,14 @@ export async function setExcludedFromBackup(uri) {
     throw new Error('setExcludedFromBackup requires a non-empty file URI.');
   }
   if (!NativeVedokFileUtils || typeof NativeVedokFileUtils.setExcludedFromBackup !== 'function') {
+    logger.warn('vedok-file-utils', { event: 'backup_exclusion_native_unavailable' });
     return false;
   }
-  return Boolean(await NativeVedokFileUtils.setExcludedFromBackup(uri));
+  const excluded = Boolean(await NativeVedokFileUtils.setExcludedFromBackup(uri));
+  if (!excluded) {
+    logger.warn('vedok-file-utils', { event: 'backup_exclusion_failed' });
+  }
+  return excluded;
 }
 
 export default {
