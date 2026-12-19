@@ -84,10 +84,55 @@ def client(make_client: Callable[..., TestClient]) -> TestClient:
 
 
 @pytest.fixture
-def prod_client(make_client: Callable[..., TestClient]) -> TestClient:
-    """Production-mode test client for header, CORS, and doc-disabling assertions."""
+def prod_client(
+    make_client: Callable[..., TestClient],
+    tmp_path: Path,
+) -> TestClient:
+    """Production-mode test client backed by a non-dev ephemeral keyring."""
+    signing_key, public_b64 = generate_keypair()
+    key_id = "prod-test-ed25519-01"
+    defaults = Settings()
+    manifest_payload = json.loads(
+        (defaults.manifest_path.parent / "manifest.payload.json").read_text(encoding="utf-8")
+    )
+    packs_payload = json.loads(
+        (defaults.packs_path.parent / "packs.payload.json").read_text(encoding="utf-8")
+    )
+    prod_dir = tmp_path / "prod_catalog"
+    prod_dir.mkdir(parents=True, exist_ok=True)
+    manifest_path = prod_dir / "manifest.json"
+    packs_path = prod_dir / "packs.json"
+    keyring_path = prod_dir / "public_keys.json"
+    manifest_path.write_text(
+        json.dumps(sign_payload(manifest_payload, signing_key, key_id=key_id)),
+        encoding="utf-8",
+    )
+    packs_path.write_text(
+        json.dumps(sign_payload(packs_payload, signing_key, key_id=key_id)),
+        encoding="utf-8",
+    )
+    keyring_path.write_text(
+        json.dumps(
+            {
+                "default_key_id": key_id,
+                "revoked_key_ids": [],
+                "keys": {key_id: public_b64},
+                "key_metadata": {
+                    key_id: {
+                        "status": "active",
+                        "not_before": "2026-01-01T00:00:00Z",
+                        "not_after": "2027-12-31T23:59:59Z",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
     return make_client(
         env="production",
         allowed_origins="https://vedok.app,https://www.vedok.app",
         rate_limit_secret="x" * 40,
+        manifest_path=manifest_path,
+        packs_path=packs_path,
+        public_keys_path=keyring_path,
     )
