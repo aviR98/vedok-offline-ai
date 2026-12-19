@@ -19,6 +19,12 @@ module.exports = {
       bundleIdentifier: 'app.vedok.offlineai',
       infoPlist: {
         ITSAppUsesNonExemptEncryption: false,
+        NSFaceIDUsageDescription: 'Unlock Vedok Offline AI with Face ID when App Lock is enabled.',
+        NSMicrophoneUsageDescription:
+          'Dictate prompts offline on your device when Voice Mode is used.',
+        NSCameraUsageDescription: 'Scan documents or scam screenshots locally on your device.',
+        UIFileSharingEnabled: true,
+        LSSupportsOpeningDocumentsInPlace: true,
       },
     },
     android: {
@@ -58,6 +64,7 @@ module.exports = {
       'llama.rn',
       'expo-secure-store',
       'expo-sqlite',
+      'expo-sharing',
       './plugins/withNoBackup',
     ],
     experiments: {

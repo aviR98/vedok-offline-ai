@@ -2,19 +2,31 @@
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Any
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from slowapi import Limiter
 
 from app.schemas.manifest import SEMVER_PATTERN, Platform, SignedManifestResponse
-from app.services.catalog import CatalogState, compute_manifest_filter
+from app.services.catalog import (
+    CatalogState,
+    compute_etag,
+    compute_manifest_filter,
+    if_none_match_hit,
+)
+
+CATALOG_CACHE_CONTROL = "public, max-age=300, stale-while-revalidate=600"
 
 
 def build_models_router(limiter: Limiter) -> APIRouter:
     router = APIRouter(prefix="/v1/models", tags=["models"])
 
-    @router.get("/manifest", max_body_size=0, response_model_exclude_unset=True)
+    @router.get(
+        "/manifest",
+        max_body_size=0,
+        response_model=SignedManifestResponse,
+        response_model_exclude_unset=True,
+    )
     @limiter.limit("60/minute")
     def get_model_manifest(
         request: Request,
@@ -24,7 +36,7 @@ def build_models_router(limiter: Limiter) -> APIRouter:
         app_version: Annotated[
             str | None, Query(min_length=5, max_length=24, pattern=SEMVER_PATTERN)
         ] = None,
-    ) -> SignedManifestResponse:
+    ) -> Any:
         catalog: CatalogState = request.app.state.catalog
         if catalog.manifest is None:
             raise HTTPException(status_code=503, detail="catalog_unavailable")
@@ -43,10 +55,25 @@ def build_models_router(limiter: Limiter) -> APIRouter:
                 },
             )
 
-        response.headers["Cache-Control"] = "public, max-age=300"
-        response.headers["X-Catalog-Expires-At"] = expires_at
+        variant = (
+            ""
+            if (ram_mb is None and platform is None and app_version is None)
+            else f"ram={ram_mb}|platform={platform}|app={app_version}"
+        )
+        etag = compute_etag(catalog.manifest.signature, variant=variant)
+        headers: dict[str, str] = {
+            "Cache-Control": CATALOG_CACHE_CONTROL,
+            "ETag": etag,
+            "X-Catalog-Expires-At": expires_at,
+        }
         if ttl is not None:
-            response.headers["X-Catalog-TTL-Seconds"] = str(ttl)
+            headers["X-Catalog-TTL-Seconds"] = str(ttl)
+
+        if if_none_match_hit(request.headers.get("if-none-match"), etag):
+            return Response(status_code=status.HTTP_304_NOT_MODIFIED, headers=headers)
+
+        for key, value in headers.items():
+            response.headers[key] = value
         filter_info = compute_manifest_filter(
             catalog.manifest.payload,
             ram_mb=ram_mb,

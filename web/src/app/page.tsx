@@ -93,21 +93,20 @@ export default function HomePage() {
               </a>
               <Link
                 href="/benchmarks"
-                className="inline-flex items-center gap-2 rounded-xl border border-dark-border bg-dark-surface px-5 py-3 text-sm font-semibold text-white transition-colors hover:border-dark-accent/60"
+                className="inline-flex items-center gap-2 rounded-xl border border-dark-border bg-dark-surface px-5 py-3 text-sm font-semibold text-white transition-colors hover:border-dark-accent/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-accent"
               >
-                FDE Benchmarks &amp; Architecture
+                Benchmarks &amp; Architecture
               </Link>
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center gap-3" aria-label="Store availability">
-              <span className="inline-flex items-center gap-2 rounded-lg border border-dark-border bg-dark-surface/60 px-4 py-2 text-xs font-semibold text-white/75">
+            <div className="mt-6 flex flex-wrap items-center gap-3" aria-label="Platform support">
+              <Link
+                href="/benchmarks"
+                className="inline-flex items-center gap-2 rounded-lg border border-dark-border bg-dark-surface/60 px-4 py-2 text-xs font-semibold text-white/80 transition-colors hover:border-dark-accent/60 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-dark-accent"
+              >
                 <Smartphone className="h-3.5 w-3.5 text-dark-accent" aria-hidden="true" />
-                Google Play &mdash; Coming Soon
-              </span>
-              <span className="inline-flex items-center gap-2 rounded-lg border border-dark-border bg-dark-surface/60 px-4 py-2 text-xs font-semibold text-white/75">
-                <Smartphone className="h-3.5 w-3.5 text-dark-accent" aria-hidden="true" />
-                App Store &mdash; Coming Soon
-              </span>
+                Android &amp; iOS previews &mdash; inspect model specs
+              </Link>
             </div>
           </div>
 
@@ -196,7 +195,7 @@ export default function HomePage() {
         <div className="flex flex-col gap-5 rounded-2xl border border-border bg-surface p-6 sm:flex-row sm:items-center sm:justify-between sm:p-8">
           <div className="max-w-2xl">
             <h2 className="text-xl font-bold text-ink">
-              Verifiable Privacy &amp; Forward-Deployed Architecture
+              Verifiable Privacy &amp; Open Architecture
             </h2>
             <p className="mt-1.5 text-sm leading-relaxed text-ink-muted">
               Inspect verified model registry specs, k-anonymous telemetry rules, OS backup
@@ -206,13 +205,13 @@ export default function HomePage() {
           <div className="flex flex-wrap gap-3">
             <Link
               href="/benchmarks"
-              className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-primary-hover"
+              className="rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-on-primary transition-colors hover:bg-primary-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               View Benchmarks
             </Link>
             <Link
               href="/privacy"
-              className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-surface-alt"
+              className="rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-surface-alt focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
               Read Privacy Policy
             </Link>

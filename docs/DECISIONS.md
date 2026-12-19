@@ -6,7 +6,7 @@ Concise ADRs capturing key technical and security decisions.
 - **Date:** `2026-12-19`
 - **Status:** Accepted
 - **Context:** `llama.rn@0.13.0` requires React Native New Architecture (mandatory since SDK 55) and supports RN `0.76–0.86`, but RN `0.87+` removed `RCTCxxBridge`, breaking iOS JSI initialization in `RNLlama.mm` (`mybigday/llama.rn#384`).
-- **Decision:** Pin `mobile/` to Expo SDK `~57.0.0` (RN `0.86.x`, React `19.2.3`) using Prebuild / Dev Builds (not Expo Go).
+- **Decision:** Pin `mobile/` to Expo SDK `~57.0.0` (RN `0.86.x`, React `19.2.9`) using Prebuild / Dev Builds (not Expo Go).
 - **Consequence:** Avoids blocking native iOS build failures. Forgoes SDK 58 native `File.digest('SHA-256')` until `llama.rn` migrates to `RCTTurboModuleWithJSIBindings` (handled via ADR-002).
 
 ## ADR-002: Local `modules/vedok-file-utils/` Expo Module for Streaming SHA-256 & iOS Backup Exclusion

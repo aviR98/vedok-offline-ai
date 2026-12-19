@@ -132,11 +132,57 @@ describe('BenchmarksView', () => {
     const table = within(screen.getByRole('table'));
     expect(table.getByText('Llama 3.2 1B Instruct')).toBeInTheDocument();
     expect(table.getByText('Phi-3.5 Mini Instruct')).toBeInTheDocument();
+    expect(table.getAllByText('v1.0.0').length).toBeGreaterThanOrEqual(1);
+    const firstSha = LIVE_MANIFEST.payload.models[0]!.sha256;
+    const firstShaPrefix = `${firstSha.slice(0, 12)}…`;
+    expect(table.getAllByText(firstShaPrefix).length).toBeGreaterThanOrEqual(1);
+    expect(table.getByTitle(firstSha)).toBeInTheDocument();
+    expect(screen.getByText(/Expires/i)).toBeInTheDocument();
+    expect(screen.getByText(LIVE_MANIFEST.payload.expires_at.slice(0, 10))).toBeInTheDocument();
 
     await waitFor(() => {
       expect(screen.getByTestId('telemetry-empty-state')).toBeInTheDocument();
     });
     expect(screen.getByText(/Current sample count: 3/i)).toBeInTheDocument();
+  });
+
+  it('surfaces manifest fetch errors with a retry button even when telemetry is live', async () => {
+    let manifestAttempts = 0;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/v1/models/manifest')) {
+        manifestAttempts += 1;
+        if (manifestAttempts === 1) {
+          throw new Error('manifest timeout');
+        }
+        return new Response(JSON.stringify(LIVE_MANIFEST), { status: 200 });
+      }
+      return new Response(
+        JSON.stringify({
+          schema_version: '1',
+          generated_at: '2026-12-19T00:00:00Z',
+          min_bucket_samples: 5,
+          persistence: 'ephemeral-memory',
+          total_samples: 0,
+          buckets: [],
+        }),
+        { status: 200 },
+      );
+    });
+
+    render(<BenchmarksView />);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('manifest-offline-banner')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('manifest-offline-banner')).toHaveTextContent('manifest timeout');
+
+    fireEvent.click(screen.getByRole('button', { name: /Retry manifest/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Live signed catalog')).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('manifest-offline-banner')).not.toBeInTheDocument();
   });
 
   it('renders charts and table when eligible buckets exist and refetches on filter change', async () => {

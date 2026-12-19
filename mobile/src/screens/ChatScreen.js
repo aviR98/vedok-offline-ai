@@ -15,13 +15,19 @@ import { FlashList } from '@shopify/flash-list';
 import { useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import {
   ArrowDown,
+  BookOpen,
   ChevronDown,
+  Code2,
+  EyeOff,
   Lock,
+  Mic,
+  Paperclip,
   Send,
   Settings,
   SlidersHorizontal,
   Square,
   SquarePen,
+  X,
 } from 'lucide-react-native';
 
 import { PROFILE_IDS } from '../config/profiles';
@@ -29,26 +35,36 @@ import { useApp } from '../context/AppContext';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useTheme } from '../theme/ThemeProvider';
 import { AppButton } from '../components/AppButton';
+import { ArtifactReaderModal } from '../components/ArtifactReaderModal';
+import { AttachmentSheet } from '../components/AttachmentSheet';
+import { BranchSwitcher } from '../components/BranchSwitcher';
 import { ChatBubble } from '../components/ChatBubble';
 import { CitationSheet } from '../components/CitationSheet';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
 import { GenerationParamsSheet } from '../components/GenerationParamsSheet';
 import { MessageActionSheet } from '../components/MessageActionSheet';
 import { ModelSwitcherSheet } from '../components/ModelSwitcherSheet';
+import { PackPickerSheet } from '../components/PackPickerSheet';
 import { PinModal } from '../components/PinModal';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { TokenFlushBuffer, FLUSH_INTERVAL_MS } from '../components/TokenFlushBuffer';
+import { VoiceModal } from '../components/VoiceModal';
 import {
   addMessage,
+  addMessageBranch,
   createThread,
   deleteMessage,
   deleteMessagesAfter,
+  getPersonaById,
   getThreadById,
   getThreadMessages,
   listThreads,
+  listUserMemory,
+  setMessageParentId,
   updateMessage,
   updateThreadActivePack,
 } from '../storage/sqlite';
+import { formatAttachmentContext } from '../services/AttachmentService';
 import { inferenceService } from '../services/InferenceService';
 import {
   FIRST_AID_DISCLAIMER,
@@ -57,6 +73,8 @@ import {
   packSearchService,
 } from '../services/PackSearchService';
 import { telemetryService } from '../services/TelemetryService';
+import { buildBranchView } from '../utils/branchTree';
+import { buildEffectiveRagContext, shouldPersistChat } from '../utils/chatHelpers';
 import { triggerHaptic } from '../utils/haptics';
 import { getPinStatus, verifyKidPin } from '../utils/securePin';
 import { emitThreadsChanged } from '../utils/threadEvents';
@@ -74,6 +92,10 @@ export function ChatScreen() {
   const params = useLocalSearchParams();
   const requestedThreadId = Array.isArray(params.threadId) ? params.threadId[0] : params.threadId;
   const newChatNonce = Array.isArray(params.newChat) ? params.newChat[0] : params.newChat;
+  const prefillParam = Array.isArray(params.prefill) ? params.prefill[0] : params.prefill;
+  const packIdParam = Array.isArray(params.packId) ? params.packId[0] : params.packId;
+  const incognitoParam = Array.isArray(params.incognito) ? params.incognito[0] : params.incognito;
+  const openVoiceParam = Array.isArray(params.openVoice) ? params.openVoice[0] : params.openVoice;
 
   const {
     installedModels,
@@ -83,6 +105,8 @@ export function ChatScreen() {
     modelError,
     activeProfileId,
     activeProfile,
+    activePersonaId,
+    memoryEnabled,
     installedPacks,
     activePackId,
     setActivePackId,
@@ -100,16 +124,23 @@ export function ChatScreen() {
   const [threadId, setThreadId] = useState(null);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
+  const [incognito, setIncognito] = useState(incognitoParam === '1');
   const [generating, setGenerating] = useState(false);
   const [streamingMsgId, setStreamingMsgId] = useState(null);
   const [statusNote, setStatusNote] = useState('');
   const [showJumpBottom, setShowJumpBottom] = useState(false);
   const [pinGate, setPinGate] = useState({ visible: false, route: null, lockoutMs: 0 });
   const [modelSheetVisible, setModelSheetVisible] = useState(false);
+  const [packSheetVisible, setPackSheetVisible] = useState(false);
   const [paramsSheetVisible, setParamsSheetVisible] = useState(false);
+  const [artifactMsg, setArtifactMsg] = useState(null);
   const [actionMsg, setActionMsg] = useState(null);
   const [citationState, setCitationState] = useState({ visible: false, citation: null, index: 0 });
   const [speakingMsgId, setSpeakingMsgId] = useState(null);
+  const [attachmentSheetVisible, setAttachmentSheetVisible] = useState(false);
+  const [pendingAttachment, setPendingAttachment] = useState(null);
+  const [voiceModalVisible, setVoiceModalVisible] = useState(openVoiceParam === '1');
+  const [selectedBranches, setSelectedBranches] = useState({});
 
   const listRef = useRef(null);
   const isNearBottomRef = useRef(true);
@@ -117,6 +148,41 @@ export function ChatScreen() {
   const streamMsgIdRef = useRef(null);
   const flushBufferRef = useRef(null);
   const lastNewChatNonceRef = useRef(null);
+  const [prevDeepLinks, setPrevDeepLinks] = useState({
+    incognitoParam,
+    prefillParam,
+    openVoiceParam,
+  });
+
+  if (
+    prevDeepLinks.incognitoParam !== incognitoParam ||
+    prevDeepLinks.prefillParam !== prefillParam ||
+    prevDeepLinks.openVoiceParam !== openVoiceParam
+  ) {
+    setPrevDeepLinks({ incognitoParam, prefillParam, openVoiceParam });
+    if (incognitoParam === '1' && prevDeepLinks.incognitoParam !== '1') {
+      setIncognito(true);
+      setThreadId(null);
+      setMessages([]);
+      setSelectedBranches({});
+      setPendingAttachment(null);
+    }
+    if (prefillParam && prefillParam !== prevDeepLinks.prefillParam) {
+      setInput(String(prefillParam));
+    }
+    if (openVoiceParam === '1' && prevDeepLinks.openVoiceParam !== '1') {
+      setVoiceModalVisible(true);
+    }
+  }
+
+  const { visibleMessages, siblingsByMessageId } = useMemo(
+    () => buildBranchView(messages, selectedBranches),
+    [messages, selectedBranches],
+  );
+  const latestAssistantText = useMemo(() => {
+    const found = [...visibleMessages].reverse().find((m) => m.role === 'assistant' && m.content);
+    return found?.content || '';
+  }, [visibleMessages]);
 
   const isKidMode = activeProfileId === PROFILE_IDS.KID;
   const activePack = useMemo(
@@ -149,6 +215,8 @@ export function ChatScreen() {
     setSpeakingMsgId(null);
     setThreadId(null);
     setMessages([]);
+    setSelectedBranches({});
+    setPendingAttachment(null);
     setStatusNote('');
     isNearBottomRef.current = true;
     setShowJumpBottom(false);
@@ -162,8 +230,16 @@ export function ChatScreen() {
     }
   }, [handleNewChat, newChatNonce]);
 
+  // Apply deep-linked packId param from Templates, Scam Check, or Elder Home.
+  useEffect(() => {
+    if (packIdParam && installedPacks.some((p) => p.id === packIdParam)) {
+      setActivePackId(packIdParam);
+    }
+  }, [installedPacks, packIdParam, setActivePackId]);
+
   // Load requested or most recent thread for active profile and restore active_pack_id.
   useEffect(() => {
+    if (incognito) return undefined;
     let active = true;
     (async () => {
       try {
@@ -197,7 +273,7 @@ export function ChatScreen() {
     return () => {
       active = false;
     };
-  }, [activeProfile.id, installedPacks, requestedThreadId, setActivePackId]);
+  }, [activeProfile.id, incognito, installedPacks, requestedThreadId, setActivePackId]);
 
   useEffect(() => {
     const buffer = new TokenFlushBuffer((chunk) => {
@@ -325,12 +401,25 @@ export function ChatScreen() {
     (nextPackId) => {
       triggerHaptic('selection');
       setActivePackId(nextPackId);
-      if (threadId) {
+      if (threadId && shouldPersistChat({ incognito })) {
         updateThreadActivePack(threadId, nextPackId).catch(() => {});
       }
     },
-    [setActivePackId, threadId],
+    [incognito, setActivePackId, threadId],
   );
+
+  const handleToggleIncognito = useCallback(() => {
+    triggerHaptic('selection');
+    setIncognito((prev) => {
+      const next = !prev;
+      setThreadId(null);
+      setMessages([]);
+      setSelectedBranches({});
+      setPendingAttachment(null);
+      setStatusNote(next ? 'Incognito on — chats will not be saved' : 'Saved chat mode resumed');
+      return next;
+    });
+  }, []);
 
   const runAssistantTurn = useCallback(
     async ({
@@ -340,6 +429,8 @@ export function ChatScreen() {
       userPrompt,
       initialText = '',
       isContinuation = false,
+      parentMsgId = null,
+      isBranch = false,
     }) => {
       streamMsgIdRef.current = assistantId;
       streamTextRef.current = initialText;
@@ -360,10 +451,25 @@ export function ChatScreen() {
             setStatusNote(`Grounded with ${snippets.length} snippet(s) from ${activePack.title}`);
           }
         }
+        const [persona, memories] = await Promise.all([
+          activePersonaId
+            ? getPersonaById(activePersonaId).catch(() => null)
+            : Promise.resolve(null),
+          memoryEnabled && !incognito
+            ? listUserMemory({ enabledOnly: true }).catch(() => [])
+            : Promise.resolve([]),
+        ]);
+        const effectiveContext = buildEffectiveRagContext({
+          ragContext,
+          persona,
+          memories,
+          memoryEnabled,
+          incognito,
+        });
 
         const result = await inferenceService.generate({
           profileId: activeProfile.id,
-          ragContext,
+          ragContext: effectiveContext,
           history: priorHistory,
           userMessage: userPrompt,
           onToken: (token) => flushBufferRef.current?.push(token),
@@ -390,29 +496,43 @@ export function ChatScreen() {
           ),
         );
 
-        if (isContinuation) {
-          await updateMessage(assistantId, {
-            content: finalText,
-            truncated: isTruncated,
-            modelId: activeModel?.id || null,
-          });
-        } else {
-          await addMessage({
-            id: assistantId,
-            threadId: currentThreadId,
-            role: 'assistant',
-            content: finalText,
-            citations,
-            truncated: isTruncated,
-            modelId: activeModel?.id || null,
-          });
+        if (shouldPersistChat({ incognito })) {
+          if (isContinuation) {
+            await updateMessage(assistantId, {
+              content: finalText,
+              truncated: isTruncated,
+              modelId: activeModel?.id || null,
+            });
+          } else if (isBranch && parentMsgId) {
+            await addMessageBranch({
+              id: assistantId,
+              threadId: currentThreadId,
+              parentMsgId,
+              role: 'assistant',
+              content: finalText,
+              citations,
+              truncated: isTruncated,
+              modelId: activeModel?.id || null,
+            });
+          } else {
+            await addMessage({
+              id: assistantId,
+              threadId: currentThreadId,
+              role: 'assistant',
+              content: finalText,
+              citations,
+              truncated: isTruncated,
+              modelId: activeModel?.id || null,
+              parentMsgId,
+            });
+          }
+          emitThreadsChanged({ threadId: currentThreadId });
         }
 
-        emitThreadsChanged({ threadId: currentThreadId });
         refreshDiagnostics();
         scrollToBottom(false);
 
-        if (!wasCanceled && activeModel) {
+        if (!wasCanceled && !incognito && activeModel) {
           telemetryService
             .sendBenchmark({
               modelId: activeModel.id,
@@ -440,7 +560,17 @@ export function ChatScreen() {
         setStreamingMsgId(null);
       }
     },
-    [activeModel, activePack, activeProfile.id, deviceRamMb, refreshDiagnostics, scrollToBottom],
+    [
+      activeModel,
+      activePack,
+      activePersonaId,
+      activeProfile.id,
+      deviceRamMb,
+      incognito,
+      memoryEnabled,
+      refreshDiagnostics,
+      scrollToBottom,
+    ],
   );
 
   const handleSend = useCallback(async () => {
@@ -456,20 +586,32 @@ export function ChatScreen() {
       return;
     }
 
+    const attachmentBlock = formatAttachmentContext(pendingAttachment);
+    const displayText = pendingAttachment
+      ? `[Attached: ${pendingAttachment.name}]\n${trimmed}`
+      : trimmed;
+    const modelPrompt = attachmentBlock ? `${attachmentBlock}${trimmed}` : trimmed;
+
     setInput('');
+    setPendingAttachment(null);
     setStatusNote('');
 
+    const persist = shouldPersistChat({ incognito });
     let currentThreadId = threadId;
     if (!currentThreadId) {
-      const created = await createThread({
-        id: makeId('thread'),
-        profileId: activeProfile.id,
-        title: trimmed.slice(0, 60),
-        activePackId,
-      });
-      currentThreadId = created.id;
+      if (persist) {
+        const created = await createThread({
+          id: makeId('thread'),
+          profileId: activeProfile.id,
+          title: trimmed.slice(0, 60),
+          activePackId,
+        });
+        currentThreadId = created.id;
+        emitThreadsChanged({ threadId: currentThreadId });
+      } else {
+        currentThreadId = makeId('incognito');
+      }
       setThreadId(currentThreadId);
-      emitThreadsChanged({ threadId: currentThreadId });
     }
 
     const now = Date.now();
@@ -477,7 +619,8 @@ export function ChatScreen() {
       id: makeId('msg'),
       thread_id: currentThreadId,
       role: 'user',
-      content: trimmed,
+      content: displayText,
+      parent_msg_id: null,
       created_at: now,
     };
     const assistantId = makeId('msg');
@@ -489,28 +632,33 @@ export function ChatScreen() {
       citations: [],
       truncated: false,
       model_id: activeModel.id,
+      parent_msg_id: userMsg.id,
       created_at: now + 1,
     };
 
-    const priorHistory = messages.map((m) => ({ role: m.role, content: m.content }));
+    const priorHistory = visibleMessages.map((m) => ({ role: m.role, content: m.content }));
     isNearBottomRef.current = true;
     setShowJumpBottom(false);
     setMessages((prev) => [...prev, userMsg, assistantMsg]);
     scrollToBottom(true);
 
-    await addMessage({
-      id: userMsg.id,
-      threadId: currentThreadId,
-      role: 'user',
-      content: trimmed,
-      createdAt: userMsg.created_at,
-    });
+    if (persist) {
+      await addMessage({
+        id: userMsg.id,
+        threadId: currentThreadId,
+        role: 'user',
+        content: displayText,
+        createdAt: userMsg.created_at,
+        parentMsgId: null,
+      });
+    }
 
     await runAssistantTurn({
       currentThreadId,
       assistantId,
       priorHistory,
-      userPrompt: trimmed,
+      userPrompt: modelPrompt,
+      parentMsgId: userMsg.id,
     });
   }, [
     activeModel,
@@ -518,13 +666,15 @@ export function ChatScreen() {
     activeProfile.id,
     firstAidAck,
     generating,
+    incognito,
     input,
-    messages,
+    pendingAttachment,
     router,
     runAssistantTurn,
     scrollToBottom,
     showFirstAidBanner,
     threadId,
+    visibleMessages,
   ]);
 
   const handleCopyMessage = useCallback(async (msg) => {
@@ -559,11 +709,16 @@ export function ChatScreen() {
     [speakingMsgId],
   );
 
-  const handleDeleteMessage = useCallback(async (msg) => {
-    await deleteMessage(msg.id);
-    setMessages((prev) => prev.filter((m) => m.id !== msg.id));
-    setStatusNote('Message deleted');
-  }, []);
+  const handleDeleteMessage = useCallback(
+    async (msg) => {
+      if (shouldPersistChat({ incognito })) {
+        await deleteMessage(msg.id);
+      }
+      setMessages((prev) => prev.filter((m) => m.id !== msg.id));
+      setStatusNote('Message deleted');
+    },
+    [incognito],
+  );
 
   const handleEditResend = useCallback(
     async (msg) => {
@@ -571,26 +726,32 @@ export function ChatScreen() {
       const idx = messages.findIndex((m) => m.id === msg.id);
       if (idx === -1) return;
       setInput(msg.content || '');
-      if (threadId && msg.created_at) {
-        await deleteMessagesAfter(threadId, msg.created_at);
+      if (shouldPersistChat({ incognito })) {
+        if (threadId && msg.created_at) {
+          await deleteMessagesAfter(threadId, msg.created_at);
+        }
+        await deleteMessage(msg.id);
       }
-      await deleteMessage(msg.id);
       setMessages(messages.slice(0, idx));
       setStatusNote('Editing message — update and tap Send');
     },
-    [generating, messages, threadId],
+    [generating, incognito, messages, threadId],
   );
 
   const handleRegenerate = useCallback(
     async (msg) => {
       if (generating || !activeModel || !threadId) return;
-      const idx = messages.findIndex((m) => m.id === msg.id);
+      const idx = visibleMessages.findIndex((m) => m.id === msg.id);
       if (idx <= 0) return;
-      const prevUser = [...messages.slice(0, idx)].reverse().find((m) => m.role === 'user');
+      const prevUser = [...visibleMessages.slice(0, idx)].reverse().find((m) => m.role === 'user');
       if (!prevUser) return;
 
-      await deleteMessage(msg.id);
-      const priorHistory = messages
+      const persist = shouldPersistChat({ incognito });
+      if (persist && msg.parent_msg_id !== prevUser.id) {
+        await setMessageParentId(msg.id, prevUser.id);
+      }
+
+      const priorHistory = visibleMessages
         .slice(0, idx - 1)
         .map((m) => ({ role: m.role, content: m.content }));
       const assistantId = makeId('msg');
@@ -602,26 +763,33 @@ export function ChatScreen() {
         citations: [],
         truncated: false,
         model_id: activeModel.id,
+        parent_msg_id: prevUser.id,
         created_at: Date.now(),
       };
       isNearBottomRef.current = true;
-      setMessages((prev) => [...prev.slice(0, idx), replacement, ...prev.slice(idx + 1)]);
+      setMessages((prev) => [
+        ...prev.map((m) => (m.id === msg.id ? { ...m, parent_msg_id: prevUser.id } : m)),
+        replacement,
+      ]);
+      setSelectedBranches((prev) => ({ ...prev, [prevUser.id]: assistantId }));
       await runAssistantTurn({
         currentThreadId: threadId,
         assistantId,
         priorHistory,
         userPrompt: prevUser.content,
+        parentMsgId: prevUser.id,
+        isBranch: true,
       });
     },
-    [activeModel, generating, messages, runAssistantTurn, threadId],
+    [activeModel, generating, incognito, runAssistantTurn, threadId, visibleMessages],
   );
 
   const handleContinue = useCallback(
     async (msg) => {
       if (generating || !activeModel || !threadId) return;
-      const idx = messages.findIndex((m) => m.id === msg.id);
+      const idx = visibleMessages.findIndex((m) => m.id === msg.id);
       if (idx === -1) return;
-      const priorHistory = messages
+      const priorHistory = visibleMessages
         .slice(0, idx + 1)
         .map((m) => ({ role: m.role, content: m.content }));
       isNearBottomRef.current = true;
@@ -634,7 +802,7 @@ export function ChatScreen() {
         isContinuation: true,
       });
     },
-    [activeModel, generating, messages, runAssistantTurn, threadId],
+    [activeModel, generating, runAssistantTurn, threadId, visibleMessages],
   );
 
   const handleOpenCitation = useCallback((citation, index) => {
@@ -653,16 +821,43 @@ export function ChatScreen() {
   );
 
   const renderItem = useCallback(
-    ({ item }) => (
-      <ChatBubble
-        message={item}
-        isStreaming={generating && item.id === streamingMsgId}
-        onOpenActions={(msg) => setActionMsg(msg)}
-        onPressCitation={handleOpenCitation}
-        onContinue={handleContinue}
-      />
-    ),
-    [generating, handleContinue, handleOpenCitation, streamingMsgId],
+    ({ item }) => {
+      const siblings = item.role === 'assistant' ? siblingsByMessageId[item.id] || [] : [];
+      return (
+        <View>
+          <ChatBubble
+            message={item}
+            isStreaming={generating && item.id === streamingMsgId}
+            onOpenActions={(msg) => setActionMsg(msg)}
+            onPressCitation={handleOpenCitation}
+            onContinue={handleContinue}
+          />
+          {siblings.length > 1 ? (
+            <View style={styles.branchRow}>
+              <BranchSwitcher
+                branches={siblings}
+                activeMessageId={item.id}
+                disabled={generating}
+                onSelectBranch={(branch) => {
+                  const key = branch.parent_msg_id;
+                  if (key) {
+                    setSelectedBranches((prev) => ({ ...prev, [key]: branch.id }));
+                  }
+                }}
+              />
+            </View>
+          ) : null}
+        </View>
+      );
+    },
+    [
+      generating,
+      handleContinue,
+      handleOpenCitation,
+      siblingsByMessageId,
+      streamingMsgId,
+      styles.branchRow,
+    ],
   );
 
   return (
@@ -680,6 +875,15 @@ export function ChatScreen() {
           />
         ) : null}
 
+        {incognito ? (
+          <View testID="chat-incognito-banner" style={styles.incognitoBanner}>
+            <EyeOff size={14} color={theme.colors.accent} />
+            <Text style={styles.incognitoText}>
+              Incognito active · zero chats saved to device storage
+            </Text>
+          </View>
+        ) : null}
+
         {modelError ? <Text style={styles.modelError}>{modelError}</Text> : null}
 
         <ScrollView
@@ -688,6 +892,31 @@ export function ChatScreen() {
           style={styles.strip}
           contentContainerStyle={styles.packStripContent}
         >
+          <Pressable
+            testID="chat-incognito-toggle"
+            accessibilityRole="button"
+            accessibilityState={{ selected: incognito }}
+            accessibilityLabel="Toggle Incognito chat mode"
+            onPress={handleToggleIncognito}
+            style={[styles.paramsChip, incognito && styles.chipBtnActiveWarn]}
+          >
+            <EyeOff size={14} color={incognito ? theme.colors.accent : theme.colors.text} />
+            <Text style={[styles.packChipText, incognito && styles.chipTextWarn]}>Incognito</Text>
+          </Pressable>
+          <Pressable
+            testID="chat-pack-picker-btn"
+            accessibilityRole="button"
+            accessibilityLabel="Select active Life Pack"
+            onPress={() => {
+              triggerHaptic('selection');
+              setPackSheetVisible(true);
+            }}
+            style={[styles.packChip, Boolean(activePack) && styles.packChipActive]}
+          >
+            <Text style={[styles.packChipText, Boolean(activePack) && styles.packChipTextActive]}>
+              {activePack ? activePack.title : 'Packs'}
+            </Text>
+          </Pressable>
           <Pressable
             testID="chat-gen-params-btn"
             accessibilityRole="button"
@@ -701,33 +930,32 @@ export function ChatScreen() {
             <SlidersHorizontal size={14} color={theme.colors.text} />
             <Text style={styles.packChipText}>Params</Text>
           </Pressable>
-          {installedPacks.length > 0 ? (
-            <>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => handlePackSelect(null)}
-                style={[styles.packChip, !activePackId && styles.packChipActive]}
-              >
-                <Text style={[styles.packChipText, !activePackId && styles.packChipTextActive]}>
-                  No Pack
-                </Text>
-              </Pressable>
-              {installedPacks.map((pack) => {
-                const selected = activePackId === pack.id;
-                return (
-                  <Pressable
-                    key={pack.id}
-                    accessibilityRole="button"
-                    onPress={() => handlePackSelect(pack.id)}
-                    style={[styles.packChip, selected && styles.packChipActive]}
-                  >
-                    <Text style={[styles.packChipText, selected && styles.packChipTextActive]}>
-                      {pack.title}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </>
+          <Pressable
+            testID="chat-templates-btn"
+            accessibilityRole="button"
+            accessibilityLabel="Open prompt templates"
+            onPress={() => router.push('/templates')}
+            style={styles.paramsChip}
+          >
+            <BookOpen size={14} color={theme.colors.text} />
+            <Text style={styles.packChipText}>Templates</Text>
+          </Pressable>
+          {messages.some((m) => m.role === 'assistant' && m.content) ? (
+            <Pressable
+              testID="chat-artifact-reader-btn"
+              accessibilityRole="button"
+              accessibilityLabel="Open artifact and code reader"
+              onPress={() => {
+                const latest = [...messages]
+                  .reverse()
+                  .find((m) => m.role === 'assistant' && m.content);
+                if (latest) setArtifactMsg(latest);
+              }}
+              style={styles.paramsChip}
+            >
+              <Code2 size={14} color={theme.colors.text} />
+              <Text style={styles.packChipText}>Reader</Text>
+            </Pressable>
           ) : null}
         </ScrollView>
 
@@ -752,7 +980,7 @@ export function ChatScreen() {
           ) : (
             <FlashList
               ref={listRef}
-              data={messages}
+              data={visibleMessages}
               renderItem={renderItem}
               keyExtractor={(item) => item.id}
               estimatedItemSize={96}
@@ -807,7 +1035,55 @@ export function ChatScreen() {
           ))}
         </ScrollView>
 
+        {pendingAttachment ? (
+          <View testID="chat-attachment-chip" style={styles.attachmentBar}>
+            <Paperclip size={14} color={theme.colors.primary} />
+            <Text numberOfLines={1} style={styles.attachmentBarText}>
+              {pendingAttachment.name}
+            </Text>
+            <Pressable
+              testID="chat-attachment-clear"
+              accessibilityRole="button"
+              accessibilityLabel="Remove attachment"
+              onPress={() => setPendingAttachment(null)}
+              style={styles.attachmentClearBtn}
+            >
+              <X size={16} color={theme.colors.primary} />
+            </Pressable>
+          </View>
+        ) : null}
+
         <View style={styles.composer}>
+          <Pressable
+            testID="chat-attach-btn"
+            accessibilityRole="button"
+            accessibilityLabel="Attach local document or image"
+            onPress={() => {
+              triggerHaptic('light');
+              setAttachmentSheetVisible(true);
+            }}
+            style={[
+              styles.composerIconBtn,
+              Boolean(pendingAttachment) && styles.composerIconBtnActive,
+            ]}
+          >
+            <Paperclip
+              size={18}
+              color={pendingAttachment ? theme.colors.primary : theme.colors.text}
+            />
+          </Pressable>
+          <Pressable
+            testID="chat-voice-btn"
+            accessibilityRole="button"
+            accessibilityLabel="Open offline voice controls"
+            onPress={() => {
+              triggerHaptic('light');
+              setVoiceModalVisible(true);
+            }}
+            style={styles.composerIconBtn}
+          >
+            <Mic size={18} color={theme.colors.text} />
+          </Pressable>
           <TextInput
             testID="chat-input"
             value={input}
@@ -852,6 +1128,22 @@ export function ChatScreen() {
         onClose={() => setModelSheetVisible(false)}
       />
 
+      <PackPickerSheet
+        visible={packSheetVisible}
+        installedPacks={installedPacks}
+        activePackId={activePackId}
+        onSelectPack={handlePackSelect}
+        onOpenReader={(packId) => router.push({ pathname: '/packs/reader', params: { packId } })}
+        onBrowsePacks={() => handleProtectedNav('/models')}
+        onClose={() => setPackSheetVisible(false)}
+      />
+
+      <ArtifactReaderModal
+        visible={Boolean(artifactMsg)}
+        message={artifactMsg}
+        onClose={() => setArtifactMsg(null)}
+      />
+
       <GenerationParamsSheet
         visible={paramsSheetVisible}
         initialParams={generationParams || null}
@@ -884,6 +1176,25 @@ export function ChatScreen() {
         index={citationState.index}
         onOpenEntry={handleOpenCitationReader}
         onClose={() => setCitationState({ visible: false, citation: null, index: 0 })}
+      />
+
+      <AttachmentSheet
+        visible={attachmentSheetVisible}
+        activeModel={activeModel}
+        currentAttachment={pendingAttachment}
+        onAttach={(att) => {
+          setPendingAttachment(att);
+          setStatusNote(`Attached ${att.name} locally`);
+        }}
+        onClearAttachment={() => setPendingAttachment(null)}
+        onClose={() => setAttachmentSheetVisible(false)}
+      />
+
+      <VoiceModal
+        visible={voiceModalVisible}
+        initialText={input.trim() || latestAssistantText}
+        onInsertText={(text) => setInput((prev) => (prev ? `${prev} ${text}` : text))}
+        onClose={() => setVoiceModalVisible(false)}
       />
 
       <PinModal

@@ -9,6 +9,15 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from app.schemas.manifest import SEMVER_PATTERN, Platform
 
 RamBucket = Literal["<4GB", "4-6GB", "6-8GB", "8-12GB", "12GB+"]
+TelemetrySort = Literal[
+    "default",
+    "sample_count_desc",
+    "median_tps_desc",
+    "robust_tps_desc",
+    "median_ttft_asc",
+    "failure_rate_asc",
+    "oom_rate_asc",
+]
 TelemetryOutcome = Literal[
     "ok",
     "oom",
@@ -77,10 +86,15 @@ class TelemetryBucketSummary(BaseModel):
     median_tokens_per_sec: float | None = None
     p25_tokens_per_sec: float | None = None
     p75_tokens_per_sec: float | None = None
+    trimmed_mean_tokens_per_sec: float | None = None
+    mad_filtered_median_tokens_per_sec: float | None = None
     median_ttft_ms: float | None = None
     p75_ttft_ms: float | None = None
+    trimmed_mean_ttft_ms: float | None = None
+    mad_filtered_median_ttft_ms: float | None = None
     median_peak_ram_mb: float | None = None
     p95_peak_ram_mb: float | None = None
+    outlier_count: int = Field(default=0, ge=0)
     oom_rate: float = Field(ge=0.0, le=1.0)
     failure_rate: float = Field(ge=0.0, le=1.0)
 

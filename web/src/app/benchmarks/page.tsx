@@ -33,7 +33,7 @@ export default function BenchmarksPage() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
       <header className="max-w-3xl">
-        <p className="text-sm font-semibold text-primary">FDE Telemetry &amp; Architecture</p>
+        <p className="text-sm font-semibold text-primary">Performance &amp; Architecture</p>
         <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
           Model Registry &amp; Device Benchmarks
         </h1>

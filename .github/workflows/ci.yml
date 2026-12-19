@@ -108,7 +108,7 @@ jobs:
           fi
 
           if [ -n "$CHANGED" ]; then
-            if echo "$CHANGED" | grep -qE '^(backend|web)/'; then
+            if echo "$CHANGED" | grep -qE '^(backend|web)/|^\.github/workflows/ci\.yml$|^package\.json$|^lint-staged\.config\.mjs$'; then
               web_or_backend=true
             fi
             if echo "$CHANGED" | grep -qE '^(mobile/app\.config\.js|mobile/package\.json|mobile/package-lock\.json|mobile/plugins/|mobile/modules/)'; then
@@ -430,7 +430,7 @@ jobs:
   web-e2e:
     name: Web + Backend E2E (Playwright)
     needs: changes
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || needs.changes.outputs.web_or_backend == 'true'
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.web_or_backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

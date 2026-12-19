@@ -15,6 +15,12 @@ SEMVER_PATTERN = r"^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$"
 MODEL_ID_PATTERN = r"^[a-zA-Z0-9._-]+$"
 
 ModelIdStr = Annotated[str, Field(min_length=1, max_length=64, pattern=MODEL_ID_PATTERN)]
+LanguageTagStr = Annotated[
+    str, Field(min_length=2, max_length=16, pattern=r"^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$")
+]
+TagStr = Annotated[str, Field(min_length=1, max_length=32, pattern=r"^[a-z0-9][a-z0-9._-]*$")]
+StopTokenStr = Annotated[str, Field(min_length=1, max_length=64)]
+OS_VERSION_PATTERN = r"^[0-9]+(?:\.[0-9]+){0,2}$"
 
 
 def parse_semver(version: str) -> tuple[int, int, int]:
@@ -47,6 +53,17 @@ class ModelEntry(BaseModel):
     deprecated_at: str | None = Field(default=None, pattern=ISO_UTC_PATTERN)
     replaced_by: ModelIdStr | None = None
     deprecation_reason: str | None = Field(default=None, min_length=1, max_length=240)
+    description: str | None = Field(default=None, min_length=1, max_length=400)
+    languages: list[LanguageTagStr] = Field(default_factory=list, max_length=32)
+    tags: list[TagStr] = Field(default_factory=list, max_length=24)
+    prompt_format: str | None = Field(default=None, min_length=1, max_length=64)
+    stop_tokens: list[StopTokenStr] = Field(default_factory=list, max_length=16)
+    license_url: str | None = Field(default=None, pattern=HTTPS_URL_PATTERN)
+    source_repo: str | None = Field(default=None, pattern=HTTPS_URL_PATTERN)
+    min_os_version: str | None = Field(
+        default=None, min_length=1, max_length=24, pattern=OS_VERSION_PATTERN
+    )
+    disk_footprint_mb: int | None = Field(default=None, ge=1, le=65_536)
 
 
 class ManifestPayload(BaseModel):

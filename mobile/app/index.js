@@ -3,6 +3,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Redirect } from 'expo-router';
 import { Lock, ShieldCheck } from 'lucide-react-native';
 
+import { resolveInitialRoute } from '../src/config/profiles';
 import { useApp } from '../src/context/AppContext';
 import { useReduceMotion } from '../src/hooks/useReduceMotion';
 import { useTheme } from '../src/theme/ThemeProvider';
@@ -14,7 +15,7 @@ import { useTheme } from '../src/theme/ThemeProvider';
  * - Otherwise -> launch Zero-Jargon Auto-Pilot Onboarding.
  */
 export default function IndexGate() {
-  const { bootReady, installedModels, activeModel } = useApp();
+  const { bootReady, installedModels, activeModel, activeProfileId } = useApp();
   const theme = useTheme();
   const reduceMotion = useReduceMotion();
   const styles = useMemo(() => createStyles(theme), [theme]);
@@ -44,7 +45,14 @@ export default function IndexGate() {
     );
   }
 
-  return <Redirect href={installedModels.length > 0 ? '/chat' : '/onboarding'} />;
+  return (
+    <Redirect
+      href={resolveInitialRoute({
+        installedModelsCount: installedModels.length,
+        activeProfileId,
+      })}
+    />
+  );
 }
 
 const createStyles = (theme) =>

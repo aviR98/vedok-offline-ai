@@ -13,6 +13,8 @@ from app.schemas.manifest import Platform
 from app.schemas.telemetry import (
     BenchmarkAcceptedResponse,
     BenchmarkSubmission,
+    RamBucket,
+    TelemetrySort,
     TelemetrySummaryResponse,
 )
 from app.services.catalog import CatalogState
@@ -88,9 +90,32 @@ def build_telemetry_router(limiter: Limiter, *, max_body_bytes: int) -> APIRoute
             str | None,
             Query(max_length=64, pattern=r"^[a-zA-Z0-9._-]+$"),
         ] = None,
+        quant: Annotated[
+            str | None,
+            Query(min_length=1, max_length=32, pattern=r"^[A-Za-z0-9_.-]+$"),
+        ] = None,
+        ram_bucket: Annotated[RamBucket | None, Query()] = None,
+        os_major: Annotated[
+            str | None,
+            Query(max_length=16, pattern=r"^[0-9]{1,3}(\.[0-9]{1,2})?$"),
+        ] = None,
+        context_length: Annotated[int | None, Query(ge=256, le=32_768)] = None,
+        min_samples: Annotated[int | None, Query(ge=5, le=1_000)] = None,
+        sort: Annotated[TelemetrySort, Query()] = "default",
+        limit: Annotated[int | None, Query(ge=1, le=256)] = None,
     ) -> TelemetrySummaryResponse:
         store: TelemetryStore = request.app.state.telemetry_store
         response.headers["Cache-Control"] = "public, max-age=60"
-        return store.summary(platform=platform, model_id=model_id)
+        return store.summary(
+            platform=platform,
+            model_id=model_id,
+            quant=quant,
+            ram_bucket=ram_bucket,
+            os_major=os_major,
+            context_length=context_length,
+            min_samples=min_samples,
+            sort=sort,
+            limit=limit,
+        )
 
     return router

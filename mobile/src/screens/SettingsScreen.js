@@ -1,7 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { HardDrive, ShieldAlert } from 'lucide-react-native';
+import {
+  Archive,
+  Brain,
+  Gauge,
+  HardDrive,
+  Info,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+  Type,
+} from 'lucide-react-native';
 
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../theme/ThemeProvider';
@@ -24,6 +34,8 @@ export function SettingsScreen() {
     updateThemePreference,
     activeProfileId,
     backupExclusionStatus,
+    appLockEnabled,
+    updateAppLockEnabled,
   } = useApp();
   const theme = useTheme();
   const styles = useMemo(() => createSettingsStyles(theme), [theme]);
@@ -238,6 +250,81 @@ export function SettingsScreen() {
             accessibilityLabel="Anonymous benchmark telemetry toggle"
             trackColor={{ false: theme.colors.borderStrong, true: theme.colors.primary }}
             thumbColor={theme.colors.surface}
+          />
+        </View>
+
+        <View style={styles.toggleRow}>
+          <View style={styles.toggleText}>
+            <Text style={styles.sectionTitle}>Biometric App Lock</Text>
+            <Text style={styles.caption}>
+              Blur screen when switching apps and require Face ID, fingerprint, or passcode on
+              return.
+            </Text>
+          </View>
+          <Switch
+            testID="settings-applock-switch"
+            value={appLockEnabled}
+            onValueChange={updateAppLockEnabled}
+            accessibilityLabel="Biometric App Lock toggle"
+            trackColor={{ false: theme.colors.borderStrong, true: theme.colors.primary }}
+            thumbColor={theme.colors.surface}
+          />
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Personalization & Tools</Text>
+          <AppButton
+            testID="settings-open-a11y-btn"
+            title="Accessibility & Reading (0.9x–1.6x)"
+            variant="secondary"
+            icon={<Type size={18} color={theme.colors.text} />}
+            onPress={() => router.push('/accessibility')}
+          />
+          <AppButton
+            testID="settings-open-personas-btn"
+            title="Personas & Projects"
+            variant="secondary"
+            icon={<Sparkles size={18} color={theme.colors.text} />}
+            onPress={() => router.push('/personas')}
+          />
+          <AppButton
+            testID="settings-open-memory-btn"
+            title="On-Device Memory"
+            variant="secondary"
+            icon={<Brain size={18} color={theme.colors.text} />}
+            onPress={() => router.push('/memory')}
+          />
+        </View>
+
+        <View style={styles.section}>
+          <Text style={styles.sectionTitle}>Trust, Health & Backup</Text>
+          <AppButton
+            testID="settings-open-trust-btn"
+            title="Privacy, Trust & Security Center"
+            variant="secondary"
+            icon={<ShieldCheck size={18} color={theme.colors.text} />}
+            onPress={() => router.push('/privacy-trust')}
+          />
+          <AppButton
+            testID="settings-open-health-btn"
+            title="Device Health & 30s Speed Test"
+            variant="secondary"
+            icon={<Gauge size={18} color={theme.colors.text} />}
+            onPress={() => router.push('/device-health')}
+          />
+          <AppButton
+            testID="settings-open-backup-btn"
+            title="Export & Encrypted Backup"
+            variant="secondary"
+            icon={<Archive size={18} color={theme.colors.text} />}
+            onPress={() => router.push('/backup')}
+          />
+          <AppButton
+            testID="settings-open-about-btn"
+            title="About, Licenses & Offline FAQ"
+            variant="ghost"
+            icon={<Info size={18} color={theme.colors.text} />}
+            onPress={() => router.push('/about')}
           />
         </View>
 
