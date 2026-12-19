@@ -3,6 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RamChecker } from '@/components/RamChecker';
 import { FALLBACK_MANIFEST } from '@/lib/fallbackData';
 import { computeManifestFilter } from '@/lib/ramGuard';
+import type { SignedManifestResponse } from '@/lib/types';
+
+const LIVE_MANIFEST: SignedManifestResponse = {
+  ...FALLBACK_MANIFEST,
+  signature: 'bW9jay1lZDI1NTE5LXNpZ25hdHVyZQ==',
+};
 
 describe('RamChecker', () => {
   beforeEach(() => {
@@ -13,8 +19,8 @@ describe('RamChecker', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
       return new Response(
         JSON.stringify({
-          ...FALLBACK_MANIFEST,
-          filter: computeManifestFilter(FALLBACK_MANIFEST.payload.models, 6144),
+          ...LIVE_MANIFEST,
+          filter: computeManifestFilter(LIVE_MANIFEST.payload.models, 6144),
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       );
@@ -71,7 +77,7 @@ describe('RamChecker', () => {
 
   it('passes selected platform query param to manifest endpoint', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
-      return new Response(JSON.stringify(FALLBACK_MANIFEST), {
+      return new Response(JSON.stringify(LIVE_MANIFEST), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       });
@@ -81,9 +87,7 @@ describe('RamChecker', () => {
     fireEvent.click(screen.getByRole('button', { name: 'iOS' }));
 
     await waitFor(() => {
-      expect(
-        fetchMock.mock.calls.some(([url]) => String(url).includes('platform=ios')),
-      ).toBe(true);
+      expect(fetchMock.mock.calls.some(([url]) => String(url).includes('platform=ios'))).toBe(true);
     });
   });
 });
