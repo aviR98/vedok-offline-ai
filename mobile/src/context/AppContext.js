@@ -25,6 +25,7 @@ import {
   listLifePacks,
   setActiveInstalledModel,
 } from '../storage/sqlite';
+import { sha256File } from '../../modules/vedok-file-utils';
 import { inferenceService } from '../services/InferenceService';
 import { buildArtifactPaths, modelDownloader } from '../services/ModelDownloader';
 import { storageManager } from '../services/StorageManager';
@@ -148,6 +149,10 @@ export function AppProvider({ children, onThemePreferenceLoaded }) {
   const [diagnostics, setDiagnostics] = useState(() => inferenceService.getDiagnostics());
   const [modelLoading, setModelLoading] = useState(false);
   const [modelError, setModelError] = useState(null);
+  const [modelErrorCode, setModelErrorCode] = useState(null);
+  const [generationParams, setGenerationParamsState] = useState(() =>
+    inferenceService.getGenerationParams(),
+  );
   const [backupExclusionStatus, setBackupExclusionStatus] = useState({
     ok: true,
     failedKinds: [],
@@ -172,22 +177,78 @@ export function AppProvider({ children, onThemePreferenceLoaded }) {
   }, []);
 
   const ensureActiveModelLoaded = useCallback(
-    async (record) => {
+    async (record, loadOptions = {}) => {
       if (!record) return null;
       setModelLoading(true);
       setModelError(null);
+      setModelErrorCode(null);
       try {
-        await inferenceService.loadModel(record);
+        await inferenceService.loadModel(record, loadOptions);
         refreshDiagnostics();
         return record;
       } catch (err) {
-        logger.error('AppContext', { event: 'model_load_failed', id: record.id });
+        const code = err?.code || 'MODEL_LOAD_FAILED';
+        logger.error('AppContext', { event: 'model_load_failed', id: record.id, code });
         setModelError(err?.message || 'Failed to load offline model.');
+        setModelErrorCode(code);
         refreshDiagnostics();
         return null;
       } finally {
         setModelLoading(false);
       }
+    },
+    [refreshDiagnostics],
+  );
+
+  const clearModelError = useCallback(() => {
+    setModelError(null);
+    setModelErrorCode(null);
+  }, []);
+
+  const switchToSmallerModel = useCallback(async () => {
+    const candidates = [...installedModels].sort(
+      (a, b) => (a.estimated_ram_mb || 0) - (b.estimated_ram_mb || 0),
+    );
+    const currentRam = activeModel?.estimated_ram_mb ?? Infinity;
+    const smaller =
+      candidates.find((m) => m.id !== activeModel?.id && (m.estimated_ram_mb || 0) < currentRam) ||
+      candidates.find((m) => m.id !== activeModel?.id);
+    if (!smaller) {
+      throw new Error('No smaller model is installed yet.');
+    }
+    await setActiveInstalledModel(smaller.id);
+    setActiveModelId(smaller.id);
+    await refreshLocalState();
+    return ensureActiveModelLoaded(smaller);
+  }, [installedModels, activeModel, refreshLocalState, ensureActiveModelLoaded]);
+
+  const lowerContextLength = useCallback(
+    async (targetContext = 2048) => {
+      if (!activeModel) {
+        throw new Error('No active model to reload.');
+      }
+      return ensureActiveModelLoaded(activeModel, { contextLength: targetContext });
+    },
+    [activeModel, ensureActiveModelLoaded],
+  );
+
+  const verifyActiveModelSha256 = useCallback(async () => {
+    if (!activeModel?.local_uri || !activeModel?.sha256) {
+      throw new Error('No active model available to verify.');
+    }
+    const actual = String(await sha256File(activeModel.local_uri))
+      .trim()
+      .toLowerCase();
+    const expected = String(activeModel.sha256).trim().toLowerCase();
+    return { ok: actual === expected, actual, expected, modelId: activeModel.id };
+  }, [activeModel]);
+
+  const updateGenerationParams = useCallback(
+    (nextParams) => {
+      const saved = inferenceService.setGenerationParams(nextParams);
+      setGenerationParamsState(saved);
+      refreshDiagnostics();
+      return saved;
     },
     [refreshDiagnostics],
   );
@@ -319,6 +380,13 @@ export function AppProvider({ children, onThemePreferenceLoaded }) {
       activeModel,
       modelLoading,
       modelError,
+      modelErrorCode,
+      clearModelError,
+      switchToSmallerModel,
+      lowerContextLength,
+      verifyActiveModelSha256,
+      generationParams,
+      updateGenerationParams,
       installedPacks,
       activePackId,
       setActivePackId,
@@ -346,6 +414,13 @@ export function AppProvider({ children, onThemePreferenceLoaded }) {
       activeModel,
       modelLoading,
       modelError,
+      modelErrorCode,
+      clearModelError,
+      switchToSmallerModel,
+      lowerContextLength,
+      verifyActiveModelSha256,
+      generationParams,
+      updateGenerationParams,
       installedPacks,
       activePackId,
       activeProfileId,
