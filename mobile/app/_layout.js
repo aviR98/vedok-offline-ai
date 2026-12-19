@@ -7,6 +7,7 @@ import { ArrowLeft, Menu } from 'lucide-react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
+import { AppLockOverlay } from '../src/components/AppLockOverlay';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
 import { ThreadDrawer } from '../src/components/ThreadDrawer';
 import { AppProvider, useApp } from '../src/context/AppContext';
@@ -174,6 +175,76 @@ function ThemedDrawer() {
             headerLeft: () => renderBack({ navigation }),
           })}
         />
+        <Drawer.Screen
+          name="elder"
+          options={({ navigation }) => ({
+            title: 'Elder Home',
+            headerLeft: () => renderMenu({ navigation }),
+          })}
+        />
+        <Drawer.Screen
+          name="privacy-trust"
+          options={({ navigation }) => ({
+            title: 'Privacy & Trust',
+            headerLeft: () => renderBack({ navigation }),
+          })}
+        />
+        <Drawer.Screen
+          name="device-health"
+          options={({ navigation }) => ({
+            title: 'Device Health',
+            headerLeft: () => renderBack({ navigation }),
+          })}
+        />
+        <Drawer.Screen
+          name="about"
+          options={({ navigation }) => ({
+            title: 'About & FAQ',
+            headerLeft: () => renderBack({ navigation }),
+          })}
+        />
+        <Drawer.Screen
+          name="templates"
+          options={({ navigation }) => ({
+            title: 'Templates',
+            headerLeft: () => renderBack({ navigation }),
+          })}
+        />
+        <Drawer.Screen
+          name="scam-check"
+          options={({ navigation }) => ({
+            title: 'Scam Check',
+            headerLeft: () => renderBack({ navigation }),
+          })}
+        />
+        <Drawer.Screen
+          name="personas"
+          options={({ navigation }) => ({
+            title: 'Personas',
+            headerLeft: () => renderBack({ navigation }),
+          })}
+        />
+        <Drawer.Screen
+          name="backup"
+          options={({ navigation }) => ({
+            title: 'Export & Backup',
+            headerLeft: () => renderBack({ navigation }),
+          })}
+        />
+        <Drawer.Screen
+          name="memory"
+          options={({ navigation }) => ({
+            title: 'On-Device Memory',
+            headerLeft: () => renderBack({ navigation }),
+          })}
+        />
+        <Drawer.Screen
+          name="accessibility"
+          options={({ navigation }) => ({
+            title: 'Accessibility',
+            headerLeft: () => renderBack({ navigation }),
+          })}
+        />
       </Drawer>
     </>
   );
@@ -227,10 +298,29 @@ function RecoveryBoundary({ children }) {
 }
 
 function ThemeBridge({ children }) {
-  const { activeProfileId, themePreference } = useApp();
+  const {
+    activeProfileId,
+    themePreference,
+    fontScaleOverride,
+    highContrastPref,
+    appLockEnabled,
+    appLocked,
+    appInBackground,
+    unlockApp,
+  } = useApp();
   return (
-    <ThemeProvider activeProfileId={activeProfileId} initialPreference={themePreference}>
+    <ThemeProvider
+      activeProfileId={activeProfileId}
+      initialPreference={themePreference}
+      initialFontScaleOverride={fontScaleOverride}
+      initialHighContrast={highContrastPref}
+    >
       {children}
+      <AppLockOverlay
+        visible={appLockEnabled && (appInBackground || appLocked)}
+        blurOnly={appInBackground && !appLocked}
+        onUnlock={unlockApp}
+      />
     </ThemeProvider>
   );
 }

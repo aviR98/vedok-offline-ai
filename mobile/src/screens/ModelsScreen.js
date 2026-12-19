@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { Paths } from 'expo-file-system';
 import { useRouter } from 'expo-router';
-import { BookOpen, Download, HardDrive, RefreshCw, Trash2 } from 'lucide-react-native';
+import { BookOpen, Download, FileUp, HardDrive, RefreshCw, Trash2 } from 'lucide-react-native';
 
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../theme/ThemeProvider';
@@ -226,6 +226,13 @@ export function ModelsScreen() {
               style={styles.flex}
             />
           </View>
+          <AppButton
+            testID="models-open-byom-btn"
+            title="Import Local .gguf (BYOM)"
+            variant="secondary"
+            icon={<FileUp size={18} color={theme.colors.text} />}
+            onPress={() => router.push('/models/import')}
+          />
           {statusMessage ? <Text style={styles.statusText}>{statusMessage}</Text> : null}
         </View>
 

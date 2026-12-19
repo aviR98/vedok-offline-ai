@@ -5,11 +5,14 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Cpu,
   HardDrive,
+  Home,
+  LayoutGrid,
   Lock,
   MoreVertical,
   Pin,
   Search,
   Settings,
+  ShieldAlert,
   SquarePen,
   Trash2,
   Users,
@@ -247,6 +250,38 @@ export function ThreadDrawer({ navigation }) {
         </ScrollView>
 
         <View style={styles.footer}>
+          {activeProfileId === PROFILE_IDS.ELDER ? (
+            <Pressable
+              testID="drawer-nav-elder-home"
+              accessibilityRole="button"
+              accessibilityLabel="Elder Home"
+              onPress={() => navigateProtected('/elder')}
+              style={({ pressed }) => [styles.navRow, pressed && styles.navRowPressed]}
+            >
+              <Home size={iconSize} color={theme.colors.primary} />
+              <Text style={styles.navRowLabel}>Elder Home</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            testID="drawer-nav-templates"
+            accessibilityRole="button"
+            accessibilityLabel="Templates and Workflows"
+            onPress={() => navigateProtected('/templates')}
+            style={({ pressed }) => [styles.navRow, pressed && styles.navRowPressed]}
+          >
+            <LayoutGrid size={iconSize} color={theme.colors.text} />
+            <Text style={styles.navRowLabel}>Templates</Text>
+          </Pressable>
+          <Pressable
+            testID="drawer-nav-scam-check"
+            accessibilityRole="button"
+            accessibilityLabel="Scam Check"
+            onPress={() => navigateProtected('/scam-check')}
+            style={({ pressed }) => [styles.navRow, pressed && styles.navRowPressed]}
+          >
+            <ShieldAlert size={iconSize} color={theme.colors.text} />
+            <Text style={styles.navRowLabel}>Scam Check</Text>
+          </Pressable>
           <Pressable
             testID="drawer-nav-models"
             accessibilityRole="button"

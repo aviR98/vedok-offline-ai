@@ -1,16 +1,27 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import * as Device from 'expo-device';
 
 import { getProfile, PROFILE_IDS } from '../config/profiles';
 import {
   acknowledgeFirstAidDisclaimer,
+  getActivePersonaId,
   getActiveProfileId,
+  getAppLockEnabled,
+  getFontScaleOverride,
+  getHighContrastPref,
+  getLastBackupAt,
+  getMemoryEnabled,
   getTelemetryOptIn,
   getThemePreference,
   hasAcknowledgedFirstAidDisclaimer,
   setActiveModelId,
+  setActivePersonaId,
   setActiveProfileId,
+  setAppLockEnabled,
+  setFontScaleOverride,
+  setHighContrastPref,
+  setMemoryEnabled,
   setTelemetryOptIn,
   setThemePreference,
 } from '../storage/mmkv';
@@ -145,6 +156,14 @@ export function AppProvider({ children, onThemePreferenceLoaded }) {
   const [activeProfileId, setProfileIdState] = useState(() => getActiveProfileId());
   const [telemetryOptIn, setTelemetryState] = useState(() => getTelemetryOptIn());
   const [themePreference, setThemePrefState] = useState(() => getThemePreference());
+  const [fontScaleOverride, setFontScaleOverrideState] = useState(() => getFontScaleOverride());
+  const [highContrastPref, setHighContrastPrefState] = useState(() => getHighContrastPref());
+  const [appLockEnabled, setAppLockEnabledState] = useState(() => getAppLockEnabled());
+  const [appLocked, setAppLocked] = useState(() => getAppLockEnabled());
+  const [appInBackground, setAppInBackground] = useState(false);
+  const [activePersonaId, setActivePersonaIdState] = useState(() => getActivePersonaId());
+  const [memoryEnabled, setMemoryEnabledState] = useState(() => getMemoryEnabled());
+  const [lastBackupAt, setLastBackupAtState] = useState(() => getLastBackupAt());
   const [firstAidAck, setFirstAidAck] = useState(() => hasAcknowledgedFirstAidDisclaimer());
   const [diagnostics, setDiagnostics] = useState(() => inferenceService.getDiagnostics());
   const [modelLoading, setModelLoading] = useState(false);
@@ -365,9 +384,59 @@ export function AppProvider({ children, onThemePreferenceLoaded }) {
     [onThemePreferenceLoaded],
   );
 
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (nextState) => {
+      const inactive = nextState === 'inactive' || nextState === 'background';
+      setAppInBackground(inactive);
+      if (inactive && appLockEnabled) {
+        setAppLocked(true);
+      }
+    });
+    return () => subscription?.remove?.();
+  }, [appLockEnabled]);
+
   const handleAcknowledgeFirstAid = useCallback(() => {
     acknowledgeFirstAidDisclaimer();
     setFirstAidAck(true);
+  }, []);
+
+  const updateFontScaleOverride = useCallback((scale) => {
+    setFontScaleOverride(scale);
+    setFontScaleOverrideState(getFontScaleOverride());
+  }, []);
+
+  const updateHighContrastPref = useCallback((enabled) => {
+    setHighContrastPref(enabled);
+    setHighContrastPrefState(Boolean(enabled));
+  }, []);
+
+  const updateAppLockEnabled = useCallback((enabled) => {
+    const next = Boolean(enabled);
+    setAppLockEnabled(next);
+    setAppLockEnabledState(next);
+    if (!next) setAppLocked(false);
+  }, []);
+
+  const unlockApp = useCallback(() => {
+    setAppLocked(false);
+  }, []);
+
+  const lockAppNow = useCallback(() => {
+    if (appLockEnabled) setAppLocked(true);
+  }, [appLockEnabled]);
+
+  const updateActivePersonaId = useCallback((personaId) => {
+    setActivePersonaId(personaId);
+    setActivePersonaIdState(personaId || null);
+  }, []);
+
+  const updateMemoryEnabled = useCallback((enabled) => {
+    setMemoryEnabled(enabled);
+    setMemoryEnabledState(Boolean(enabled));
+  }, []);
+
+  const refreshLastBackupAt = useCallback(() => {
+    setLastBackupAtState(getLastBackupAt());
   }, []);
 
   const activeProfile = useMemo(() => getProfile(activeProfileId), [activeProfileId]);
@@ -397,6 +466,22 @@ export function AppProvider({ children, onThemePreferenceLoaded }) {
       updateTelemetryOptIn,
       themePreference,
       updateThemePreference,
+      fontScaleOverride,
+      updateFontScaleOverride,
+      highContrastPref,
+      updateHighContrastPref,
+      appLockEnabled,
+      updateAppLockEnabled,
+      appLocked,
+      appInBackground,
+      unlockApp,
+      lockAppNow,
+      activePersonaId,
+      updateActivePersonaId,
+      memoryEnabled,
+      updateMemoryEnabled,
+      lastBackupAt,
+      refreshLastBackupAt,
       firstAidAck,
       acknowledgeFirstAid: handleAcknowledgeFirstAid,
       backupExclusionStatus,
@@ -430,6 +515,22 @@ export function AppProvider({ children, onThemePreferenceLoaded }) {
       updateTelemetryOptIn,
       themePreference,
       updateThemePreference,
+      fontScaleOverride,
+      updateFontScaleOverride,
+      highContrastPref,
+      updateHighContrastPref,
+      appLockEnabled,
+      updateAppLockEnabled,
+      appLocked,
+      appInBackground,
+      unlockApp,
+      lockAppNow,
+      activePersonaId,
+      updateActivePersonaId,
+      memoryEnabled,
+      updateMemoryEnabled,
+      lastBackupAt,
+      refreshLastBackupAt,
       firstAidAck,
       handleAcknowledgeFirstAid,
       backupExclusionStatus,
