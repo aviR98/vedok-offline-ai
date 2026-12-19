@@ -100,9 +100,18 @@ npm audit --audit-level=high
 
 ## Documentation
 
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — Trust boundaries, API contracts, and system layout
-- [docs/DECISIONS.md](docs/DECISIONS.md) — Architecture decision records
-- [docs/ROADMAP.md](docs/ROADMAP.md) — Delivery milestones and post-MVP backlog
+Open only the file relevant to your task (minimal context for devs and AI agents):
+
+| File | Scope |
+| --- | --- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Trust boundaries, API contracts, RAM thresholds, verified model/pack catalog, header parity |
+| [docs/WORKFLOWS.md](docs/WORKFLOWS.md) | CI jobs, Ed25519 signing CLI, local/deploy flows, AI agent anti-hallucination guardrails |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | ADRs (`ADR-001` through `ADR-010`) |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Completed Phases 1–4 + post-MVP backlog |
+| [backend/README.md](backend/README.md) | FastAPI layout, env vars, endpoints, test/audit commands |
+| [mobile/README.md](mobile/README.md) | Expo SDK 57 layout, native module, backup plugin, storage, constraints |
+| [web/README.md](web/README.md) | Next.js 16 layout, routes, security headers, CSS tokens, gotchas |
+| [SECURITY.md](SECURITY.md) | Vulnerability reporting, threat model, pre-production checklist |
 
 ## License
 

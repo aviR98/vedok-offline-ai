@@ -1,38 +1,31 @@
 # Vedok Offline AI — Roadmap
 
 ## Phase 1 — Architecture & Compatibility Verification (Done)
-- Local skill audit (`fastapi`, `security-and-hardening`, `python-testing-patterns`, `expo-*`, `frontend-design`, `ui-ux-pro-max`, `web-design-guidelines`).
-- Verified Python `3.12` / PyPI, Expo SDK 57 / RN `0.86`, and Next.js `16.5.3` / React `19.3.1` / Tailwind v4 dependency matrices.
-- Defined API contracts, Ed25519 + RFC 8785 signing envelope, SQLite/MMKV schemas, RAM guard thresholds (50% warn / 60% block), and security/privacy checklists.
+- Audited skills, runtimes, and dependency compatibility (`Python 3.12`, Expo SDK `57` / RN `0.86`, Next.js `16.5.3` / React `19.3.1` / Tailwind v4).
+- Defined API contracts, Ed25519 + RFC 8785 signing envelope, SQLite/MMKV schemas, and RAM guard thresholds (`<0.50` / `0.50–0.60` / `>=0.60`).
 
-## Phase 2 — Foundation, CI, Backend MVP & Docs (Done, Verified)
-- Root `.gitignore` (with `!ed25519_test_vector.json` & `!.env.example` exceptions), `.editorconfig`, and `.github/workflows/ci.yml` (`backend` active; `mobile`/`web` step-guarded until Phases 3–4).
-- `backend/` FastAPI MVP:
-  - Non-mutating Ed25519 + RFC 8785 signed `/v1/models/manifest` and `/v1/packs` (`first-aid-emergency`, `student-formulas`, `offline-basics`).
-  - Zero-PII daily-salted HMAC-SHA256 `slowapi` limiter, prod docs disabled, strict CORS/headers, `max_body_size` (`16384` / `2048` / `0`).
-  - Opt-in telemetry endpoint enforcing `extra="forbid"`, `strict=True`, `peak_ram_mb` (`64..65536`), manifest `model_id` allowlist (`422`), and k-anonymous summary (`median_peak_ram_mb`).
-  - `scripts/sign_manifest.py` (`keygen` / `sign` / `verify`) and public-only cross-language test vector `backend/tests/fixtures/ed25519_test_vector.json`.
-  - Dockerfile (non-root UID `10001`), `vercel.json`, `api/index.py`, `.env.example`.
-- Verification passed: `ruff check .`, `ruff format --check .`, `pytest -v --strict-markers` (`48 passed`), strict `pip-audit` on runtime and dev requirements (`0` vulnerabilities), `sign_manifest verify`, secret/gitignore scan, and CI YAML parse.
-- Living docs committed (`docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/ROADMAP.md`) and pushed to `origin main`.
+## Phase 2 — Foundation, CI, Backend MVP & Docs (Done — `7cfd590`)
+- Root `.gitignore`, `.editorconfig`, `.github/workflows/ci.yml`.
+- `backend/` FastAPI MVP: signed `/v1/models/manifest` & `/v1/packs`, zero-PII daily-salted HMAC `slowapi`, opt-in telemetry (`extra="forbid"`, `strict=True`, `min_bucket_samples=5`), `scripts/sign_manifest.py`, `ed25519_test_vector.json`, `Dockerfile` (UID `10001`), `vercel.json`, `api/index.py`.
+- 6 pytest modules in `backend/tests/`, Ruff, strict `pip-audit`.
 
-## Phase 3 — Mobile App MVP (Next — Awaiting `"approve"`)
-- Scaffold `mobile/` on Expo SDK 57 (`expo@~57.0.0`, RN `0.86`, New Arch, Dev Builds / Prebuild).
-- Implement `modules/vedok-file-utils/` (streaming 1 MB SHA-256 + iOS `NSURLIsExcludedFromBackupKey`) and `plugins/withNoBackup.js` (Android `allowBackup="false"`, `data_extraction_rules.xml`, `backup_rules.xml`).
-- Implement `canonicalize` + `@noble/ed25519` v3 verification with a Jest parity test against `backend/tests/fixtures/ed25519_test_vector.json`.
-- Implement HTTPS-only `ModelDownloader` (Ed25519 -> RAM/disk guard -> `.tmp` -> streaming SHA-256 -> atomic rename -> backup exclusion), `deviceGuard`, `InferenceService` (`llama.rn`, `MAX_TOKENS_CEILING = 1024`, `AppState` cancellation), SQLite + read-only `openPackReadOnly()`, MMKV v4 Nitro, and `expo-secure-store`.
-- Implement `ThemeProvider`, 3 Family Profiles (incl. Kid Mode PIN lockout), Expo Router screens (Chat with streaming + safe native Markdown, Models/Packs, Profiles, Settings, hidden Diagnostics), ESLint/Prettier, and Jest suite.
+## Phase 3 — Mobile App MVP (Done — `1258ab2`)
+- Expo SDK `~57.0.34`, RN `0.86.3`, New Architecture, Prebuild / Dev Builds (`mobile/app.config.js`).
+- `modules/vedok-file-utils/` (`VedokFileUtilsModule.swift` + `VedokFileUtilsModule.kt`) for 1 MB streaming SHA-256 and iOS `NSURLIsExcludedFromBackupKey`.
+- `plugins/withNoBackup.js` for Android `allowBackup="false"`, `usesCleartextTraffic="false"`, `data_extraction_rules.xml`, `backup_rules.xml`.
+- Ed25519 verification (`canonicalize` + `@noble/ed25519` v3), HTTPS-only `ModelDownloader`, `deviceGuard`, `InferenceService` (`llama.rn`, `MAX_TOKENS_CEILING = 1024`), read-only `openPackReadOnly()` (`PRAGMA query_only = ON`), MMKV v4 Nitro, PBKDF2 `expo-secure-store` Kid Mode PIN.
+- 3 Family Profiles, Expo Router screens (`index`, `onboarding`, `chat`, `models`, `profiles`, `settings`, `diagnostics`), 12 Jest test files in `mobile/__tests__/`.
 
-## Phase 4 — Web Showcase, Docs & Final Verification (Planned)
-- Build `web/` (Next.js `16.5.3`, Tailwind v4, TypeScript `^6.0.3`, Recharts v3 + `react-is` override):
-  - `/` (landing, trust pillars, `RamChecker` wired to `GET /v1/models/manifest`, pack grid).
-  - `/benchmarks` (live `GET /v1/telemetry/summary`, dynamic client charts + table fallback).
-  - `/privacy` (static Play Data Safety & App Store Privacy Nutrition Label disclosures).
-- Add Vitest + RTL test suite, security headers / CSP in `next.config.ts`, and portfolio-ready root `README.md`.
-- Run full monorepo verification across `backend/`, `mobile/`, and `web/`.
+## Phase 4 — Web Frontend, Root README & Verification (Done — `5652d37`)
+- `web/`: Next.js `16.5.3` (App Router, Turbopack), React `19.3.1`, Tailwind CSS `4.3.5`, TypeScript `^6.0.3`, Recharts `3.11.3` (`overrides.react-is: "19.3.1"`), Vitest `5.1.2`.
+- Routes: `/` (landing + 3 profiles + 3 packs + interactive `RamChecker`), `/benchmarks` (model registry + Recharts + `<5` sample empty state), `/privacy` (static SSG store policy).
+- Security headers in `next.config.ts` (`CSP`, `DENY`, `nosniff`, `no-referrer`, `Permissions-Policy`); `TelemetryCharts.tsx` uses emitted CSS custom properties (`var(--color-*)`) matching `mobile/src/theme/colors.js`.
+- Verified: ESLint (0 issues), `tsc --noEmit` (0 errors), `next build` (all routes static), Vitest (`4/4` files, `14/14` tests), `npm audit --audit-level=high` (0 vulnerabilities).
+- Root `README.md` + CI parity verified; `web/next-env.d.ts` intentionally tracked (CI runs `typecheck` before `build`).
 
 ## Post-MVP Backlog
-- Rotate `vedok-ed25519-2026-01` to an offline HSM / protected release CI signing key and retire dev key.
-- Replace in-memory `slowapi` and telemetry stores with shared Redis (`RATE_LIMIT_STORAGE_URI`) and durable Postgres (with `supabase-postgres-best-practices`) for multi-instance / Vercel production deployments.
-- Migrate `mobile/` to Expo SDK 58+ (native `File.digest('SHA-256')`) once `llama.rn` migrates off `RCTCxxBridge` (`mybigday/llama.rn#384`).
-- Configure EAS Build / Submit pipelines, App Store Privacy Nutrition Label & Play Data Safety submissions, and real-device benchmark runs.
+- Rotate `vedok-ed25519-2026-01` to an offline HSM / protected release CI key; retire dev key.
+- Swap in-memory `slowapi` and telemetry stores for shared Redis (`RATE_LIMIT_STORAGE_URI`) and durable Postgres (multi-instance / Vercel production).
+- Add web dark-mode token overrides in `web/src/app/globals.css` if full theme toggling is added (`mobile/src/theme/colors.js` holds the full dark & elder-high-contrast palettes).
+- Migrate `mobile/` to Expo SDK 58+ (native `File.digest('SHA-256')`) once `llama.rn` drops `RCTCxxBridge` (`mybigday/llama.rn#384`).
+- Add EAS Build / Submit workflows, real-device benchmark runs, and store Data Safety / Privacy Nutrition Label submissions.

@@ -41,7 +41,7 @@ Concise ADRs capturing key technical and security decisions.
 - **Date:** `2026-12-19`
 - **Status:** Accepted
 - **Context:** TypeScript `7.x` (Go rewrite) shipped without the JS programmatic compiler API, breaking `typescript-eslint` unless aliased with `npm:@typescript/typescript6`. Recharts v3 treats `react-is` as a peer dependency requiring exact alignment with React 19.
-- **Decision:** Build `web/` with Next.js `16.5.3`, React `19.3.1`, Tailwind CSS `4.3.5` (`@tailwindcss/postcss`, CSS-first `@theme`), TypeScript `^6.0.3` (avoiding v7-removed `tsconfig` flags), Recharts `3.11.3` with explicit `react-is@19.3.1` + npm `"overrides": { "react-is": "$react-is" }`, and client-only dynamic chart imports where needed.
+- **Decision:** Build `web/` with Next.js `16.5.3`, React `19.3.1`, Tailwind CSS `4.3.5` (`@tailwindcss/postcss`, CSS-first `@theme inline`), TypeScript `^6.0.3` (avoiding v7-removed `tsconfig` flags), Recharts `3.11.3` with npm `"overrides": { "react-is": "19.3.1" }`, and client-only dynamic chart imports (`ssr: false`).
 - **Consequence:** Typed API client and clean ESLint 10 + Vitest 5 pipeline with no dual-compiler aliasing hack or blank React 19 charts.
 
 ## ADR-007: Defense-in-Depth HTTPS-Only `download_url` in `ModelDownloader`
@@ -64,3 +64,10 @@ Concise ADRs capturing key technical and security decisions.
 - **Context:** This repository belongs to a personal GitHub account separate from the machine's global Git identity/SSH configuration.
 - **Decision:** Pin repo-local `user.name = Avinash R`, `user.email = contact.avinashr98@gmail.com`, and remote `origin = git@github-personal:aviR98/vedok-offline-ai.git` (`aviR98` SSH host alias), leaving global `~/.gitconfig` untouched.
 - **Consequence:** Commits and pushes attribute accurately and authenticate against the intended account with zero side effects on other repos.
+
+## ADR-010: Web Security Headers, CSS Token Props & Tracked `next-env.d.ts`
+- **Date:** `2026-12-19`
+- **Status:** Accepted
+- **Context:** Static SSG `/privacy` must stay free of per-request middleware nonces, Recharts props need exact palette parity with `mobile/src/theme/colors.js`, and `.github/workflows/ci.yml` runs `npm run typecheck` before `npm run build`.
+- **Decision:** Enforce `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Permissions-Policy`, and origin-scoped `CSP` (`connect-src 'self' <NEXT_PUBLIC_API_BASE_URL>`) in `web/next.config.ts`; reference emitted `var(--color-*)` tokens in `TelemetryCharts.tsx`; keep `web/next-env.d.ts` tracked in Git.
+- **Consequence:** Zero-tracker SSG build with matching backend/web privacy headers, clean token parity, and deterministic CI typechecking before `next build`.
