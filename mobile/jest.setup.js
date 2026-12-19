@@ -35,8 +35,11 @@ jest.mock('expo-file-system', () => ({
 
 jest.mock('expo-file-system/legacy', () => ({
   documentDirectory: 'file:///mock-documents/',
+  cacheDirectory: 'file:///mock-cache/',
   getFreeDiskStorageAsync: jest.fn(async () => 10 * 1024 * 1024 * 1024),
   createDownloadResumable: jest.fn(),
+  writeAsStringAsync: jest.fn(async () => {}),
+  readAsStringAsync: jest.fn(async () => ''),
 }));
 
 jest.mock('expo-sqlite', () => ({
@@ -123,6 +126,34 @@ jest.mock('expo-speech', () => ({
   resume: jest.fn(async () => {}),
   isSpeakingAsync: jest.fn(async () => false),
   getAvailableVoicesAsync: jest.fn(async () => []),
+}));
+
+jest.mock('expo-local-authentication', () => ({
+  AuthenticationType: {
+    FINGERPRINT: 1,
+    FACIAL_RECOGNITION: 2,
+    IRIS: 3,
+  },
+  SecurityLevel: {
+    NONE: 0,
+    SECRET: 1,
+    BIOMETRIC_WEAK: 2,
+    BIOMETRIC_STRONG: 3,
+  },
+  hasHardwareAsync: jest.fn(async () => true),
+  isEnrolledAsync: jest.fn(async () => true),
+  supportedAuthenticationTypesAsync: jest.fn(async () => [1]),
+  getEnrolledLevelAsync: jest.fn(async () => 3),
+  authenticateAsync: jest.fn(async () => ({ success: true })),
+}));
+
+jest.mock('expo-document-picker', () => ({
+  getDocumentAsync: jest.fn(async () => ({ canceled: true, assets: null })),
+}));
+
+jest.mock('expo-sharing', () => ({
+  isAvailableAsync: jest.fn(async () => true),
+  shareAsync: jest.fn(async () => {}),
 }));
 
 jest.mock('react-native-gesture-handler', () => {
