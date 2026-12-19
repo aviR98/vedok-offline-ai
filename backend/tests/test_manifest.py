@@ -16,7 +16,8 @@ def test_manifest_unfiltered_returns_valid_signed_envelope(client: TestClient) -
     response = client.get("/v1/models/manifest")
 
     assert response.status_code == 200
-    assert response.headers["cache-control"] == "public, max-age=300"
+    assert response.headers["cache-control"] == "public, max-age=300, stale-while-revalidate=600"
+    assert response.headers["etag"].startswith('"') and response.headers["etag"].endswith('"')
     body = response.json()
     assert body["algorithm"] == "Ed25519"
     assert body["canonicalization"] == "RFC8785"

@@ -10,7 +10,7 @@ from typing import get_args
 from fastapi.testclient import TestClient
 
 from app.schemas.manifest import ManifestFilter, ManifestPayload, ModelEntry
-from app.schemas.packs import PackEntry, PacksFilter, PacksPayload
+from app.schemas.packs import PackEntry, PackPreviewResponse, PacksFilter, PacksPayload
 from app.schemas.telemetry import (
     BenchmarkSubmission,
     TelemetryBucketSummary,
@@ -392,3 +392,59 @@ def test_telemetry_submission_contract_matches_mobile(client: TestClient) -> Non
     }
     oom_resp = client.post("/v1/telemetry/benchmarks", json=oom_payload)
     assert oom_resp.status_code == 202
+
+
+def test_sprint3_optional_fields_preview_and_etag_contracts(client: TestClient) -> None:
+    # Existing dev-signed catalogs remain valid and untouched.
+    manifest_resp = client.get("/v1/models/manifest")
+    packs_resp = client.get("/v1/packs")
+    assert manifest_resp.status_code == 200
+    assert packs_resp.status_code == 200
+    for resp in (manifest_resp, packs_resp):
+        assert resp.headers["cache-control"] == "public, max-age=300, stale-while-revalidate=600"
+        assert resp.headers["etag"].startswith('"') and resp.headers["etag"].endswith('"')
+
+    model_opt_fields = {
+        "description",
+        "languages",
+        "tags",
+        "prompt_format",
+        "stop_tokens",
+        "license_url",
+        "source_repo",
+        "min_os_version",
+        "disk_footprint_mb",
+    }
+    pack_opt_fields = {
+        "version",
+        "updated_at",
+        "entry_count",
+        "languages",
+        "topics",
+        "source_url",
+        "preview_entries",
+    }
+    bucket_opt_fields = {
+        "trimmed_mean_tokens_per_sec",
+        "mad_filtered_median_tokens_per_sec",
+        "trimmed_mean_ttft_ms",
+        "mad_filtered_median_ttft_ms",
+        "outlier_count",
+    }
+    assert model_opt_fields <= set(ModelEntry.model_fields.keys())
+    assert pack_opt_fields <= set(PackEntry.model_fields.keys())
+    assert bucket_opt_fields <= set(TelemetryBucketSummary.model_fields.keys())
+
+    # Pack preview route exists in OpenAPI and matches PackPreviewResponse schema.
+    route_paths = set(client.app.openapi()["paths"].keys())
+    assert "/v1/packs/{pack_id}/preview" in route_paths
+    pack_id = packs_resp.json()["payload"]["packs"][0]["id"]
+    preview_resp = client.get(f"/v1/packs/{pack_id}/preview")
+    assert preview_resp.status_code == 200
+    preview_body = preview_resp.json()
+    assert set(preview_body.keys()) == set(PackPreviewResponse.model_fields.keys())
+
+    ts_source = WEB_TYPES_PATH.read_text(encoding="utf-8")
+    if "export interface PackPreviewResponse" in ts_source:
+        _, preview_all = _extract_ts_interface_keys(ts_source, "PackPreviewResponse")
+        assert set(preview_body.keys()) == preview_all

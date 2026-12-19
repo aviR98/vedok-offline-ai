@@ -16,7 +16,8 @@ def test_packs_unfiltered_returns_signed_envelope_with_required_packs(client: Te
     response = client.get("/v1/packs")
 
     assert response.status_code == 200
-    assert response.headers["cache-control"] == "public, max-age=300"
+    assert response.headers["cache-control"] == "public, max-age=300, stale-while-revalidate=600"
+    assert response.headers["etag"].startswith('"') and response.headers["etag"].endswith('"')
     body = response.json()
     assert body["algorithm"] == "Ed25519"
     assert body["canonicalization"] == "RFC8785"
