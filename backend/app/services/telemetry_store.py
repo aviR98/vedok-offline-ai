@@ -16,11 +16,17 @@ from app.schemas.telemetry import (
     BenchmarkSubmission,
     RamBucket,
     TelemetryBucketSummary,
+    TelemetryOutcome,
     TelemetrySummaryResponse,
 )
 
 BucketKey = tuple[str, str, Platform, RamBucket]
-SampleTuple = tuple[float, float, int | None]
+SampleTuple = tuple[float | None, float | None, int | None, TelemetryOutcome]
+
+_VALID_OUTCOMES = frozenset(
+    {"ok", "oom", "load_failed", "corrupt_file", "thermal_throttle", "truncated"}
+)
+_FAILURE_OUTCOMES = frozenset({"oom", "load_failed", "corrupt_file"})
 
 
 def ram_bucket_for_mb(ram_mb: int) -> RamBucket:
@@ -34,6 +40,17 @@ def ram_bucket_for_mb(ram_mb: int) -> RamBucket:
     if ram_mb < 12_288:
         return "8-12GB"
     return "12GB+"
+
+
+def _percentile(values: list[float], pct: float, *, digits: int = 2) -> float:
+    ordered = sorted(values)
+    if len(ordered) == 1:
+        return round(ordered[0], digits)
+    pos = (len(ordered) - 1) * pct
+    lo = int(pos)
+    hi = min(lo + 1, len(ordered) - 1)
+    frac = pos - lo
+    return round(ordered[lo] + (ordered[hi] - ordered[lo]) * frac, digits)
 
 
 def _quartiles(values: list[float]) -> tuple[float, float, float]:
@@ -56,12 +73,32 @@ def _summarize_buckets(
         count = len(samples)
         if count < min_bucket_samples:
             continue
-        tps_values = [s[0] for s in samples]
-        ttft_values = [s[1] for s in samples]
+        tps_values = [s[0] for s in samples if s[0] is not None]
+        ttft_values = [s[1] for s in samples if s[1] is not None]
         peak_ram_values = [float(s[2]) for s in samples if s[2] is not None]
-        p25_tps, med_tps, p75_tps = _quartiles(tps_values)
-        med_ttft = round(statistics.median(ttft_values), 2)
-        med_peak_ram = round(statistics.median(peak_ram_values), 1) if peak_ram_values else None
+
+        if tps_values:
+            p25_tps, med_tps, p75_tps = _quartiles(tps_values)
+        else:
+            p25_tps = med_tps = p75_tps = None
+
+        if ttft_values:
+            med_ttft = round(statistics.median(ttft_values), 2)
+            p75_ttft = _percentile(ttft_values, 0.75, digits=2)
+        else:
+            med_ttft = p75_ttft = None
+
+        if peak_ram_values:
+            med_peak_ram = round(statistics.median(peak_ram_values), 1)
+            p95_peak_ram = _percentile(peak_ram_values, 0.95, digits=1)
+        else:
+            med_peak_ram = p95_peak_ram = None
+
+        oom_count = sum(1 for s in samples if s[3] == "oom")
+        fail_count = sum(1 for s in samples if s[3] in _FAILURE_OUTCOMES)
+        oom_rate = round(oom_count / count, 4)
+        failure_rate = round(fail_count / count, 4)
+
         total_samples += count
         summaries.append(
             TelemetryBucketSummary(
@@ -74,7 +111,11 @@ def _summarize_buckets(
                 p25_tokens_per_sec=p25_tps,
                 p75_tokens_per_sec=p75_tps,
                 median_ttft_ms=med_ttft,
+                p75_ttft_ms=p75_ttft,
                 median_peak_ram_mb=med_peak_ram,
+                p95_peak_ram_mb=p95_peak_ram,
+                oom_rate=oom_rate,
+                failure_rate=failure_rate,
             )
         )
 
@@ -118,6 +159,10 @@ class TelemetryStore(Protocol):
         model_id: str | None = None,
     ) -> TelemetrySummaryResponse: ...
 
+    def health_check(self) -> bool: ...
+
+    def bucket_utilization(self) -> float: ...
+
 
 class InMemoryTelemetryStore:
     """Thread-safe bounded rolling-window aggregate store (no timestamps, IDs, or IPs)."""
@@ -145,9 +190,10 @@ class InMemoryTelemetryStore:
             ram_bucket_for_mb(submission.device_ram_mb),
         )
         sample: SampleTuple = (
-            float(submission.tokens_per_sec),
-            float(submission.ttft_ms),
+            float(submission.tokens_per_sec) if submission.tokens_per_sec is not None else None,
+            float(submission.ttft_ms) if submission.ttft_ms is not None else None,
             submission.peak_ram_mb,
+            submission.outcome,
         )
         with self._lock:
             bucket = self._buckets.get(key)
@@ -178,6 +224,13 @@ class InMemoryTelemetryStore:
             min_bucket_samples=self._min_bucket_samples,
             persistence_mode=self.persistence_mode,
         )
+
+    def health_check(self) -> bool:
+        return True
+
+    def bucket_utilization(self) -> float:
+        with self._lock:
+            return round(len(self._buckets) / self._max_buckets, 4)
 
 
 def build_redis_client(
@@ -241,9 +294,10 @@ class RedisTelemetryStore:
 
         sample_json = json.dumps(
             [
-                float(submission.tokens_per_sec),
-                float(submission.ttft_ms),
+                float(submission.tokens_per_sec) if submission.tokens_per_sec is not None else None,
+                float(submission.ttft_ms) if submission.ttft_ms is not None else None,
                 submission.peak_ram_mb,
+                submission.outcome,
             ],
             separators=(",", ":"),
         )
@@ -291,9 +345,17 @@ class RedisTelemetryStore:
             for item in raw_items:
                 decoded = item.decode("utf-8") if isinstance(item, bytes) else str(item)
                 parsed = json.loads(decoded)
-                if isinstance(parsed, list) and len(parsed) == 3:
+                if isinstance(parsed, list) and len(parsed) in (3, 4):
+                    tps = float(parsed[0]) if parsed[0] is not None else None
+                    ttft = float(parsed[1]) if parsed[1] is not None else None
                     peak = int(parsed[2]) if parsed[2] is not None else None
-                    samples.append((float(parsed[0]), float(parsed[1]), peak))
+                    raw_outcome = parsed[3] if len(parsed) == 4 else "ok"
+                    outcome = (
+                        cast(TelemetryOutcome, raw_outcome)
+                        if raw_outcome in _VALID_OUTCOMES
+                        else "ok"
+                    )
+                    samples.append((tps, ttft, peak, outcome))
             snapshot.append((key, samples))
 
         return _summarize_buckets(
@@ -301,6 +363,19 @@ class RedisTelemetryStore:
             min_bucket_samples=self._min_bucket_samples,
             persistence_mode=self.persistence_mode,
         )
+
+    def health_check(self) -> bool:
+        try:
+            return bool(self._client.ping())
+        except Exception:
+            return False
+
+    def bucket_utilization(self) -> float:
+        try:
+            count = int(self._client.scard(self._index_key))
+            return round(count / self._max_buckets, 4)
+        except Exception:
+            return 0.0
 
 
 def create_telemetry_store(settings: Settings) -> TelemetryStore:

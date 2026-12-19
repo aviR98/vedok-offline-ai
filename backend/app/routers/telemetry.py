@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response, status
 from slowapi import Limiter
 
+from app.observability import AppMetrics
 from app.schemas.manifest import Platform
 from app.schemas.telemetry import (
     BenchmarkAcceptedResponse,
@@ -15,6 +17,8 @@ from app.schemas.telemetry import (
 )
 from app.services.catalog import CatalogState
 from app.services.telemetry_store import TelemetryStore
+
+logger = logging.getLogger("vedok.telemetry")
 
 
 def build_telemetry_router(limiter: Limiter, *, max_body_bytes: int) -> APIRouter:
@@ -34,12 +38,43 @@ def build_telemetry_router(limiter: Limiter, *, max_body_bytes: int) -> APIRoute
         catalog: CatalogState = request.app.state.catalog
         if not catalog.manifest_loaded:
             raise HTTPException(status_code=503, detail="catalog_unavailable")
+        if catalog.manifest_is_expired():
+            raise HTTPException(
+                status_code=503,
+                detail="catalog_expired",
+                headers={"Cache-Control": "no-store", "X-Catalog-Expired": "true"},
+            )
 
-        if submission.model_id not in catalog.manifest_model_ids:
+        model = catalog.manifest_models_by_id.get(submission.model_id)
+        if model is None:
             raise HTTPException(status_code=422, detail="unknown_model_id")
+        if submission.quant != model.quant:
+            raise HTTPException(status_code=422, detail="invalid_quant_for_model")
+        if (
+            submission.context_length is not None
+            and submission.context_length > model.context_length
+        ):
+            raise HTTPException(status_code=422, detail="context_length_exceeds_model_max")
 
         store: TelemetryStore = request.app.state.telemetry_store
-        store.record(submission)
+        if not store.record(submission):
+            metrics: AppMetrics | None = getattr(request.app.state, "metrics", None)
+            if metrics is not None:
+                metrics.inc_telemetry_dropped()
+            logger.warning(
+                "telemetry_dropped reason=bucket_capacity_exceeded model_id=%s",
+                submission.model_id,
+                extra={
+                    "event": "telemetry_dropped",
+                    "reason": "bucket_capacity_exceeded",
+                    "model_id": submission.model_id,
+                },
+            )
+            raise HTTPException(
+                status_code=status.HTTP_507_INSUFFICIENT_STORAGE,
+                detail="telemetry_capacity_exceeded",
+            )
+
         response.headers["Cache-Control"] = "no-store"
         return BenchmarkAcceptedResponse()
 
