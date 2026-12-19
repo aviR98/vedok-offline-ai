@@ -25,6 +25,7 @@ function ThemedStack() {
         <Stack.Screen name="chat" options={{ title: 'Vedok Chat', headerBackVisible: false }} />
         <Stack.Screen name="onboarding" options={{ title: 'Setup' }} />
         <Stack.Screen name="models" options={{ title: 'Models & Packs' }} />
+        <Stack.Screen name="storage" options={{ title: 'Storage & Integrity' }} />
         <Stack.Screen name="profiles" options={{ title: 'Family Profiles' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen name="diagnostics" options={{ title: 'Diagnostics' }} />

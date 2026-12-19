@@ -1,10 +1,13 @@
 import React, { useMemo, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
+import { HardDrive, RefreshCw, Trash2 } from 'lucide-react-native';
 
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../theme/ThemeProvider';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { AppButton } from '../components/AppButton';
+import { AppSheet } from '../components/AppSheet';
 import {
   fetchSignedManifest,
   fetchSignedPacks,
@@ -12,9 +15,9 @@ import {
   getCachedPacks,
 } from '../services/CatalogService';
 import { modelDownloader } from '../services/ModelDownloader';
-import { deleteInstalledModel, deleteLifePack } from '../storage/sqlite';
 import { evaluateRamGuard } from '../utils/deviceGuard';
 import { formatBytes, formatMb } from '../utils/formatters';
+import { triggerHaptic } from '../utils/haptics';
 import { createModelsStyles } from './ModelsScreen.styles';
 
 const GUARD_BADGES = {
@@ -24,6 +27,7 @@ const GUARD_BADGES = {
 };
 
 export function ModelsScreen() {
+  const router = useRouter();
   const {
     deviceRamMb,
     installedModels,
@@ -31,6 +35,7 @@ export function ModelsScreen() {
     installedPacks,
     refreshLocalState,
     selectModel,
+    deleteArtifact,
   } = useApp();
   const theme = useTheme();
   const styles = useMemo(() => createModelsStyles(theme), [theme]);
@@ -41,6 +46,8 @@ export function ModelsScreen() {
   const [busyId, setBusyId] = useState(null);
   const [progress, setProgress] = useState(0);
   const [statusMessage, setStatusMessage] = useState('');
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const installedModelIds = useMemo(
     () => new Set(installedModels.map((m) => m.id)),
@@ -54,6 +61,7 @@ export function ModelsScreen() {
   const handleRefreshCatalog = async () => {
     setRefreshing(true);
     setStatusMessage('');
+    triggerHaptic('light');
     try {
       const [m, p] = await Promise.all([fetchSignedManifest(), fetchSignedPacks()]);
       setManifest(m);
@@ -79,6 +87,7 @@ export function ModelsScreen() {
         onProgress: ({ ratio }) => setProgress(ratio),
       });
       await refreshLocalState();
+      triggerHaptic('success');
       setStatusMessage(`${entry.name || entry.title} verified and saved offline.`);
     } catch (err) {
       if (err?.code === 'RAM_WARN_CONFIRM_REQUIRED') {
@@ -94,14 +103,33 @@ export function ModelsScreen() {
     }
   };
 
-  const handleDeleteModel = async (id) => {
-    await deleteInstalledModel(id);
-    await refreshLocalState();
+  const requestDelete = (entry, kind) => {
+    triggerHaptic('warning');
+    setPendingDelete({
+      id: entry.id,
+      kind,
+      label: entry.name || entry.title || entry.id,
+      sizeBytes: entry.size_bytes || 0,
+      isActive: kind === 'model' && activeModel?.id === entry.id,
+    });
   };
 
-  const handleDeletePack = async (id) => {
-    await deleteLifePack(id);
-    await refreshLocalState();
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    try {
+      const result = await deleteArtifact({ id: pendingDelete.id, kind: pendingDelete.kind });
+      triggerHaptic('success');
+      const fallbackNote = result?.fallbackModel
+        ? ` Switched active model to ${result.fallbackModel.name}.`
+        : '';
+      setStatusMessage(`Removed ${pendingDelete.label} and cleaned disk files.${fallbackNote}`);
+      setPendingDelete(null);
+    } catch (err) {
+      setStatusMessage(err?.message || 'Unable to delete artifact.');
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -116,7 +144,15 @@ export function ModelsScreen() {
           <AppButton
             title="Refresh Signed Catalog"
             loading={refreshing}
+            icon={<RefreshCw size={18} color={theme.colors.textInverse} />}
             onPress={handleRefreshCatalog}
+          />
+          <AppButton
+            testID="models-open-storage-btn"
+            title="Storage & Integrity Manager"
+            variant="secondary"
+            icon={<HardDrive size={18} color={theme.colors.text} />}
+            onPress={() => router.push('/storage')}
           />
           {statusMessage ? <Text style={styles.statusText}>{statusMessage}</Text> : null}
         </View>
@@ -153,9 +189,11 @@ export function ModelsScreen() {
                         style={styles.flex}
                       />
                       <AppButton
+                        testID={`delete-model-${model.id}`}
                         title="Remove"
                         variant="ghost"
-                        onPress={() => handleDeleteModel(model.id)}
+                        icon={<Trash2 size={16} color={theme.colors.primary} />}
+                        onPress={() => requestDelete(model, 'model')}
                       />
                     </>
                   ) : (
@@ -194,9 +232,11 @@ export function ModelsScreen() {
                 <View style={styles.actions}>
                   {installed ? (
                     <AppButton
+                      testID={`delete-pack-${pack.id}`}
                       title="Remove Pack"
                       variant="secondary"
-                      onPress={() => handleDeletePack(pack.id)}
+                      icon={<Trash2 size={16} color={theme.colors.text} />}
+                      onPress={() => requestDelete(pack, 'pack')}
                     />
                   ) : (
                     <AppButton
@@ -215,6 +255,45 @@ export function ModelsScreen() {
           })}
         </View>
       </ScrollView>
+
+      <AppSheet
+        testID="delete-artifact-sheet"
+        visible={Boolean(pendingDelete)}
+        title={pendingDelete?.kind === 'pack' ? 'Remove Life Pack?' : 'Remove Offline Model?'}
+        subtitle={pendingDelete?.label || ''}
+        onClose={() => !deleting && setPendingDelete(null)}
+        footer={
+          <View style={styles.actions}>
+            <AppButton
+              testID="delete-artifact-cancel"
+              title="Cancel"
+              variant="secondary"
+              disabled={deleting}
+              onPress={() => setPendingDelete(null)}
+              style={styles.flex}
+            />
+            <AppButton
+              testID="delete-artifact-confirm"
+              title="Delete"
+              variant="danger"
+              loading={deleting}
+              onPress={confirmDelete}
+              style={styles.flex}
+            />
+          </View>
+        }
+      >
+        <Text style={styles.cardBody}>
+          This permanently deletes the local file ({formatBytes(pendingDelete?.sizeBytes || 0)}) and
+          cleans up any leftover temporary files.
+        </Text>
+        {pendingDelete?.isActive ? (
+          <Text style={styles.cardMeta}>
+            This model is currently loaded in memory. It will be unloaded and another installed
+            model will be selected automatically if available.
+          </Text>
+        ) : null}
+      </AppSheet>
     </ScreenContainer>
   );
 }
