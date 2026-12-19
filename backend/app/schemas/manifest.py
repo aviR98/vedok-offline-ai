@@ -54,6 +54,16 @@ class ManifestFilter(BaseModel):
     recommended_model_id: str | None = None
 
 
+class SignatureEntry(BaseModel):
+    """Single detached Ed25519 signature inside a multi-key envelope."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    key_id: str = Field(pattern=r"^[a-z0-9-]+$")
+    algorithm: Literal["Ed25519"]
+    signature: str
+
+
 class SignedManifestResponse(BaseModel):
     """Envelope returned by GET /v1/models/manifest."""
 
@@ -62,5 +72,6 @@ class SignedManifestResponse(BaseModel):
     algorithm: Literal["Ed25519"]
     canonicalization: Literal["RFC8785"]
     signature: str
+    signatures: list[SignatureEntry] | None = None
     payload: ManifestPayload
     filter: ManifestFilter | None = None

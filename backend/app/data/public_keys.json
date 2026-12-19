@@ -1,7 +1,15 @@
 {
   "default_key_id": "vedok-ed25519-2026-01",
   "warning": "DEV/MVP public key only. Rotate to an offline release key before production.",
+  "revoked_key_ids": [],
   "keys": {
     "vedok-ed25519-2026-01": "DrOK78rrKv+zXAvXOIcwF7TNt+n9d+IsL1LhqT9rLO8="
+  },
+  "key_metadata": {
+    "vedok-ed25519-2026-01": {
+      "status": "dev",
+      "not_before": "2026-01-01T00:00:00Z",
+      "not_after": "2027-12-31T23:59:59Z"
+    }
   }
 }
