@@ -1,9 +1,10 @@
-import { EMPTY_TELEMETRY_SUMMARY, FALLBACK_MANIFEST } from './fallbackData';
+import { EMPTY_TELEMETRY_SUMMARY, FALLBACK_MANIFEST, FALLBACK_PACKS } from './fallbackData';
 import { computeManifestFilter } from './ramGuard';
 import type {
   ApiResult,
   Platform,
   SignedManifestResponse,
+  SignedPacksResponse,
   TelemetrySummaryResponse,
 } from './types';
 
@@ -111,8 +112,26 @@ function isValidModelEntry(value: unknown): boolean {
   );
 }
 
-function isValidManifestResponse(value: unknown): value is SignedManifestResponse {
+function isValidPackEntry(value: unknown): boolean {
   if (!isRecord(value)) return false;
+  return (
+    isNonEmptyString(value.id) &&
+    isNonEmptyString(value.title) &&
+    isNonEmptyString(value.summary) &&
+    isNonEmptyString(value.category) &&
+    isNonEmptyString(value.recommended_model_id) &&
+    isPositiveFiniteNumber(value.size_bytes) &&
+    typeof value.sha256 === 'string' &&
+    SHA256_HEX_RE.test(value.sha256) &&
+    isValidHttpsUrl(value.download_url) &&
+    Array.isArray(value.platforms) &&
+    value.platforms.length > 0 &&
+    value.platforms.every((p) => p === 'ios' || p === 'android') &&
+    isNonEmptyString(value.license)
+  );
+}
+
+function isValidSignedEnvelopeHeader(value: Record<string, unknown>): boolean {
   if (
     value.schema_version !== '1' ||
     value.algorithm !== 'Ed25519' ||
@@ -130,6 +149,11 @@ function isValidManifestResponse(value: unknown): value is SignedManifestRespons
       return false;
     }
   }
+  return true;
+}
+
+function isValidManifestResponse(value: unknown): value is SignedManifestResponse {
+  if (!isRecord(value) || !isValidSignedEnvelopeHeader(value)) return false;
   if (!isRecord(value.payload)) return false;
   if (!isNonEmptyString(value.payload.manifest_version)) return false;
   if (!isValidIsoTimestamp(value.payload.issued_at)) return false;
@@ -139,6 +163,20 @@ function isValidManifestResponse(value: unknown): value is SignedManifestRespons
     Array.isArray(value.payload.models) &&
     value.payload.models.length > 0 &&
     value.payload.models.every(isValidModelEntry)
+  );
+}
+
+function isValidPacksResponse(value: unknown): value is SignedPacksResponse {
+  if (!isRecord(value) || !isValidSignedEnvelopeHeader(value)) return false;
+  if (!isRecord(value.payload)) return false;
+  if (!isNonEmptyString(value.payload.packs_version)) return false;
+  if (!isValidIsoTimestamp(value.payload.issued_at)) return false;
+  if (!isValidIsoTimestamp(value.payload.expires_at)) return false;
+  if (Date.parse(value.payload.expires_at) <= Date.now()) return false;
+  return (
+    Array.isArray(value.payload.packs) &&
+    value.payload.packs.length > 0 &&
+    value.payload.packs.every(isValidPackEntry)
   );
 }
 
@@ -217,6 +255,58 @@ export async function fetchModelManifest(
     const message = err instanceof Error ? err.message : 'Network unavailable';
     return {
       data: { ...FALLBACK_MANIFEST, filter: fallbackFilter },
+      source: 'fallback',
+      error: message,
+    };
+  }
+}
+
+export interface PacksQuery {
+  platform?: Platform;
+  category?: string;
+  signal?: AbortSignal;
+}
+
+export async function fetchPacks(query: PacksQuery = {}): Promise<ApiResult<SignedPacksResponse>> {
+  const params = new URLSearchParams();
+  if (query.platform) {
+    params.set('platform', query.platform);
+  }
+  if (query.category) {
+    params.set('category', query.category);
+  }
+
+  const qs = params.toString();
+  const url = `${getApiBaseUrl()}/v1/packs${qs ? `?${qs}` : ''}`;
+
+  try {
+    const payload = await fetchJsonWithTimeout(url, query.signal);
+    if (!isValidPacksResponse(payload)) {
+      throw new Error('Invalid packs payload');
+    }
+    return { data: payload, source: 'live', error: null };
+  } catch (err) {
+    if (query.signal?.aborted) {
+      throw err;
+    }
+    const matching = FALLBACK_PACKS.payload.packs.filter(
+      (p) =>
+        (!query.platform || p.platforms.includes(query.platform)) &&
+        (!query.category || p.category === query.category),
+    );
+    const message = err instanceof Error ? err.message : 'Network unavailable';
+    return {
+      data: {
+        ...FALLBACK_PACKS,
+        filter:
+          query.platform || query.category
+            ? {
+                platform: query.platform ?? null,
+                category: query.category ?? null,
+                matching_pack_ids: matching.map((p) => p.id),
+              }
+            : null,
+      },
       source: 'fallback',
       error: message,
     };

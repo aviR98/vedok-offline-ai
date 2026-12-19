@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import {
   ArrowRight,
-  BookOpen,
   Database,
   HeartHandshake,
   Lock,
@@ -9,13 +8,9 @@ import {
   Smartphone,
   Sparkles,
   WifiOff,
-  Wrench,
-  GraduationCap,
-  Cross,
 } from 'lucide-react';
+import { LifePacksSection } from '@/components/LifePacksSection';
 import { RamChecker } from '@/components/RamChecker';
-import { LIFE_PACKS } from '@/lib/fallbackData';
-import { formatBytes } from '@/lib/ramGuard';
 
 const FAMILY_PROFILES = [
   {
@@ -24,7 +19,11 @@ const FAMILY_PROFILES = [
     badge: 'Everyday',
     description:
       'Balanced offline assistant for notes, quick answers, summaries, and step-by-step checklists with zero cloud sync.',
-    highlights: ['Summarize pasted text in bullets', 'Practical task checklists', 'Balanced typography'],
+    highlights: [
+      'Summarize pasted text in bullets',
+      'Practical task checklists',
+      'Balanced typography',
+    ],
     icon: Sparkles,
     accent: 'bg-primary-soft text-primary',
   },
@@ -57,12 +56,6 @@ const FAMILY_PROFILES = [
     accent: 'bg-ok-soft text-ok',
   },
 ] as const;
-
-const PACK_ICONS: Record<string, typeof Cross> = {
-  emergency: Cross,
-  education: GraduationCap,
-  productivity: Wrench,
-};
 
 const TRUST_PILLARS = [
   { label: '0 Accounts', detail: 'No sign-up, email, or password', icon: Smartphone },
@@ -136,7 +129,10 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8" aria-labelledby="profiles-heading">
+      <section
+        className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8"
+        aria-labelledby="profiles-heading"
+      >
         <div className="max-w-2xl">
           <p className="text-sm font-semibold text-primary">Built for Shared Households</p>
           <h2 id="profiles-heading" className="mt-1 text-3xl font-bold tracking-tight text-ink">
@@ -157,7 +153,9 @@ export default function HomePage() {
                 className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-xs"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${profile.accent}`}>
+                  <span
+                    className={`flex h-10 w-10 items-center justify-center rounded-xl ${profile.accent}`}
+                  >
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <span className="rounded-full bg-surface-alt px-2.5 py-1 text-xs font-semibold text-ink-muted">
@@ -169,7 +167,10 @@ export default function HomePage() {
                 <ul className="mt-4 space-y-2 border-t border-border pt-4 text-xs text-ink">
                   {profile.highlights.map((item) => (
                     <li key={item} className="flex items-start gap-2">
-                      <span className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                      <span
+                        className="mt-1 h-1.5 w-1.5 shrink-0 rounded-full bg-primary"
+                        aria-hidden="true"
+                      />
                       <span>{item}</span>
                     </li>
                   ))}
@@ -181,58 +182,13 @@ export default function HomePage() {
       </section>
 
       <section className="border-y border-border bg-surface-alt/50" aria-labelledby="packs-heading">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 lg:px-8">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div className="max-w-2xl">
-              <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-                <BookOpen className="h-4 w-4" aria-hidden="true" />
-                <span>Offline Knowledge Modules</span>
-              </div>
-              <h2 id="packs-heading" className="mt-1 text-3xl font-bold tracking-tight text-ink">
-                Offline Life Packs
-              </h2>
-              <p className="mt-2 text-sm leading-relaxed text-ink-muted sm:text-base">
-                Compact, Ed25519-verified SQLite databases opened strictly read-only via{' '}
-                <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs text-ink">
-                  PRAGMA query_only = ON
-                </code>{' '}
-                so reference knowledge stays intact even during outages.
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-8 grid gap-6 md:grid-cols-3">
-            {LIFE_PACKS.map((pack) => {
-              const Icon = PACK_ICONS[pack.category] ?? BookOpen;
-              return (
-                <article
-                  key={pack.id}
-                  className="flex flex-col justify-between rounded-2xl border border-border bg-surface p-6"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary-soft text-primary">
-                        <Icon className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                      <span className="rounded-full border border-border px-2.5 py-0.5 text-xs font-semibold capitalize text-ink-muted">
-                        {pack.category}
-                      </span>
-                    </div>
-                    <h3 className="mt-4 text-lg font-bold text-ink">{pack.title}</h3>
-                    <p className="mt-2 text-sm leading-relaxed text-ink-muted">{pack.summary}</p>
-                  </div>
-                  <div className="mt-5 flex items-center justify-between border-t border-border pt-3 font-mono text-xs text-ink-muted">
-                    <span>{formatBytes(pack.size_bytes)}</span>
-                    <span>{pack.license}</span>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-        </div>
+        <LifePacksSection />
       </section>
 
-      <section id="ram-checker" className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 lg:px-8">
+      <section
+        id="ram-checker"
+        className="mx-auto max-w-6xl scroll-mt-20 px-4 py-16 sm:px-6 lg:px-8"
+      >
         <RamChecker />
       </section>
 
