@@ -32,6 +32,18 @@ jest.mock('../src/context/AppContext', () => ({
 jest.mock('../src/services/CatalogService', () => ({
   fetchSignedManifestWithStatus: (...args) => mockFetchStatus(...args),
   getCachedManifestWithStatus: (...args) => mockGetCachedStatus(...args),
+  fetchSignedPacksWithStatus: jest.fn(async () => ({
+    envelope: { payload: { packs: [] } },
+    status: 'fresh',
+    fetchedAt: Date.now(),
+    reason: null,
+  })),
+  getCachedPacksWithStatus: jest.fn(() => ({
+    envelope: null,
+    status: 'invalid_sig',
+    fetchedAt: null,
+    reason: 'No cached packs.',
+  })),
   formatCatalogAge: () => '2 days ago',
 }));
 
@@ -77,6 +89,7 @@ describe('OnboardingScreen', () => {
     expect(mockFetchStatus).toHaveBeenCalledTimes(1);
     expect(tree.root.findByProps({ testID: 'onboarding-welcome-carousel' })).toBeTruthy();
     expect(tree.root.findByProps({ testID: 'onboarding-profile-picker' })).toBeTruthy();
+    expect(tree.root.findByProps({ testID: 'onboarding-starter-packs' })).toBeTruthy();
     expect(tree.root.findByProps({ testID: 'onboarding-stale-banner' })).toBeTruthy();
     expect(tree.root.findByProps({ testID: 'onboarding-ram-banner' })).toBeTruthy();
     expect(tree.root.findByProps({ testID: 'onboarding-explore-chat-btn' })).toBeTruthy();
