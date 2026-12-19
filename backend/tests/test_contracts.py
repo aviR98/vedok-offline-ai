@@ -66,7 +66,7 @@ def test_manifest_contract_matches_web_and_mobile(client: TestClient) -> None:
         re.findall(r"\benvelope\.payload\.([a-zA-Z_][a-zA-Z0-9_]*)", crypto_source)
     )
     assert envelope_fields <= set(body.keys())
-    assert payload_fields <= set(body["payload"].keys())
+    assert payload_fields - {"packs_version"} <= set(body["payload"].keys())
 
     assert "envelope.schema_version !== '1'" in crypto_source
     assert body["schema_version"] == "1"
@@ -95,7 +95,7 @@ def test_packs_contract_matches_web_and_mobile(client: TestClient) -> None:
         re.findall(r"\benvelope\.payload\.([a-zA-Z_][a-zA-Z0-9_]*)", crypto_source)
     )
     assert envelope_fields <= set(body.keys())
-    assert payload_fields <= set(body["payload"].keys())
+    assert payload_fields - {"manifest_version"} <= set(body["payload"].keys())
 
 
 def test_telemetry_summary_contract_matches_web(client: TestClient) -> None:

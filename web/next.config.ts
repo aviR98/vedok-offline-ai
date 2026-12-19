@@ -1,20 +1,52 @@
 import type { NextConfig } from 'next';
 
+const isProd = process.env.NODE_ENV === 'production';
+const allowInsecureLocalApi = process.env.NEXT_PUBLIC_ALLOW_INSECURE_LOCAL_API === 'true';
+
+function isLoopbackHost(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+}
+
 function resolveApiOrigin(rawUrl: string | undefined): string {
-  const candidate = (rawUrl || 'http://localhost:8000').trim();
+  const trimmed = (rawUrl || '').trim();
+
+  if (isProd) {
+    if (!trimmed) {
+      throw new Error(
+        'NEXT_PUBLIC_API_BASE_URL must be set to an https:// URL in production builds (set NEXT_PUBLIC_ALLOW_INSECURE_LOCAL_API=true only for local loopback E2E).',
+      );
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      throw new Error(`Invalid NEXT_PUBLIC_API_BASE_URL in production: "${trimmed}".`);
+    }
+    if (parsed.protocol === 'https:') {
+      return parsed.origin;
+    }
+    if (parsed.protocol === 'http:' && allowInsecureLocalApi && isLoopbackHost(parsed.hostname)) {
+      return parsed.origin;
+    }
+    throw new Error(
+      `NEXT_PUBLIC_API_BASE_URL must use https:// in production builds (got "${parsed.protocol}//${parsed.host}").`,
+    );
+  }
+
+  const candidate = trimmed || 'http://localhost:8000';
   try {
     const parsed = new URL(candidate);
     if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
       return parsed.origin;
     }
   } catch {
-    // Fall back to local API origin if env value is malformed.
+    // Fall back to local API origin in non-production environments if env value is malformed.
   }
   return 'http://localhost:8000';
 }
 
 const apiOrigin = resolveApiOrigin(process.env.NEXT_PUBLIC_API_BASE_URL);
-const isDev = process.env.NODE_ENV !== 'production';
+const isDev = !isProd;
 
 const scriptSrc = isDev
   ? "script-src 'self' 'unsafe-inline' 'unsafe-eval'"

@@ -6,7 +6,13 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.manifest import HTTPS_URL_PATTERN, ISO_UTC_PATTERN, SHA256_PATTERN, Platform
+from app.schemas.manifest import (
+    HTTPS_URL_PATTERN,
+    ISO_UTC_PATTERN,
+    SHA256_PATTERN,
+    Platform,
+    SignatureEntry,
+)
 
 
 class PackEntry(BaseModel):
@@ -53,5 +59,6 @@ class SignedPacksResponse(BaseModel):
     algorithm: Literal["Ed25519"]
     canonicalization: Literal["RFC8785"]
     signature: str
+    signatures: list[SignatureEntry] | None = None
     payload: PacksPayload
     filter: PacksFilter | None = None

@@ -7,15 +7,16 @@ import hmac
 import secrets
 from collections.abc import Callable
 from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import Request
 from fastapi.responses import JSONResponse
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 
-from app.config import Settings
+from app.config import MIN_PROD_SECRET_LEN, Settings
 
-DEFAULT_KEY_BYTES = 32
+DEFAULT_KEY_BYTES = MIN_PROD_SECRET_LEN
 
 
 def extract_client_ip(request: Request, trust_proxy_headers: bool) -> str:
@@ -56,25 +57,45 @@ def build_privacy_key_func(secret: bytes, trust_proxy_headers: bool) -> Callable
 
 
 def resolve_rate_limit_secret(settings: Settings) -> bytes:
-    """Resolve HMAC secret from env, or generate ephemeral CSPRNG bytes for single-process use."""
+    """Resolve HMAC secret from env; require >=32 chars in production regardless of storage URI."""
     configured = settings.rate_limit_secret.strip()
-    if configured:
-        if settings.env == "production" and len(configured) < DEFAULT_KEY_BYTES:
+    if settings.env == "production":
+        if len(configured) < DEFAULT_KEY_BYTES:
             raise ValueError("RATE_LIMIT_SECRET must be at least 32 characters in production.")
         return configured.encode("utf-8")
 
-    if settings.env == "production" and settings.rate_limit_storage_uri != "memory://":
-        raise ValueError("RATE_LIMIT_SECRET is required when using shared rate-limit storage.")
+    if configured:
+        return configured.encode("utf-8")
 
     return secrets.token_bytes(DEFAULT_KEY_BYTES)
+
+
+def build_storage_options(settings: Settings) -> dict[str, Any]:
+    """Build TLS and socket-timeout options for Redis-backed SlowAPI storage."""
+    uri = settings.rate_limit_storage_uri.strip()
+    if not uri.startswith(("redis://", "rediss://")):
+        return {}
+
+    options: dict[str, Any] = {
+        "socket_timeout": settings.redis_socket_timeout_seconds,
+        "socket_connect_timeout": settings.redis_socket_connect_timeout_seconds,
+    }
+    if uri.startswith("rediss://"):
+        options["ssl_cert_reqs"] = settings.redis_ssl_cert_reqs
+    return options
 
 
 def create_limiter(settings: Settings) -> Limiter:
     """Create a configured SlowAPI Limiter that avoids leaking client IPs or keys."""
     secret = resolve_rate_limit_secret(settings)
+    uri = settings.rate_limit_storage_uri.strip()
+    storage_options = build_storage_options(settings)
+    key_prefix = settings.redis_key_prefix if uri.startswith(("redis://", "rediss://")) else ""
     return Limiter(
         key_func=build_privacy_key_func(secret, trust_proxy_headers=settings.trust_proxy_headers),
-        storage_uri=settings.rate_limit_storage_uri,
+        storage_uri=uri,
+        storage_options=storage_options,
+        key_prefix=key_prefix,
         headers_enabled=False,
     )
 

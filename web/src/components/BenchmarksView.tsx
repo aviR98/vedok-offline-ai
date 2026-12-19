@@ -6,11 +6,7 @@ import { Activity, CloudOff, Database, ShieldCheck } from 'lucide-react';
 import { fetchModelManifest, fetchTelemetrySummary } from '@/lib/api';
 import { EMPTY_TELEMETRY_SUMMARY, FALLBACK_MANIFEST } from '@/lib/fallbackData';
 import { formatBytes } from '@/lib/ramGuard';
-import type {
-  Platform,
-  SignedManifestResponse,
-  TelemetrySummaryResponse,
-} from '@/lib/types';
+import type { Platform, SignedManifestResponse, TelemetrySummaryResponse } from '@/lib/types';
 
 const TelemetryCharts = dynamic(
   () => import('./TelemetryCharts').then((mod) => mod.TelemetryCharts),
@@ -102,16 +98,28 @@ export function BenchmarksView() {
               {manifest.canonicalization} ({manifest.key_id})
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 self-start rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-ink-muted">
+          <span
+            className="inline-flex items-center gap-1.5 self-start rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-ink-muted"
+            role="status"
+            aria-live="polite"
+          >
             {manifestSource === 'live' ? (
               <>
                 <ShieldCheck className="h-3.5 w-3.5 text-ok" aria-hidden="true" />
                 Live signed catalog
               </>
+            ) : manifestSource === 'loading' ? (
+              <>
+                <span
+                  className="h-2 w-2 animate-pulse rounded-full bg-ink-muted"
+                  aria-hidden="true"
+                />
+                Checking signed catalog&hellip;
+              </>
             ) : (
               <>
                 <CloudOff className="h-3.5 w-3.5 text-warn" aria-hidden="true" />
-                Offline verified snapshot
+                Unverified static snapshot (API offline)
               </>
             )}
           </span>
@@ -229,9 +237,7 @@ export function BenchmarksView() {
             <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
               Total Samples
             </p>
-            <p className="mt-1 font-mono text-2xl font-bold text-ink">
-              {telemetry.total_samples}
-            </p>
+            <p className="mt-1 font-mono text-2xl font-bold text-ink">{telemetry.total_samples}</p>
           </div>
           <div className="rounded-xl border border-border bg-surface p-4">
             <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
@@ -265,7 +271,11 @@ export function BenchmarksView() {
               </h3>
               <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-ink-muted">
                 {telemetrySource === 'fallback'
-                  ? 'The telemetry API is currently unreachable. Verified model registry specs remain available above, and charts appear automatically once the API responds with eligible buckets.'
+                  ? `The telemetry API is currently unreachable. ${
+                      manifestSource === 'live'
+                        ? 'Live signed model registry specs remain available above'
+                        : 'Static fallback model specs remain available above (unverified offline)'
+                    }, and charts appear automatically once the API responds with eligible buckets.`
                   : `Charts remain hidden until at least ${minThreshold} opt-in benchmark reports exist for a model, platform, and coarse RAM bucket. Current sample count: ${telemetry.total_samples}.`}
               </p>
             </div>
@@ -310,7 +320,9 @@ export function BenchmarksView() {
                           {bucket.model_id} ({bucket.quant})
                         </td>
                         <td className="px-4 py-3 text-xs capitalize text-ink">{bucket.platform}</td>
-                        <td className="px-4 py-3 font-mono text-xs text-ink">{bucket.ram_bucket}</td>
+                        <td className="px-4 py-3 font-mono text-xs text-ink">
+                          {bucket.ram_bucket}
+                        </td>
                         <td className="px-4 py-3 font-mono text-xs text-ink">
                           {bucket.sample_count}
                         </td>

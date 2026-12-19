@@ -2,14 +2,16 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { BenchmarksView } from '@/components/BenchmarksView';
 import { FALLBACK_MANIFEST } from '@/lib/fallbackData';
+import type { SignedManifestResponse } from '@/lib/types';
+
+const LIVE_MANIFEST: SignedManifestResponse = {
+  ...FALLBACK_MANIFEST,
+  signature: 'bW9jay1lZDI1NTE5LXNpZ25hdHVyZQ==',
+};
 
 vi.mock('next/dynamic', () => ({
   default: () => {
-    return function MockTelemetryCharts({
-      buckets,
-    }: {
-      buckets: Array<{ model_id: string }>;
-    }) {
+    return function MockTelemetryCharts({ buckets }: { buckets: Array<{ model_id: string }> }) {
       return <div data-testid="telemetry-charts">Charts rendered: {buckets.length}</div>;
     };
   },
@@ -20,11 +22,65 @@ describe('BenchmarksView', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders verified model specs and empty state when sample count < 5', async () => {
+  it('shows distinct loading badge before resolving to live signed catalog', async () => {
+    let resolveManifest!: (value: Response) => void;
+    const manifestPromise = new Promise<Response>((resolve) => {
+      resolveManifest = resolve;
+    });
+
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/v1/models/manifest')) {
+        return manifestPromise;
+      }
+      return new Response(
+        JSON.stringify({
+          schema_version: '1',
+          generated_at: '2026-12-19T00:00:00Z',
+          min_bucket_samples: 5,
+          persistence: 'ephemeral-memory',
+          total_samples: 0,
+          buckets: [],
+        }),
+        { status: 200 },
+      );
+    });
+
+    render(<BenchmarksView />);
+
+    expect(screen.getByText(/Checking signed catalog/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Offline verified snapshot/i)).not.toBeInTheDocument();
+
+    resolveManifest(new Response(JSON.stringify(LIVE_MANIFEST), { status: 200 }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Live signed catalog')).toBeInTheDocument();
+    });
+  });
+
+  it('shows unverified static snapshot badge when API fails or returns unsigned manifest', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
       if (url.includes('/v1/models/manifest')) {
         return new Response(JSON.stringify(FALLBACK_MANIFEST), { status: 200 });
+      }
+      throw new Error('offline');
+    });
+
+    render(<BenchmarksView />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Unverified static snapshot (API offline)')).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Offline verified snapshot/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/unverified offline/i)).toBeInTheDocument();
+  });
+
+  it('renders verified model specs and empty state when sample count < 5', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes('/v1/models/manifest')) {
+        return new Response(JSON.stringify(LIVE_MANIFEST), { status: 200 });
       }
       return new Response(
         JSON.stringify({
@@ -55,7 +111,7 @@ describe('BenchmarksView', () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
       if (url.includes('/v1/models/manifest')) {
-        return new Response(JSON.stringify(FALLBACK_MANIFEST), { status: 200 });
+        return new Response(JSON.stringify(LIVE_MANIFEST), { status: 200 });
       }
       return new Response(
         JSON.stringify({

@@ -60,13 +60,41 @@ export function derivePinHash(pin, saltBytes, iterations = PBKDF2_ITERATIONS) {
   return bytesToHex(derived);
 }
 
-async function readRecord() {
-  const raw = await SecureStore.getItemAsync(PIN_STORE_KEY, SECURE_STORE_OPTIONS);
-  if (!raw) return null;
+const HEX_PATTERN = /^[a-f0-9]+$/i;
+
+function isValidRecord(record) {
+  if (!record || typeof record !== 'object' || Array.isArray(record)) return false;
+  if (typeof record.hash !== 'string' || record.hash.length !== PBKDF2_KEY_LEN * 2) return false;
+  if (!HEX_PATTERN.test(record.hash)) return false;
+  if (typeof record.salt !== 'string' || record.salt.length < 2 || record.salt.length % 2 !== 0) {
+    return false;
+  }
+  if (!HEX_PATTERN.test(record.salt)) return false;
+  if (
+    record.iterations !== undefined &&
+    (!Number.isFinite(record.iterations) || record.iterations < 10_000)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+async function readPinState() {
+  let raw;
   try {
-    return JSON.parse(raw);
+    raw = await SecureStore.getItemAsync(PIN_STORE_KEY, SECURE_STORE_OPTIONS);
   } catch {
-    return null;
+    return { state: 'corrupt', record: null };
+  }
+  if (!raw) return { state: 'empty', record: null };
+  try {
+    const parsed = JSON.parse(raw);
+    if (!isValidRecord(parsed)) {
+      return { state: 'corrupt', record: null };
+    }
+    return { state: 'configured', record: parsed };
+  } catch {
+    return { state: 'corrupt', record: null };
   }
 }
 
@@ -74,9 +102,43 @@ async function writeRecord(record) {
   await SecureStore.setItemAsync(PIN_STORE_KEY, JSON.stringify(record), SECURE_STORE_OPTIONS);
 }
 
+export async function getPinStatus(nowMs = Date.now()) {
+  const { state, record } = await readPinState();
+  if (state === 'empty') {
+    return {
+      state: 'empty',
+      configured: false,
+      corrupt: false,
+      locked: false,
+      remainingMs: 0,
+      failedAttempts: 0,
+    };
+  }
+  if (state === 'corrupt') {
+    return {
+      state: 'corrupt',
+      configured: true,
+      corrupt: true,
+      locked: false,
+      remainingMs: 0,
+      failedAttempts: 0,
+    };
+  }
+  const locked = Boolean(record.lockedUntil && record.lockedUntil > nowMs);
+  return {
+    state: 'configured',
+    configured: true,
+    corrupt: false,
+    locked,
+    remainingMs: locked ? record.lockedUntil - nowMs : 0,
+    failedAttempts: record.failedAttempts || 0,
+  };
+}
+
 export async function hasKidPin() {
-  const record = await readRecord();
-  return Boolean(record && record.hash && record.salt);
+  const { state } = await readPinState();
+  // Fail-closed: corrupt SecureStore record is treated as configured/locked.
+  return state !== 'empty';
 }
 
 export async function setKidPin(pin) {
@@ -95,25 +157,42 @@ export async function setKidPin(pin) {
   return true;
 }
 
-export async function clearKidPin() {
+export async function clearKidPin({ pin, nowMs = Date.now() } = {}) {
+  const { state } = await readPinState();
+  if (state === 'empty') {
+    await SecureStore.deleteItemAsync(PIN_STORE_KEY, SECURE_STORE_OPTIONS);
+    return { ok: true, reason: null, remainingMs: 0, attemptsLeft: MAX_FAILED_ATTEMPTS };
+  }
+  if (state === 'corrupt') {
+    return { ok: false, reason: 'corrupt', remainingMs: 0, attemptsLeft: 0 };
+  }
+  if (pin === undefined || pin === null) {
+    return { ok: false, reason: 'pin_required', remainingMs: 0, attemptsLeft: MAX_FAILED_ATTEMPTS };
+  }
+  const verified = await verifyKidPin(pin, nowMs);
+  if (!verified.ok) {
+    return verified;
+  }
   await SecureStore.deleteItemAsync(PIN_STORE_KEY, SECURE_STORE_OPTIONS);
+  return { ok: true, reason: null, remainingMs: 0, attemptsLeft: MAX_FAILED_ATTEMPTS };
 }
 
 export async function getPinLockoutStatus(nowMs = Date.now()) {
-  const record = await readRecord();
-  if (!record || !record.lockedUntil || record.lockedUntil <= nowMs) {
-    return { locked: false, remainingMs: 0, failedAttempts: record?.failedAttempts || 0 };
-  }
+  const status = await getPinStatus(nowMs);
   return {
-    locked: true,
-    remainingMs: record.lockedUntil - nowMs,
-    failedAttempts: record.failedAttempts || 0,
+    locked: status.locked,
+    remainingMs: status.remainingMs,
+    failedAttempts: status.failedAttempts,
+    corrupt: status.corrupt,
   };
 }
 
 export async function verifyKidPin(pin, nowMs = Date.now()) {
-  const record = await readRecord();
-  if (!record || !record.hash || !record.salt) {
+  const { state, record } = await readPinState();
+  if (state === 'corrupt') {
+    return { ok: false, reason: 'corrupt', remainingMs: 0, attemptsLeft: 0 };
+  }
+  if (state === 'empty' || !record) {
     return { ok: false, reason: 'not_set', remainingMs: 0, attemptsLeft: 0 };
   }
   if (record.lockedUntil && record.lockedUntil > nowMs) {

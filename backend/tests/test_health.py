@@ -7,6 +7,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.config import Settings
+
 
 def test_health_returns_ok_with_loaded_signed_catalogs(client: TestClient) -> None:
     response = client.get("/health")
@@ -18,8 +20,10 @@ def test_health_returns_ok_with_loaded_signed_catalogs(client: TestClient) -> No
     assert body["service"] == "vedok-api"
     assert body["manifest_loaded"] is True
     assert body["packs_loaded"] is True
-    assert body["manifest_key_id"] == "vedok-ed25519-2026-01"
-    assert body["packs_key_id"] == "vedok-ed25519-2026-01"
+    default_key_id = Settings().load_keyring().default_key_id
+    assert default_key_id is not None
+    assert body["manifest_key_id"] == default_key_id
+    assert body["packs_key_id"] == default_key_id
 
 
 def test_health_reports_degraded_when_manifest_missing(

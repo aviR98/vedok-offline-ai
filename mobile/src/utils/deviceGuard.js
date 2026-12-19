@@ -1,3 +1,5 @@
+import { logger } from './logger';
+
 // Device RAM & storage guardrails aligned with backend/app/services/catalog.py.
 
 export const RAM_WARN_RATIO = 0.5;
@@ -5,7 +7,7 @@ export const RAM_BLOCK_RATIO = 0.6;
 export const DISK_MULTIPLIER = 1.25;
 export const DISK_BUFFER_BYTES = 256 * 1024 * 1024; // 256 MiB
 export const FAST_TIER_MAX_RAM_MB = 1600;
-export const DEFAULT_DEVICE_RAM_MB = 4096;
+export const DEFAULT_DEVICE_RAM_MB = 2048;
 
 /**
  * Evaluate model RAM compatibility.
@@ -118,5 +120,9 @@ export function getDeviceRamMb(deviceModule) {
   if (Number.isFinite(totalMemory) && totalMemory > 0) {
     return Math.round(totalMemory / (1024 * 1024));
   }
+  logger.warn('deviceGuard', {
+    event: 'unknown_device_ram_fallback',
+    fallbackMb: DEFAULT_DEVICE_RAM_MB,
+  });
   return DEFAULT_DEVICE_RAM_MB;
 }

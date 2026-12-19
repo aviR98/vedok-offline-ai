@@ -7,7 +7,8 @@ import { useTheme } from '../theme/ThemeProvider';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { AppButton } from '../components/AppButton';
 import { PinModal } from '../components/PinModal';
-import { getPinLockoutStatus, hasKidPin, setKidPin, verifyKidPin } from '../utils/securePin';
+import { getPinStatus, setKidPin } from '../utils/securePin';
+import { triggerHaptic } from '../utils/haptics';
 
 export function ProfilesScreen() {
   const { activeProfileId, switchProfile } = useApp();
@@ -25,52 +26,53 @@ export function ProfilesScreen() {
   const handleSelectProfile = async (profileId) => {
     setNotice('');
     if (profileId === activeProfileId) return;
+    triggerHaptic('selection');
 
-    // Exiting Kid Mode requires PBKDF2-SHA256 PIN verification.
-    if (activeProfileId === PROFILE_IDS.KID) {
-      const configured = await hasKidPin();
-      if (configured) {
-        const status = await getPinLockoutStatus();
-        setPinModal({
-          visible: true,
-          mode: 'verify',
-          targetProfile: profileId,
-          lockoutMs: status.remainingMs,
-        });
-        return;
+    const status = await getPinStatus();
+    // Exiting Kid Mode requires PBKDF2-SHA256 PIN verification (fail-closed on corrupt record).
+    if (activeProfileId === PROFILE_IDS.KID && status.state !== 'empty') {
+      if (status.corrupt) {
+        setNotice('Parent PIN record is corrupted. Kid Mode stays locked for safety.');
       }
+      setPinModal({
+        visible: true,
+        mode: 'verify',
+        targetProfile: profileId,
+        lockoutMs: status.remainingMs,
+      });
+      return;
     }
 
     // Entering Kid Mode prompts to set a PIN if none exists yet.
-    if (profileId === PROFILE_IDS.KID) {
-      const configured = await hasKidPin();
-      if (!configured) {
-        setPinModal({
-          visible: true,
-          mode: 'setup',
-          targetProfile: PROFILE_IDS.KID,
-          lockoutMs: 0,
-        });
-        return;
-      }
+    if (profileId === PROFILE_IDS.KID && status.state === 'empty') {
+      setPinModal({
+        visible: true,
+        mode: 'setup',
+        targetProfile: PROFILE_IDS.KID,
+        lockoutMs: 0,
+      });
+      return;
     }
 
-    switchProfile(profileId);
-    setNotice(`Switched to ${PROFILE_LIST.find((p) => p.id === profileId)?.label || profileId}.`);
+    const res = await switchProfile(profileId);
+    if (res?.ok !== false) {
+      setNotice(`Switched to ${PROFILE_LIST.find((p) => p.id === profileId)?.label || profileId}.`);
+    } else {
+      setNotice('Unable to switch profile while PIN protection is active.');
+    }
   };
 
   const handlePinSubmit = async (pin) => {
     if (pinModal.mode === 'setup') {
       await setKidPin(pin);
-      switchProfile(PROFILE_IDS.KID);
+      await switchProfile(PROFILE_IDS.KID);
       setPinModal({ visible: false, mode: 'verify', targetProfile: null, lockoutMs: 0 });
       setNotice('Kid Mode PIN saved and activated.');
       return { ok: true };
     }
 
-    const res = await verifyKidPin(pin);
+    const res = await switchProfile(pinModal.targetProfile || PROFILE_IDS.STANDARD, { pin });
     if (res.ok) {
-      switchProfile(pinModal.targetProfile || PROFILE_IDS.STANDARD);
       setPinModal({ visible: false, mode: 'verify', targetProfile: null, lockoutMs: 0 });
       setNotice('PIN verified. Profile unlocked.');
     }

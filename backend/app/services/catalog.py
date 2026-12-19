@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +14,7 @@ from pydantic import ValidationError
 from app.config import Settings
 from app.schemas.manifest import ManifestFilter, ManifestPayload, Platform, SignedManifestResponse
 from app.schemas.packs import PacksFilter, PacksPayload, SignedPacksResponse
-from app.signing import SignatureVerificationError, verify_envelope
+from app.signing import Keyring, SignatureVerificationError, parse_iso_utc, verify_envelope
 
 logger = logging.getLogger("vedok.catalog")
 
@@ -43,11 +43,13 @@ class CatalogState:
         return self.packs is not None
 
 
-def _parse_iso_utc(value: str) -> datetime:
-    return datetime.fromisoformat(value.replace("Z", "+00:00"))
+def _coerce_keyring(public_keys: Mapping[str, str] | Keyring) -> Keyring:
+    if isinstance(public_keys, Keyring):
+        return public_keys
+    return Keyring(keys=dict(public_keys))
 
 
-def _load_and_verify_json(path: Path, public_keys: dict[str, str]) -> dict[str, Any]:
+def _load_and_verify_json(path: Path, public_keys: Mapping[str, str] | Keyring) -> dict[str, Any]:
     if not path.is_file():
         raise CatalogError(f"Catalog file missing: {path.name}")
     try:
@@ -56,56 +58,73 @@ def _load_and_verify_json(path: Path, public_keys: dict[str, str]) -> dict[str, 
         raise CatalogError(f"Catalog file unreadable: {path.name}") from exc
     if not isinstance(envelope, dict):
         raise CatalogError(f"Catalog root must be an object: {path.name}")
+    keyring = _coerce_keyring(public_keys)
     try:
-        verify_envelope(envelope, public_keys)
+        verify_envelope(
+            envelope,
+            keyring.keys,
+            revoked_key_ids=keyring.revoked_key_ids,
+            key_metadata=keyring.key_metadata,
+        )
     except SignatureVerificationError as exc:
         raise CatalogError(f"Catalog signature invalid for {path.name}: {exc}") from exc
     return envelope
 
 
-def load_manifest(path: Path, public_keys: dict[str, str]) -> SignedManifestResponse:
+def load_manifest(
+    path: Path,
+    public_keys: Mapping[str, str] | Keyring,
+) -> SignedManifestResponse:
     """Load, verify Ed25519 signature, and schema-validate manifest.json."""
     envelope = _load_and_verify_json(path, public_keys)
     try:
         response = SignedManifestResponse.model_validate({**envelope, "filter": None})
     except ValidationError as exc:
         raise CatalogError(f"Manifest schema invalid: {path.name}") from exc
-    _parse_iso_utc(response.payload.issued_at)
-    _parse_iso_utc(response.payload.expires_at)
+    parse_iso_utc(response.payload.issued_at)
+    parse_iso_utc(response.payload.expires_at)
     return response
 
 
-def load_packs(path: Path, public_keys: dict[str, str]) -> SignedPacksResponse:
+def load_packs(
+    path: Path,
+    public_keys: Mapping[str, str] | Keyring,
+) -> SignedPacksResponse:
     """Load, verify Ed25519 signature, and schema-validate packs.json."""
     envelope = _load_and_verify_json(path, public_keys)
     try:
         response = SignedPacksResponse.model_validate({**envelope, "filter": None})
     except ValidationError as exc:
         raise CatalogError(f"Packs schema invalid: {path.name}") from exc
-    _parse_iso_utc(response.payload.issued_at)
-    _parse_iso_utc(response.payload.expires_at)
+    parse_iso_utc(response.payload.issued_at)
+    parse_iso_utc(response.payload.expires_at)
     return response
 
 
 def load_catalog_state(settings: Settings) -> CatalogState:
-    """Verify manifest and packs fail-closed; bad artifacts leave slot None (-> 503)."""
+    """Verify manifest and packs fail-closed; reject active dev keys in production."""
     try:
-        public_keys = settings.load_public_keys()
+        keyring = settings.load_keyring()
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         logger.error("catalog_keyring_error error_type=%s", type(exc).__name__)
         return CatalogState(manifest=None, manifest_model_ids=frozenset(), packs=None)
 
+    if settings.env == "production":
+        dev_keys = keyring.active_dev_key_ids()
+        if dev_keys:
+            raise CatalogError(f"Active dev signing key(s) forbidden in production: {dev_keys}")
+
     manifest: SignedManifestResponse | None = None
     model_ids: frozenset[str] = frozenset()
     try:
-        manifest = load_manifest(settings.manifest_path, public_keys)
+        manifest = load_manifest(settings.manifest_path, keyring)
         model_ids = frozenset(m.id for m in manifest.payload.models)
     except (CatalogError, ValueError) as exc:
         logger.error("manifest_load_failed error=%s", exc)
 
     packs: SignedPacksResponse | None = None
     try:
-        packs = load_packs(settings.packs_path, public_keys)
+        packs = load_packs(settings.packs_path, keyring)
     except (CatalogError, ValueError) as exc:
         logger.error("packs_load_failed error=%s", exc)
 

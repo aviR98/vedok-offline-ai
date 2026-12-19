@@ -166,9 +166,28 @@ export async function setActiveInstalledModel(modelId) {
   await db.runAsync('UPDATE installed_models SET is_active = 1 WHERE id = ?;', [modelId]);
 }
 
+export async function getInstalledModelById(modelId) {
+  const db = await getAppDb();
+  const row = await db.getFirstAsync('SELECT * FROM installed_models WHERE id = ? LIMIT 1;', [
+    modelId,
+  ]);
+  return row || null;
+}
+
 export async function deleteInstalledModel(modelId) {
   const db = await getAppDb();
   await db.runAsync('DELETE FROM installed_models WHERE id = ?;', [modelId]);
+}
+
+export async function electFallbackActiveModel() {
+  const db = await getAppDb();
+  const next = await db.getFirstAsync(
+    'SELECT * FROM installed_models ORDER BY is_active DESC, installed_at DESC LIMIT 1;',
+  );
+  if (!next) return null;
+  await db.runAsync('UPDATE installed_models SET is_active = 0;');
+  await db.runAsync('UPDATE installed_models SET is_active = 1 WHERE id = ?;', [next.id]);
+  return { ...next, is_active: 1 };
 }
 
 export async function upsertLifePack(pack, localUri) {
@@ -205,8 +224,20 @@ export async function listLifePacks() {
   return db.getAllAsync('SELECT * FROM life_packs ORDER BY title ASC;');
 }
 
+export async function getLifePackById(packId) {
+  const db = await getAppDb();
+  const row = await db.getFirstAsync('SELECT * FROM life_packs WHERE id = ? LIMIT 1;', [packId]);
+  return row || null;
+}
+
+export async function clearActivePackFromThreads(packId) {
+  const db = await getAppDb();
+  await db.runAsync('UPDATE threads SET active_pack_id = NULL WHERE active_pack_id = ?;', [packId]);
+}
+
 export async function deleteLifePack(packId) {
   const db = await getAppDb();
+  await db.runAsync('UPDATE threads SET active_pack_id = NULL WHERE active_pack_id = ?;', [packId]);
   await db.runAsync('DELETE FROM life_packs WHERE id = ?;', [packId]);
 }
 

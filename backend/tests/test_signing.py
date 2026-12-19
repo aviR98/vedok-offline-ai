@@ -103,7 +103,35 @@ def test_sign_manifest_cli_keygen_sign_verify_roundtrip(tmp_path: Path) -> None:
     key_dir = tmp_path / "keys"
     payload_file = tmp_path / "payload.json"
     signed_file = tmp_path / "signed.json"
-    payload_file.write_text(json.dumps({"z": 2, "a": 1}), encoding="utf-8")
+    payload_file.write_text(
+        json.dumps(
+            {
+                "manifest_version": "2026.12.1",
+                "issued_at": "2026-12-19T00:00:00Z",
+                "expires_at": "2027-12-31T00:00:00Z",
+                "models": [
+                    {
+                        "id": "m1",
+                        "name": "Test Model",
+                        "family": "test",
+                        "quant": "Q4_K_M",
+                        "kv_cache_quant": "q8_0",
+                        "context_length": 4096,
+                        "size_bytes": 1024,
+                        "estimated_ram_mb": 1024,
+                        "sha256": "a" * 64,
+                        "download_url": "https://huggingface.co/org/repo/resolve/"
+                        + ("b" * 40)
+                        + "/m1.gguf",
+                        "platforms": ["ios", "android"],
+                        "license": "MIT",
+                        "min_app_version": "1.0.0",
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
 
     assert sign_manifest.main(["keygen", "--out-dir", str(key_dir), "--key-id", "cli-key-1"]) == 0
     pem_mode = stat.S_IMODE((key_dir / "signing.pem").stat().st_mode)
@@ -141,7 +169,7 @@ def test_sign_manifest_cli_keygen_sign_verify_roundtrip(tmp_path: Path) -> None:
     )
 
     tampered = json.loads(signed_file.read_text(encoding="utf-8"))
-    tampered["payload"]["a"] = 999
+    tampered["payload"]["models"][0]["size_bytes"] = 999
     signed_file.write_text(json.dumps(tampered), encoding="utf-8")
     assert (
         sign_manifest.main(

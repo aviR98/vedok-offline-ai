@@ -1,8 +1,10 @@
 import {
   checkDeviceGuard,
+  DEFAULT_DEVICE_RAM_MB,
   DISK_BUFFER_BYTES,
   evaluateDiskGuard,
   evaluateRamGuard,
+  getDeviceRamMb,
   recommendOnboardingTiers,
 } from '../src/utils/deviceGuard';
 
@@ -48,5 +50,14 @@ describe('deviceGuard', () => {
     const recs = recommendOnboardingTiers(models, 4096);
     expect(recs.fast.id).toBe('m1');
     expect(recs.smart.id).toBe('m2');
+  });
+
+  it('falls back to conservative 2048 MB with warning when device RAM is unknown', () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(DEFAULT_DEVICE_RAM_MB).toBe(2048);
+    expect(getDeviceRamMb({})).toBe(2048);
+    expect(getDeviceRamMb({ totalMemory: 0 })).toBe(2048);
+    expect(warnSpy).toHaveBeenCalledTimes(2);
+    warnSpy.mockRestore();
   });
 });

@@ -34,12 +34,19 @@ export interface ManifestFilter {
   recommended_model_id: string | null;
 }
 
+export interface SignatureEntry {
+  key_id: string;
+  algorithm: 'Ed25519';
+  signature: string;
+}
+
 export interface SignedManifestResponse {
   schema_version: '1';
   key_id: string;
   algorithm: 'Ed25519';
   canonicalization: 'RFC8785';
   signature: string;
+  signatures?: SignatureEntry[] | null;
   payload: ManifestPayload;
   filter: ManifestFilter | null;
 }

@@ -23,7 +23,7 @@ from app.routers.models import build_models_router
 from app.routers.packs import build_packs_router
 from app.routers.telemetry import build_telemetry_router
 from app.services.catalog import load_catalog_state
-from app.services.telemetry_store import InMemoryTelemetryStore
+from app.services.telemetry_store import create_telemetry_store
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -51,11 +51,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = cfg
     app.state.limiter = limiter
     app.state.catalog = load_catalog_state(cfg)
-    app.state.telemetry_store = InMemoryTelemetryStore(
-        min_bucket_samples=cfg.telemetry_min_bucket_samples,
-        max_buckets=cfg.telemetry_max_buckets,
-        max_samples_per_bucket=cfg.telemetry_max_samples_per_bucket,
-    )
+    app.state.telemetry_store = create_telemetry_store(cfg)
 
     app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
     app.add_exception_handler(

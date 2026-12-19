@@ -10,13 +10,16 @@ import {
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
+import { Cpu, Lock, Send, Settings, Square, SquarePen, Users } from 'lucide-react-native';
 
+import { PROFILE_IDS } from '../config/profiles';
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../theme/ThemeProvider';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { ChatBubble } from '../components/ChatBubble';
 import { AppButton } from '../components/AppButton';
 import { DisclaimerBanner } from '../components/DisclaimerBanner';
+import { PinModal } from '../components/PinModal';
 import { TokenFlushBuffer, FLUSH_INTERVAL_MS } from '../components/TokenFlushBuffer';
 import { addMessage, createThread, getThreadMessages, listThreads } from '../storage/sqlite';
 import { inferenceService } from '../services/InferenceService';
@@ -27,6 +30,8 @@ import {
   packSearchService,
 } from '../services/PackSearchService';
 import { telemetryService } from '../services/TelemetryService';
+import { triggerHaptic } from '../utils/haptics';
+import { getPinStatus, verifyKidPin } from '../utils/securePin';
 import { createChatStyles } from './ChatScreen.styles';
 
 function makeId(prefix) {
@@ -39,6 +44,7 @@ export function ChatScreen() {
     activeModel,
     modelLoading,
     modelError,
+    activeProfileId,
     activeProfile,
     installedPacks,
     activePackId,
@@ -56,12 +62,14 @@ export function ChatScreen() {
   const [input, setInput] = useState('');
   const [generating, setGenerating] = useState(false);
   const [statusNote, setStatusNote] = useState('');
+  const [pinGate, setPinGate] = useState({ visible: false, route: null, lockoutMs: 0 });
 
   const listRef = useRef(null);
   const streamTextRef = useRef('');
   const streamMsgIdRef = useRef(null);
   const flushBufferRef = useRef(null);
 
+  const isKidMode = activeProfileId === PROFILE_IDS.KID;
   const activePack = useMemo(
     () => installedPacks.find((p) => p.id === activePackId) || null,
     [installedPacks, activePackId],
@@ -107,6 +115,7 @@ export function ChatScreen() {
   }, []);
 
   const handleStop = useCallback(async () => {
+    triggerHaptic('warning');
     flushBufferRef.current?.flush();
     await inferenceService.cancel();
     setGenerating(false);
@@ -114,9 +123,38 @@ export function ChatScreen() {
     refreshDiagnostics();
   }, [refreshDiagnostics]);
 
+  const handleProtectedNav = useCallback(
+    async (route) => {
+      triggerHaptic('light');
+      if (isKidMode && (route === '/models' || route === '/settings')) {
+        const status = await getPinStatus();
+        if (status.state !== 'empty') {
+          setPinGate({ visible: true, route, lockoutMs: status.remainingMs });
+          return;
+        }
+      }
+      router.push(route);
+    },
+    [isKidMode, router],
+  );
+
+  const handlePinGateSubmit = useCallback(
+    async (pin) => {
+      const res = await verifyKidPin(pin);
+      if (res.ok && pinGate.route) {
+        const nextRoute = pinGate.route;
+        setPinGate({ visible: false, route: null, lockoutMs: 0 });
+        router.push(nextRoute);
+      }
+      return res;
+    },
+    [pinGate.route, router],
+  );
+
   const handleSend = useCallback(async () => {
     const trimmed = input.trim();
     if (!trimmed || generating) return;
+    triggerHaptic('light');
     if (!activeModel) {
       router.push('/onboarding');
       return;
@@ -232,12 +270,15 @@ export function ChatScreen() {
   ]);
 
   const handleNewChat = useCallback(() => {
+    triggerHaptic('selection');
     setThreadId(null);
     setMessages([]);
     setStatusNote('');
   }, []);
 
   const renderItem = useCallback(({ item }) => <ChatBubble message={item} />, []);
+
+  const iconSize = theme.isElder ? 24 : 20;
 
   return (
     <ScreenContainer>
@@ -259,39 +300,48 @@ export function ChatScreen() {
           </View>
           <View style={styles.navActions}>
             <Pressable
+              testID="chat-nav-new"
               accessibilityRole="button"
               accessibilityLabel="New chat"
               onPress={handleNewChat}
-              style={styles.chipBtn}
+              style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
             >
-              <Text style={styles.chipBtnText}>New</Text>
+              <SquarePen size={iconSize} color={theme.colors.text} />
             </Pressable>
             <Pressable
               testID="chat-nav-models"
               accessibilityRole="button"
-              accessibilityLabel="Models and Packs"
-              onPress={() => router.push('/models')}
-              style={styles.chipBtn}
+              accessibilityLabel={isKidMode ? 'Models and Packs (Parent PIN)' : 'Models and Packs'}
+              onPress={() => handleProtectedNav('/models')}
+              style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
             >
-              <Text style={styles.chipBtnText}>Models</Text>
+              {isKidMode ? (
+                <Lock size={iconSize} color={theme.colors.textSecondary} />
+              ) : (
+                <Cpu size={iconSize} color={theme.colors.text} />
+              )}
             </Pressable>
             <Pressable
               testID="chat-nav-profiles"
               accessibilityRole="button"
               accessibilityLabel="Family Profiles"
-              onPress={() => router.push('/profiles')}
-              style={styles.chipBtn}
+              onPress={() => handleProtectedNav('/profiles')}
+              style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
             >
-              <Text style={styles.chipBtnText}>Profiles</Text>
+              <Users size={iconSize} color={theme.colors.text} />
             </Pressable>
             <Pressable
               testID="chat-nav-settings"
               accessibilityRole="button"
-              accessibilityLabel="Settings"
-              onPress={() => router.push('/settings')}
-              style={styles.chipBtn}
+              accessibilityLabel={isKidMode ? 'Settings (Parent PIN)' : 'Settings'}
+              onPress={() => handleProtectedNav('/settings')}
+              style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
             >
-              <Text style={styles.chipBtnText}>Settings</Text>
+              {isKidMode ? (
+                <Lock size={iconSize} color={theme.colors.textSecondary} />
+              ) : (
+                <Settings size={iconSize} color={theme.colors.text} />
+              )}
             </Pressable>
           </View>
         </View>
@@ -315,7 +365,10 @@ export function ChatScreen() {
           >
             <Pressable
               accessibilityRole="button"
-              onPress={() => setActivePackId(null)}
+              onPress={() => {
+                triggerHaptic('selection');
+                setActivePackId(null);
+              }}
               style={[styles.packChip, !activePackId && styles.packChipActive]}
             >
               <Text style={[styles.packChipText, !activePackId && styles.packChipTextActive]}>
@@ -328,7 +381,10 @@ export function ChatScreen() {
                 <Pressable
                   key={pack.id}
                   accessibilityRole="button"
-                  onPress={() => setActivePackId(pack.id)}
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    setActivePackId(pack.id);
+                  }}
                   style={[styles.packChip, selected && styles.packChipActive]}
                 >
                   <Text style={[styles.packChipText, selected && styles.packChipTextActive]}>
@@ -383,7 +439,10 @@ export function ChatScreen() {
               key={action.id}
               testID={`chat-quick-action-${action.id}`}
               accessibilityRole="button"
-              onPress={() => setInput(action.prompt)}
+              onPress={() => {
+                triggerHaptic('selection');
+                setInput(action.prompt);
+              }}
               style={styles.quickChip}
             >
               <Text style={styles.quickChipText}>{action.label}</Text>
@@ -407,12 +466,34 @@ export function ChatScreen() {
             style={styles.input}
           />
           {generating ? (
-            <AppButton testID="chat-stop-btn" title="Stop" variant="danger" onPress={handleStop} />
+            <AppButton
+              testID="chat-stop-btn"
+              title="Stop"
+              variant="danger"
+              icon={<Square size={16} color={theme.colors.textInverse} />}
+              onPress={handleStop}
+            />
           ) : (
-            <AppButton testID="chat-send-btn" title="Send" variant="primary" onPress={handleSend} />
+            <AppButton
+              testID="chat-send-btn"
+              title="Send"
+              variant="primary"
+              icon={<Send size={16} color={theme.colors.textInverse} />}
+              onPress={handleSend}
+            />
           )}
         </View>
       </KeyboardAvoidingView>
+
+      <PinModal
+        visible={pinGate.visible}
+        mode="verify"
+        lockoutRemainingMs={pinGate.lockoutMs}
+        title="Parent PIN Required"
+        subtitle="Enter the parent PIN to open Models or Settings while in Kid Mode."
+        onClose={() => setPinGate({ visible: false, route: null, lockoutMs: 0 })}
+        onSubmit={handlePinGateSubmit}
+      />
     </ScreenContainer>
   );
 }
