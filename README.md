@@ -10,7 +10,7 @@
 
 **Repository:** [`aviR98/vedok-offline-ai`](https://github.com/aviR98/vedok-offline-ai)
 
-Vedok Offline AI executes quantized open-weight LLMs locally on iOS and Android devices through `llama.rn`, keeping prompts, completions, and chat history strictly on-device with zero user accounts. A hardened FastAPI control plane (`backend/`) serves Ed25519-signed, RFC 8785 canonicalized model and Life Pack catalogs plus strictly opt-in, k-anonymous (`sample_count >= 5`) benchmark telemetry behind daily-salted HMAC rate limiting. A Next.js 16 showcase (`web/`) exposes a live RAM compatibility checker, benchmark dashboard, and store-aligned privacy page enforced by strict CSP headers and Playwright E2E tests against the live API. Monorepo quality and supply-chain integrity are gated by Husky + `lint-staged`, secret scanning, cross-stack schema contract tests, and a 7-job GitHub Actions CI pipeline.
+Vedok Offline AI executes quantized open-weight LLMs locally on iOS and Android devices through `llama.rn`, keeping prompts, completions, and chat history strictly on-device with zero user accounts. A hardened FastAPI control plane (`backend/`) serves Ed25519-signed, RFC 8785 canonicalized model and Life Pack catalogs plus strictly opt-in, k-anonymous (`sample_count >= 5`) benchmark telemetry behind daily-salted HMAC rate limiting. A Next.js 16 web app (`web/`) exposes a live RAM compatibility checker, benchmark dashboard, and store-aligned privacy page enforced by strict CSP headers and Playwright E2E tests against the live API. Monorepo quality and supply-chain integrity are gated by Husky + `lint-staged`, secret scanning, cross-stack schema contract tests, and a 7-job GitHub Actions CI pipeline.
 
 ## End-to-End System Architecture
 
@@ -32,7 +32,7 @@ flowchart LR
     API --> STORE
   end
 
-  subgraph Web["Web Showcase (web/ - Next.js 16.5.3)"]
+  subgraph Web["Web App (web/ - Next.js 16.5.3)"]
     HOME["/ RAM Checker (RamChecker.tsx)"]
     BENCH["/benchmarks (Recharts + k>=5 empty state)"]
     PRIV["/privacy (SSG Play & Apple Data Safety)"]
@@ -80,7 +80,7 @@ flowchart LR
 | **Mobile Client (`mobile/`)** | Expo SDK `~57.0.34`, React Native `0.86.3`, React `19.2.9`, `expo-router` `~57.0.32`, `llama.rn` `0.13.0` (`q8_0` KV cache, `n_gpu_layers: 0`, `use_mlock: false`), `@shopify/flash-list` `2.0.2`, `react-native-marked` `8.4.0`, Android `minSdkVersion: 26`, iOS `deploymentTarget: '16.4'`, package/bundle `app.vedok.offlineai`, custom local Expo Module `vedok-file-utils` (Swift `CryptoKit` / Kotlin `MessageDigest`, `1_048_576`-byte chunks) |
 | **Mobile Crypto & Storage** | `@noble/ed25519` `3.3.0`, `@noble/hashes` `2.5.1` (SHA-512 & PBKDF2-SHA256), `canonicalize` `5.1.0` (RFC 8785), `expo-crypto` `~57.0.4`, `expo-sqlite` `~57.0.6` (`WAL`, `foreign_keys = ON`, `PRAGMA query_only = ON;` for packs), `react-native-mmkv` `4.3.2` (`vedok-prefs`), `expo-secure-store` `~57.0.4` (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`) |
 | **Backend Control Plane (`backend/`)** | Python `3.12.16` (`python:3.12-slim` multi-stage Docker, non-root `USER 10001:10001`, `--workers 1 --no-server-header --no-access-log`), FastAPI `0.168.3` (`docs_url`/`redoc_url`/`openapi_url` disabled in prod, `max_body_size=16384`), Uvicorn `0.58.0`, Pydantic `2.14.4` (`extra="forbid"`, `strict=True`), `pydantic-settings` `2.16.4`, SlowAPI `0.1.10`, `cryptography` `51.0.1` (Ed25519), `rfc8785` `0.1.4`; Vercel Python entrypoint (`api/index.py`, `vercel.json`) |
-| **Web Showcase (`web/`)** | Next.js `16.5.3` (App Router, `reactStrictMode: true`, `poweredByHeader: false`), React `19.3.1`, TypeScript `^6.0.3` (`strict: true`, `@typescript-eslint/no-explicit-any: error`), Tailwind CSS `4.3.5`, Recharts `3.11.3`, `lucide-react` `1.94.0`; `Content-Security-Policy` (`default-src 'self'`, `frame-ancestors 'none'`, `connect-src 'self' <apiOrigin>`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` |
+| **Web App (`web/`)** | Next.js `16.5.3` (App Router, `reactStrictMode: true`, `poweredByHeader: false`), React `19.3.1`, TypeScript `^6.0.3` (`strict: true`, `@typescript-eslint/no-explicit-any: error`), Tailwind CSS `4.3.5`, Recharts `3.11.3`, `lucide-react` `1.94.0`; `Content-Security-Policy` (`default-src 'self'`, `frame-ancestors 'none'`, `connect-src 'self' <apiOrigin>`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy` |
 | **Data & Catalog Formats** | Detached Ed25519 envelopes (`schema_version: "1"`, `algorithm: "Ed25519"`, `canonicalization: "RFC8785"`, no floats / ASCII keys); 5 models (`llama-3.2-1b-instruct-q4_k_m`, `gemma-3-1b-it-q4_k_m`, `qwen2.5-1.5b-instruct-q4_k_m`, `qwen2.5-3b-instruct-q4_k_m`, `phi-3.5-mini-instruct-q4_k_m`); 3 Life Packs (`first-aid-emergency`, `student-formulas`, `offline-basics`); thread-safe bounded `InMemoryTelemetryStore` (`max_buckets=256`, `max_samples_per_bucket=500`, `min_bucket_samples=5`) |
 | **QA, Linting & DevSecOps** | Ruff `0.17.7` (`E, F, I, B, UP, S, C4, ASYNC, SIM, RUF`), `pytest` `9.2.0` (`--strict-markers`), `httpx` `0.29.0`, `pip-audit` `2.10.1`, ESLint `^9.39.5` (mobile) & `10.17.0` (web), Prettier `^3.5.3` / `3.10.3`, Jest `~29.7.0`, Vitest `5.1.2`, Playwright `^1.66.1`, Maestro (`4` YAML flows), Husky `^9.1.7`, `lint-staged` `^17.7.0`, `scripts/check_secrets.py` / Gitleaks (`gitleaks/gitleaks-action@v2`), GitHub Actions `.github/workflows/ci.yml` (`7` jobs) |
 
@@ -146,7 +146,7 @@ npm test -- --ci --silent
 npx expo config --type public
 ```
 
-### 3. Web Showcase & E2E (`web/`)
+### 3. Web App & E2E (`web/`)
 
 ```bash
 cd web
@@ -248,7 +248,7 @@ vedok-offline-ai/
 ├── scripts/
 │   ├── check_secrets.py        # Fallback staged/full secret scanner (176 files checked)
 │   └── lint_subproject.mjs     # lint-staged runner scoped to mobile/ and web/
-├── web/                        # Next.js 16.5.3 showcase & RAM checker
+├── web/                        # Next.js 16.5.3 web app & RAM checker
 │   ├── e2e/vedok.spec.ts       # 3 Playwright Chromium E2E specs against live FastAPI
 │   ├── src/
 │   │   ├── __tests__/          # 14 Vitest tests across 4 files
