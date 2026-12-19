@@ -91,3 +91,16 @@ export function getProfile(profileId) {
 export function isValidProfileId(profileId) {
   return typeof profileId === 'string' && Object.prototype.hasOwnProperty.call(PROFILES, profileId);
 }
+
+export function resolveInitialRoute({
+  installedModelsCount = 0,
+  activeProfileId = 'standard',
+} = {}) {
+  if (!installedModelsCount || installedModelsCount <= 0) {
+    return '/onboarding';
+  }
+  if (activeProfileId === PROFILE_IDS.ELDER) {
+    return '/elder';
+  }
+  return '/chat';
+}
