@@ -22,10 +22,12 @@ jest.mock('expo-file-system', () => ({
     uri,
     exists: true,
     create: jest.fn(),
+    list: jest.fn(() => []),
   })),
   File: jest.fn().mockImplementation((uri) => ({
     uri,
     exists: false,
+    size: 0,
     delete: jest.fn(),
     move: jest.fn(),
   })),
@@ -80,3 +82,32 @@ jest.mock('react-native-mmkv', () => ({
 jest.mock('llama.rn', () => ({
   initLlama: jest.fn(),
 }));
+
+jest.mock('expo-haptics', () => ({
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+  selectionAsync: jest.fn(async () => {}),
+  impactAsync: jest.fn(async () => {}),
+  notificationAsync: jest.fn(async () => {}),
+}));
+
+jest.mock('expo-clipboard', () => ({
+  setStringAsync: jest.fn(async () => true),
+  getStringAsync: jest.fn(async () => ''),
+}));
+
+jest.mock('lucide-react-native', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return new Proxy(
+    {},
+    {
+      get: (_target, prop) => {
+        if (prop === '__esModule') return true;
+        return function MockIcon(props) {
+          return React.createElement(View, { accessibilityLabel: String(prop), ...props });
+        };
+      },
+    },
+  );
+});

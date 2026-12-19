@@ -1,12 +1,14 @@
 import * as SecureStore from 'expo-secure-store';
 import {
   clearKidPin,
+  getPinStatus,
   hasKidPin,
   MAX_FAILED_ATTEMPTS,
   PIN_STORE_KEY,
   setKidPin,
   verifyKidPin,
 } from '../src/utils/securePin';
+import { performSwitchProfileGuard } from '../src/context/AppContext';
 
 const mockSecureStore = jest.requireMock('expo-secure-store');
 
@@ -57,5 +59,53 @@ describe('securePin (PBKDF2-SHA256 + lockout)', () => {
   it('rejects non-numeric or too-short PINs', async () => {
     await expect(setKidPin('12')).rejects.toThrow(/4 to 8/);
     await expect(setKidPin('abcd')).rejects.toThrow(/4 to 8/);
+  });
+
+  it('fails closed on corrupt SecureStore JSON or malformed record', async () => {
+    mockSecureStore.__store.set(PIN_STORE_KEY, '{not-valid-json');
+    expect(await hasKidPin()).toBe(true);
+    expect(await getPinStatus()).toMatchObject({ state: 'corrupt', corrupt: true });
+    expect(await verifyKidPin('1234')).toMatchObject({ ok: false, reason: 'corrupt' });
+    expect(await clearKidPin({ pin: '1234' })).toMatchObject({ ok: false, reason: 'corrupt' });
+    expect(mockSecureStore.__store.get(PIN_STORE_KEY)).toBe('{not-valid-json');
+
+    mockSecureStore.__store.set(PIN_STORE_KEY, JSON.stringify({ hash: 'zz', salt: '12' }));
+    expect(await hasKidPin()).toBe(true);
+    expect(await verifyKidPin('1234')).toMatchObject({ ok: false, reason: 'corrupt' });
+  });
+
+  it('requires verified PIN before clearKidPin removes configured record', async () => {
+    await setKidPin('2468');
+    expect(await clearKidPin()).toMatchObject({ ok: false, reason: 'pin_required' });
+    expect(await hasKidPin()).toBe(true);
+    expect(await clearKidPin({ pin: '9999' })).toMatchObject({ ok: false, reason: 'mismatch' });
+    expect(await hasKidPin()).toBe(true);
+    expect(await clearKidPin({ pin: '2468' })).toMatchObject({ ok: true });
+    expect(await hasKidPin()).toBe(false);
+  });
+
+  it('guards switchProfile exiting Kid Mode including corrupt PIN state', async () => {
+    await setKidPin('4321');
+    const bad = await performSwitchProfileGuard({
+      activeProfileId: 'kid',
+      nextProfileId: 'standard',
+      pin: '0000',
+    });
+    expect(bad.ok).toBe(false);
+
+    const ok = await performSwitchProfileGuard({
+      activeProfileId: 'kid',
+      nextProfileId: 'standard',
+      pin: '4321',
+    });
+    expect(ok.ok).toBe(true);
+
+    mockSecureStore.__store.set(PIN_STORE_KEY, 'corrupt!');
+    const corrupt = await performSwitchProfileGuard({
+      activeProfileId: 'kid',
+      nextProfileId: 'standard',
+      pin: '4321',
+    });
+    expect(corrupt).toMatchObject({ ok: false, reason: 'corrupt' });
   });
 });
