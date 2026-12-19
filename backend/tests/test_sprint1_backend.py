@@ -417,7 +417,13 @@ def test_env_override_merges_keyring_instead_of_replacing() -> None:
 
 def test_production_fails_startup_with_active_dev_key() -> None:
     with pytest.raises(CatalogError, match="dev signing key"):
-        create_app(Settings(env="production", rate_limit_secret="s" * 40))
+        create_app(
+            Settings(
+                env="production",
+                rate_limit_secret="s" * 40,
+                allowed_origins="https://vedok.app",
+            )
+        )
 
 
 def test_production_requires_rate_limit_secret_regardless_of_storage_uri() -> None:

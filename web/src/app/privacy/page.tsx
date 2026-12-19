@@ -38,7 +38,8 @@ const DATA_SAFETY_ROWS = [
     category: 'Anonymous Performance Benchmarks (Optional)',
     collected: 'Opt-in only',
     shared: 'No',
-    storage: 'Coarse RAM bucket, platform, model ID, tok/s, TTFT, optional peak RAM.',
+    storage:
+      'Apple: Data Not Linked to You → Diagnostics → Performance Data. Google Play: App info and performance → Diagnostics. Exact device_ram_mb is sent transiently for server-side bucketing into a coarse RAM bucket and discarded immediately; only coarse bucket, platform, model ID, quant, tok/s, TTFT, and optional peak RAM/context are retained.',
   },
 ] as const;
 
@@ -170,29 +171,56 @@ export default function PrivacyPage() {
           </h2>
           <p className="mt-2 text-ink-muted">
             Anonymous benchmark diagnostics are disabled by default. Only if you explicitly opt in
-            does the app send strictly allowlisted performance numbers:
+            does the app send strictly allowlisted performance numbers over HTTPS (TLS 1.2+):
           </p>
           <ul className="mt-3 list-disc space-y-1.5 pl-5 text-ink-muted">
             <li>Model identifier, quantization format, platform, and optional OS major version</li>
-            <li>Coarse RAM bucket (&lt;4GB, 4-6GB, 6-8GB, 8-12GB, 12GB+)</li>
-            <li>Throughput (tokens/sec), time to first token (ms), optional peak RAM and context</li>
+            <li>
+              Transient{' '}
+              <code className="rounded bg-surface-alt px-1.5 py-0.5 font-mono text-xs text-ink">
+                device_ram_mb
+              </code>{' '}
+              sent in the request solely so the server assigns a coarse RAM bucket (&lt;4GB, 4-6GB,
+              6-8GB, 8-12GB, 12GB+); the raw value is immediately discarded on ingest and never
+              stored or logged
+            </li>
+            <li>
+              Throughput (tokens/sec), time to first token (ms), optional peak RAM and context
+            </li>
           </ul>
           <p className="mt-3 text-ink-muted">
             No prompts, replies, user identifiers, device serial numbers, or raw IP addresses are
             stored or logged. Rate limiting uses a daily-salted HMAC digest that cannot be
-            correlated across days. Public benchmark charts omit buckets with fewer than 5 reports.
+            correlated across days. Public benchmark charts omit buckets with fewer than 5 reports
+            (k-anonymity threshold).
+          </p>
+          <p className="mt-3 text-ink-muted">
+            <strong className="text-ink">Store label mapping:</strong> Apple App Store Privacy
+            Nutrition label &mdash; <em>Data Not Linked to You</em> &rarr;{' '}
+            <em>Diagnostics &rarr; Performance Data</em> (opt-in only). Google Play Data Safety
+            &mdash; <em>App info and performance &rarr; Diagnostics</em> (optional, encrypted in
+            transit via TLS, not shared with third parties).
+          </p>
+          <p className="mt-3 text-ink-muted">
+            <strong className="text-ink">Retention TTL:</strong> Aggregated benchmark buckets expire
+            automatically on a rolling retention window (up to 90 days in persistent deployments, or
+            sooner upon server reset in ephemeral deployments). Daily rate-limit salts rotate every
+            24 hours.
           </p>
         </section>
 
         <section id="network" aria-labelledby="network-heading">
           <h2 id="network-heading" className="text-xl font-bold text-ink">
-            5. Network Requests &amp; Catalog Integrity
+            5. Network Requests, TLS &amp; Catalog Integrity
           </h2>
           <p className="mt-2 text-ink-muted">
             When you check for models or Life Packs, the app fetches Ed25519-signed catalog
-            manifests over HTTPS only. Signatures (RFC 8785 canonical JSON) and streaming SHA-256
-            file digests are verified on-device before any downloaded artifact is activated. This
-            website uses zero cookies, zero tracking pixels, and sends no third-party requests.
+            manifests over HTTPS (TLS 1.2+ in transit with HSTS on production hosts; cleartext HTTP
+            is disabled in Android production configs). Signatures (RFC 8785 canonical JSON) and
+            streaming SHA-256 file digests are verified on-device before any downloaded artifact is
+            activated. This website uses zero cookies, zero tracking pixels, and sends no
+            third-party advertising or analytics requests; live catalog and benchmark data are
+            fetched solely from the configured first-party cross-origin Vedok API host.
           </p>
         </section>
 
@@ -203,30 +231,44 @@ export default function PrivacyPage() {
           <p className="mt-2 text-ink-muted">
             Kid Mode operates 100% offline with a local PIN stored in device secure storage
             (non-extractable from OS backups). Because Vedok collects no personal information from
-            children or adults and requires no account, there are no profiles, trackers, or ads
-            directed at minors.
+            children or adults and requires no account, it complies with COPPA (no personal data
+            collected from children under 13) and carries no profiles, trackers, or ads directed at
+            minors.
           </p>
         </section>
 
         <section id="deletion" aria-labelledby="deletion-heading">
           <h2 id="deletion-heading" className="text-xl font-bold text-ink">
-            7. Data Deletion &amp; User Control
+            7. Data Deletion, Jurisdiction &amp; User Control
           </h2>
           <p className="mt-2 text-ink-muted">
             Delete individual chat threads, downloaded models, or Life Packs inside the app at any
-            time, or uninstall Vedok to permanently erase all local data. Because optional
-            benchmark telemetry contains no user or device identifier, it cannot be linked back to
-            you and is discarded automatically on memory roll-over.
+            time, or uninstall Vedok to permanently erase all local data. Because optional benchmark
+            telemetry contains no user, account, or device identifier, it cannot be linked back to
+            you or retrieved for individual deletion; aggregate buckets are purged automatically
+            when their retention TTL expires.
+          </p>
+          <p className="mt-3 text-ink-muted">
+            <strong className="text-ink">GDPR / CCPA &amp; jurisdiction:</strong> Because Vedok
+            processes zero personal data on its servers and stores chats exclusively on your device,
+            there is no sale or sharing of personal information under CCPA/CPRA, and GDPR
+            data-minimization principles are enforced by architecture across all jurisdictions.
           </p>
         </section>
 
-        <section id="contact" aria-labelledby="contact-heading" className="rounded-xl border border-border bg-surface p-5">
+        <section
+          id="contact"
+          aria-labelledby="contact-heading"
+          className="rounded-xl border border-border bg-surface p-5"
+        >
           <h2 id="contact-heading" className="text-lg font-bold text-ink">
-            8. Contact &amp; Updates
+            8. Legal Controller, Contact &amp; Updates
           </h2>
           <p className="mt-2 text-ink-muted">
-            Questions about this policy or Vedok&apos;s security architecture can be submitted via
-            the project repository issue tracker or{' '}
+            <strong className="text-ink">Data controller:</strong> Vedok Offline AI Project
+            Maintainers (no personal data processed server-side). Questions about this policy,
+            jurisdiction requests, or Vedok&apos;s security architecture can be submitted via the
+            project repository issue tracker or{' '}
             <a
               href="mailto:privacy@vedok.app"
               className="font-semibold text-primary underline hover:text-primary-hover"

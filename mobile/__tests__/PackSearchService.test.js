@@ -1,4 +1,5 @@
 import {
+  escapeLikePattern,
   FIRST_AID_DISCLAIMER,
   FIRST_AID_PACK_ID,
   formatRagContext,
@@ -8,8 +9,14 @@ import {
 
 describe('PackSearchService', () => {
   it('sanitizes FTS5 queries safely', () => {
-    expect(sanitizeFtsQuery('CPR: burn? OR "drop table";')).toBe('cpr OR burn OR or OR drop OR table');
+    expect(sanitizeFtsQuery('CPR: burn? OR "drop table";')).toBe(
+      'cpr OR burn OR or OR drop OR table',
+    );
     expect(sanitizeFtsQuery('a !')).toBe('');
+  });
+
+  it('escapes SQL LIKE wildcards and backslashes', () => {
+    expect(escapeLikePattern('100%_pure\\water')).toBe('100\\%\\_pure\\\\water');
   });
 
   it('runs FTS5 search via read-only connection and closes DB', async () => {
@@ -21,7 +28,11 @@ describe('PackSearchService', () => {
     const svc = new PackSearchService({ openReadOnly });
 
     const hits = await svc.searchPack({
-      pack: { id: FIRST_AID_PACK_ID, title: 'First Aid & Emergency', local_uri: 'file:///packs/fa.sqlite' },
+      pack: {
+        id: FIRST_AID_PACK_ID,
+        title: 'First Aid & Emergency',
+        local_uri: 'file:///packs/fa.sqlite',
+      },
       query: 'CPR chest compressions',
     });
     expect(openReadOnly).toHaveBeenCalledWith('file:///packs/fa.sqlite');
@@ -31,11 +42,13 @@ describe('PackSearchService', () => {
     expect(FIRST_AID_DISCLAIMER).toMatch(/not medical advice/i);
   });
 
-  it('falls back to LIKE search when FTS5 table is unavailable', async () => {
+  it('falls back to escaped LIKE search when FTS5 table is unavailable', async () => {
     const getAllAsync = jest
       .fn()
       .mockRejectedValueOnce(new Error('no such table: entries_fts'))
-      .mockResolvedValueOnce([{ id: '2', title: 'Burns', body: 'Cool with water.', source: 'Ref' }]);
+      .mockResolvedValueOnce([
+        { id: '2', title: '100% Burn', body: 'Cool with water.', source: 'Ref' },
+      ]);
     const closeAsync = jest.fn(async () => {});
     const svc = new PackSearchService({
       openReadOnly: async () => ({ getAllAsync, closeAsync }),
@@ -43,10 +56,90 @@ describe('PackSearchService', () => {
 
     const hits = await svc.searchPack({
       pack: { id: 'first-aid-emergency', local_uri: 'file:///packs/fa.sqlite' },
-      query: 'burn',
+      query: '100%_burn\\test',
     });
-    expect(hits[0].title).toBe('Burns');
+    expect(hits[0].title).toBe('100% Burn');
     expect(getAllAsync).toHaveBeenCalledTimes(2);
+    const [sql, params] = getAllAsync.mock.calls[1];
+    expect(sql).toContain("ESCAPE '\\'");
+    expect(params[0]).toBe('%100\\%\\_burn\\\\test%');
     expect(closeAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('guards closeAsync failures in finally without masking search results', async () => {
+    const closeAsync = jest.fn(async () => {
+      throw new Error('close failed');
+    });
+    const svc = new PackSearchService({
+      openReadOnly: async () => ({
+        getAllAsync: async () => [
+          { id: '1', title: 'CPR', body: 'Press center.', source: 'Guide' },
+        ],
+        closeAsync,
+      }),
+    });
+
+    const hits = await svc.searchPack({
+      pack: { id: FIRST_AID_PACK_ID, local_uri: 'file:///packs/fa.sqlite' },
+      query: 'CPR',
+    });
+    expect(hits).toHaveLength(1);
+    expect(closeAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it('supports browseEntries pagination, getEntryById, and fault-tolerant searchAllPacks', async () => {
+    const closeAsync = jest.fn(async () => {});
+    const getAllAsync = jest
+      .fn()
+      // browseEntries limit 2 -> asks for 3 rows, gets 3 => hasMore: true
+      .mockResolvedValueOnce([
+        { id: 'a', title: 'Allergy', body: 'EpiPen info', source: 'S1' },
+        { id: 'b', title: 'Burns', body: 'Cool water', source: 'S1' },
+        { id: 'c', title: 'Choking', body: 'Back blows', source: 'S1' },
+      ])
+      // getEntryById
+      .mockResolvedValueOnce([
+        { id: 'b', title: 'Burns', body: 'Cool water 20 min', source: 'S1' },
+      ]);
+
+    const svc = new PackSearchService({
+      openReadOnly: async () => ({ getAllAsync, closeAsync }),
+    });
+
+    const page = await svc.browseEntries({
+      pack: { id: 'fa', title: 'First Aid', local_uri: 'file:///packs/fa.sqlite' },
+      limit: 2,
+      offset: 0,
+    });
+    expect(page.entries).toHaveLength(2);
+    expect(page.hasMore).toBe(true);
+    expect(page.entries[0].body).toBe('EpiPen info');
+
+    const entry = await svc.getEntryById({
+      pack: { id: 'fa', title: 'First Aid', local_uri: 'file:///packs/fa.sqlite' },
+      entryId: 'b',
+    });
+    expect(entry.body).toBe('Cool water 20 min');
+
+    const mixedSvc = new PackSearchService({
+      openReadOnly: async (uri) => {
+        if (uri.includes('broken')) throw new Error('corrupt db');
+        return {
+          getAllAsync: async () => [
+            { id: '9', title: 'Clean Water', body: 'Boil 1 min', source: 'S2' },
+          ],
+          closeAsync: async () => {},
+        };
+      },
+    });
+    const hits = await mixedSvc.searchAllPacks({
+      packs: [
+        { id: 'broken', local_uri: 'file:///packs/broken.sqlite' },
+        { id: 'good', title: 'Survival', local_uri: 'file:///packs/good.sqlite' },
+      ],
+      query: 'water',
+    });
+    expect(hits).toHaveLength(1);
+    expect(hits[0].packId).toBe('good');
   });
 });

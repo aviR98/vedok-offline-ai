@@ -6,6 +6,7 @@ import { fetchModelManifest } from '@/lib/api';
 import { FALLBACK_MANIFEST } from '@/lib/fallbackData';
 import {
   computeManifestFilter,
+  computeRequiredDiskBytes,
   evaluateRamStatus,
   formatBytes,
   formatRamGb,
@@ -13,27 +14,26 @@ import {
 import type { Platform, RamStatus, SignedManifestResponse } from '@/lib/types';
 
 const RAM_PRESETS_GB = [3, 4, 6, 8, 12, 16];
+const FETCH_DEBOUNCE_MS = 200;
 
-const STATUS_STYLES: Record<
-  RamStatus,
-  { badge: string; bar: string; icon: typeof CheckCircle2 }
-> = {
-  ok: {
-    badge: 'bg-ok-soft text-ok border-ok/30',
-    bar: 'bg-ok',
-    icon: CheckCircle2,
-  },
-  warn: {
-    badge: 'bg-warn-soft text-warn border-warn/30',
-    bar: 'bg-warn',
-    icon: AlertTriangle,
-  },
-  block: {
-    badge: 'bg-block-soft text-block border-block/30',
-    bar: 'bg-block',
-    icon: ShieldBan,
-  },
-};
+const STATUS_STYLES: Record<RamStatus, { badge: string; bar: string; icon: typeof CheckCircle2 }> =
+  {
+    ok: {
+      badge: 'bg-ok-soft text-ok border-ok/30',
+      bar: 'bg-ok',
+      icon: CheckCircle2,
+    },
+    warn: {
+      badge: 'bg-warn-soft text-warn border-warn/30',
+      bar: 'bg-warn',
+      icon: AlertTriangle,
+    },
+    block: {
+      badge: 'bg-block-soft text-block border-block/30',
+      bar: 'bg-block',
+      icon: ShieldBan,
+    },
+  };
 
 export function RamChecker() {
   const [ramGb, setRamGb] = useState<number>(6);
@@ -48,29 +48,35 @@ export function RamChecker() {
     const controller = new AbortController();
     let active = true;
 
-    async function load() {
-      const result = await fetchModelManifest({
-        ramMb,
-        platform: queryPlatform,
-        signal: controller.signal,
-      });
-      if (!active) return;
-      setManifest(result.data);
-      setSource(result.source);
-    }
+    const timer = setTimeout(() => {
+      async function load() {
+        const result = await fetchModelManifest({
+          ramMb,
+          platform: queryPlatform,
+          signal: controller.signal,
+        });
+        if (!active) return;
+        setManifest(result.data);
+        setSource(result.source);
+      }
 
-    load().catch(() => {
-      // Aborted requests are expected during rapid slider adjustments.
-    });
+      load().catch(() => {
+        // Aborted requests are expected during rapid slider adjustments.
+      });
+    }, FETCH_DEBOUNCE_MS);
 
     return () => {
       active = false;
+      clearTimeout(timer);
       controller.abort();
     };
   }, [ramMb, queryPlatform]);
 
+  const expectedPlatform = queryPlatform ?? null;
   const filter =
-    manifest.filter && manifest.filter.ram_mb === ramMb
+    manifest.filter &&
+    manifest.filter.ram_mb === ramMb &&
+    manifest.filter.platform === expectedPlatform
       ? manifest.filter
       : computeManifestFilter(manifest.payload.models, ramMb, queryPlatform);
 
@@ -113,7 +119,10 @@ export function RamChecker() {
             </>
           ) : source === 'loading' ? (
             <>
-              <span className="h-2 w-2 animate-pulse rounded-full bg-ink-muted" aria-hidden="true" />
+              <span
+                className="h-2 w-2 animate-pulse rounded-full bg-ink-muted"
+                aria-hidden="true"
+              />
               <span>Checking manifest&hellip;</span>
             </>
           ) : (
@@ -142,9 +151,13 @@ export function RamChecker() {
             max={16}
             step={1}
             value={ramGb}
+            aria-valuetext={`${ramGb} gigabytes (${ramMb} mebibytes)`}
             onChange={(e) => setRamGb(Number(e.target.value))}
             className="mt-3 h-2 w-full cursor-pointer appearance-none rounded-lg bg-border accent-primary"
           />
+          <p className="mt-1.5 text-[11px] text-ink-muted">
+            RAM uses binary units (1 GiB = 1024 MiB), matching mobile OS memory guards.
+          </p>
           <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Quick RAM presets">
             {RAM_PRESETS_GB.map((preset) => {
               const active = ramGb === preset;
@@ -218,6 +231,7 @@ export function RamChecker() {
           const StatusIcon = style.icon;
           const isRecommended = filter.recommended_model_id === model.id;
           const barWidth = Math.min(100, Math.max(4, evalResult.percent));
+          const requiredDiskBytes = computeRequiredDiskBytes(model.size_bytes);
 
           return (
             <article
@@ -225,9 +239,7 @@ export function RamChecker() {
               data-testid={`model-card-${model.id}`}
               data-status={evalResult.status}
               className={`rounded-xl border p-4 transition-colors ${
-                isRecommended
-                  ? 'border-primary bg-primary-soft/35'
-                  : 'border-border bg-surface'
+                isRecommended ? 'border-primary bg-primary-soft/35' : 'border-border bg-surface'
               }`}
             >
               <div className="flex items-start justify-between gap-3">
@@ -242,7 +254,8 @@ export function RamChecker() {
                     )}
                   </div>
                   <p className="mt-1 font-mono text-xs text-ink-muted">
-                    {model.quant} &middot; KV {model.kv_cache_quant} &middot; {formatBytes(model.size_bytes)}
+                    {model.quant} &middot; KV {model.kv_cache_quant} &middot;{' '}
+                    {formatBytes(model.size_bytes)}
                   </p>
                 </div>
 
@@ -279,6 +292,10 @@ export function RamChecker() {
                   />
                 </div>
                 <p className="mt-2 text-xs text-ink-muted">{evalResult.reason}</p>
+                <p className="mt-1 font-mono text-[11px] text-ink-muted">
+                  Free storage required: &ge; {formatBytes(requiredDiskBytes)} (1.25&times; + 256
+                  MiB)
+                </p>
               </div>
             </article>
           );

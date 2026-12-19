@@ -5,15 +5,18 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.schemas.manifest import SEMVER_PATTERN
 from app.signing import KeyMetadata, Keyring, load_keyring_data, validate_key_id
 
 APP_DIR = Path(__file__).resolve().parent
 DATA_DIR = APP_DIR / "data"
 MIN_PROD_SECRET_LEN = 32
+_LOCAL_CORS_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
 class Settings(BaseSettings):
@@ -27,6 +30,12 @@ class Settings(BaseSettings):
 
     env: Literal["development", "test", "production"] = "development"
     app_version: str = "1.0.0"
+    min_supported_app_version: str = Field(
+        default="1.0.0", min_length=5, max_length=24, pattern=SEMVER_PATTERN
+    )
+    latest_app_version: str = Field(
+        default="1.0.0", min_length=5, max_length=24, pattern=SEMVER_PATTERN
+    )
 
     allowed_origins: str = "http://localhost:3000"
 
@@ -68,13 +77,21 @@ class Settings(BaseSettings):
         return self
 
     def parsed_allowed_origins(self) -> list[str]:
-        """Return validated CORS origins; wildcard origins are always rejected."""
+        """Return validated CORS origins; reject wildcards and insecure/local prod origins."""
         origins = [item.strip() for item in self.allowed_origins.split(",") if item.strip()]
+        if self.env == "production" and not origins:
+            raise ValueError("ALLOWED_ORIGINS must be non-empty in production.")
         if "*" in origins:
             raise ValueError("Wildcard CORS origin '*' is forbidden.")
         for origin in origins:
             if not origin.startswith(("https://", "http://")):
                 raise ValueError(f"CORS origin must use http:// or https://: {origin!r}")
+            if self.env == "production":
+                if not origin.startswith("https://"):
+                    raise ValueError(f"Production CORS origin must use https://: {origin!r}")
+                hostname = (urlsplit(origin).hostname or "").lower()
+                if hostname in _LOCAL_CORS_HOSTS or hostname.endswith(".localhost"):
+                    raise ValueError(f"Production CORS origin cannot target localhost: {origin!r}")
         return origins
 
     def load_keyring(self) -> Keyring:

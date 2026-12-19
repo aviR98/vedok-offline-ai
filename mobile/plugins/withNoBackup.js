@@ -49,7 +49,11 @@ function applyManifestNoBackup(androidManifest) {
 function writeBackupXmlFiles(androidRoot) {
   const xmlDir = path.join(androidRoot, 'app', 'src', 'main', 'res', 'xml');
   fs.mkdirSync(xmlDir, { recursive: true });
-  fs.writeFileSync(path.join(xmlDir, 'data_extraction_rules.xml'), DATA_EXTRACTION_RULES_XML, 'utf8');
+  fs.writeFileSync(
+    path.join(xmlDir, 'data_extraction_rules.xml'),
+    DATA_EXTRACTION_RULES_XML,
+    'utf8',
+  );
   fs.writeFileSync(path.join(xmlDir, 'backup_rules.xml'), BACKUP_RULES_XML, 'utf8');
 }
 

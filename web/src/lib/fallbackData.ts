@@ -1,4 +1,10 @@
-import type { ManifestPayload, PackEntry, SignedManifestResponse, TelemetrySummaryResponse } from './types';
+import type {
+  ManifestPayload,
+  PackEntry,
+  SignedManifestResponse,
+  SignedPacksResponse,
+  TelemetrySummaryResponse,
+} from './types';
 
 // Static snapshot mirroring backend/app/data/manifest.payload.json (used only when API is offline).
 export const FALLBACK_MANIFEST_PAYLOAD: ManifestPayload = {
@@ -136,6 +142,21 @@ export const LIFE_PACKS: PackEntry[] = [
     license: 'MIT',
   },
 ];
+
+export const FALLBACK_PACKS: SignedPacksResponse = {
+  schema_version: '1',
+  key_id: 'vedok-ed25519-2026-01',
+  algorithm: 'Ed25519',
+  canonicalization: 'RFC8785',
+  signature: '',
+  payload: {
+    packs_version: '2026.12.1',
+    issued_at: '2026-12-19T00:00:00Z',
+    expires_at: '2027-12-31T00:00:00Z',
+    packs: LIFE_PACKS,
+  },
+  filter: null,
+};
 
 export const EMPTY_TELEMETRY_SUMMARY: TelemetrySummaryResponse = {
   schema_version: '1',

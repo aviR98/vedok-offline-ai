@@ -16,5 +16,22 @@ class HealthResponse(BaseModel):
     env: Literal["development", "test", "production"]
     manifest_loaded: bool
     manifest_key_id: str | None = None
+    manifest_expires_at: str | None = None
+    manifest_ttl_seconds: int | None = None
+    manifest_is_expired: bool = False
     packs_loaded: bool
     packs_key_id: str | None = None
+    packs_expires_at: str | None = None
+    packs_ttl_seconds: int | None = None
+    packs_is_expired: bool = False
+    is_expired: bool = False
+    rate_limit_backend_ok: bool = True
+    telemetry_backend_ok: bool = True
+    telemetry_bucket_utilization: float = 0.0
+
+
+class LivenessResponse(BaseModel):
+    """Minimal liveness probe payload."""
+
+    status: Literal["ok"] = "ok"
+    service: Literal["vedok-api"] = "vedok-api"

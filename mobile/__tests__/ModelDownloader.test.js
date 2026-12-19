@@ -12,19 +12,50 @@ const BASE_MODEL = {
   download_url: 'https://models.vedok.app/demo-1b-q4.gguf',
 };
 
-function makeDeps(overrides = {}) {
+function makeQueue() {
+  const store = new Map();
   return {
+    store,
+    getQueueTask: jest.fn(async (id) => (store.has(id) ? { ...store.get(id) } : null)),
+    saveQueueTask: jest.fn(async (task) => {
+      store.set(task.id, {
+        ...task,
+        entry_json:
+          typeof task.entry_json === 'string' ? task.entry_json : JSON.stringify(task.entry),
+      });
+    }),
+    updateQueueTask: jest.fn(async (id, patch) => {
+      if (!store.has(id)) return;
+      store.set(id, { ...store.get(id), ...patch });
+    }),
+    listQueueTasks: jest.fn(async () => Array.from(store.values())),
+    removeQueueTask: jest.fn(async (id) => {
+      store.delete(id);
+    }),
+  };
+}
+
+function makeDeps(overrides = {}) {
+  const queue = makeQueue();
+  return {
+    queue,
     verifyEnvelope: jest.fn(() => ({ valid: true })),
     sha256: jest.fn(async () => VALID_HASH),
     excludeFromBackup: jest.fn(async () => true),
     getFreeDiskBytes: jest.fn(async () => 2 * 1024 * 1024 * 1024),
     getDeviceRamMb: jest.fn(() => 4096),
+    getNetworkState: jest.fn(async () => ({ isConnected: true, type: 'WIFI' })),
     ensureDir: jest.fn(async () => {}),
     downloadToFile: jest.fn(async (_url, tmpUri) => ({ uri: tmpUri })),
     moveFileAtomic: jest.fn(async () => {}),
     deleteIfExists: jest.fn(async () => {}),
     saveModel: jest.fn(async () => {}),
     savePack: jest.fn(async () => {}),
+    getQueueTask: queue.getQueueTask,
+    saveQueueTask: queue.saveQueueTask,
+    updateQueueTask: queue.updateQueueTask,
+    listQueueTasks: queue.listQueueTasks,
+    removeQueueTask: queue.removeQueueTask,
     ...overrides,
   };
 }
@@ -39,7 +70,7 @@ describe('ModelDownloader', () => {
     expect(deps.downloadToFile).not.toHaveBeenCalled();
   });
 
-  it('rejects invalid envelope signature', async () => {
+  it('rejects invalid envelope signature and revoked catalog items', async () => {
     const deps = makeDeps({
       verifyEnvelope: jest.fn(() => ({ valid: false, reason: 'bad sig' })),
     });
@@ -47,6 +78,9 @@ describe('ModelDownloader', () => {
     await expect(dl.downloadModel(BASE_MODEL, { envelope: { fake: true } })).rejects.toThrow(
       /signature/i,
     );
+    await expect(dl.downloadModel({ ...BASE_MODEL, status: 'revoked' })).rejects.toMatchObject({
+      code: 'ARTIFACT_REVOKED',
+    });
     expect(deps.downloadToFile).not.toHaveBeenCalled();
   });
 
@@ -67,13 +101,114 @@ describe('ModelDownloader', () => {
     );
   });
 
+  it('gates cellular and offline downloads via expo-network', async () => {
+    const cellDeps = makeDeps({
+      getNetworkState: jest.fn(async () => ({ isConnected: true, type: 'CELLULAR' })),
+    });
+    const cellDl = new ModelDownloader(cellDeps);
+    await expect(cellDl.downloadModel(BASE_MODEL)).rejects.toMatchObject({
+      code: 'CELLULAR_CONFIRM_REQUIRED',
+    });
+    await expect(cellDl.downloadModel(BASE_MODEL, { allowCellular: true })).resolves.toMatchObject({
+      sha256: VALID_HASH,
+    });
+
+    const offlineDeps = makeDeps({
+      getNetworkState: jest.fn(async () => ({ isConnected: false, type: 'NONE' })),
+    });
+    const offlineDl = new ModelDownloader(offlineDeps);
+    await expect(offlineDl.downloadModel(BASE_MODEL)).rejects.toMatchObject({
+      code: 'OFFLINE_NETWORK',
+    });
+  });
+
   it('deletes .tmp on SHA-256 mismatch and never moves file', async () => {
     const deps = makeDeps({ sha256: jest.fn(async () => 'b'.repeat(64)) });
     const dl = new ModelDownloader(deps);
-    await expect(dl.downloadModel(BASE_MODEL)).rejects.toThrow(/SHA-256/i);
+    await expect(dl.downloadModel(BASE_MODEL)).rejects.toMatchObject({ code: 'SHA256_MISMATCH' });
     expect(deps.moveFileAtomic).not.toHaveBeenCalled();
     expect(deps.deleteIfExists).toHaveBeenCalledWith(expect.stringMatching(/demo-1b-q4\.tmp$/));
     expect(deps.saveModel).not.toHaveBeenCalled();
+    expect(deps.queue.store.get(BASE_MODEL.id).resume_data).toBeNull();
+  });
+
+  it('preserves .tmp and saves resumeData on transient drop, then resumes without deleting .tmp', async () => {
+    let capturedResumeData = null;
+    const mockResumable = {
+      saveDataAsync: jest.fn(async () => 'resume-token-abc'),
+      downloadAsync: jest.fn(async () => {
+        throw new Error('Network connection lost');
+      }),
+      resumeAsync: jest.fn(async () => ({
+        uri: 'file:///mock-documents/models/demo-1b-q4.tmp',
+        status: 200,
+      })),
+    };
+
+    const deps = makeDeps({
+      downloadToFile: undefined,
+      createResumable: jest.fn((_url, _tmp, _opts, _cb, resumeData) => {
+        capturedResumeData = resumeData;
+        return mockResumable;
+      }),
+    });
+    const dl = new ModelDownloader(deps);
+
+    await expect(dl.downloadModel(BASE_MODEL)).rejects.toThrow(/Network connection lost/);
+    // Only the initial fresh-start delete runs; transient catch must NOT delete .tmp.
+    expect(deps.deleteIfExists).toHaveBeenCalledTimes(1);
+    expect(deps.queue.store.get(BASE_MODEL.id)).toMatchObject({
+      status: 'failed',
+      resume_data: 'resume-token-abc',
+    });
+
+    deps.deleteIfExists.mockClear();
+    const res = await dl.resumeDownload(BASE_MODEL.id);
+    expect(capturedResumeData).toBe('resume-token-abc');
+    expect(deps.deleteIfExists).not.toHaveBeenCalled();
+    expect(res.localUri).toMatch(/models\/demo-1b-q4\.gguf$/);
+    expect(deps.queue.store.get(BASE_MODEL.id).status).toBe('completed');
+  });
+
+  it('enforces per-ID concurrency mutex and supports pause and cancel', async () => {
+    let resolveDownload;
+    const mockResumable = {
+      downloadAsync: jest.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveDownload = resolve;
+          }),
+      ),
+      pauseAsync: jest.fn(async () => ({ resumeData: 'paused-token' })),
+      cancelAsync: jest.fn(async () => {}),
+    };
+
+    const deps = makeDeps({
+      downloadToFile: undefined,
+      createResumable: jest.fn(() => mockResumable),
+    });
+    const dl = new ModelDownloader(deps);
+
+    const first = dl.downloadModel(BASE_MODEL);
+    await new Promise((r) => setTimeout(r, 0));
+
+    await expect(dl.downloadModel(BASE_MODEL)).rejects.toMatchObject({
+      code: 'DOWNLOAD_IN_PROGRESS',
+    });
+
+    await dl.pauseDownload(BASE_MODEL.id);
+    resolveDownload({ uri: 'file:///mock-documents/models/demo-1b-q4.tmp', status: 200 });
+    const pausedResult = await first;
+    expect(pausedResult.paused).toBe(true);
+    expect(deps.queue.store.get(BASE_MODEL.id)).toMatchObject({
+      status: 'paused',
+      resume_data: 'paused-token',
+    });
+
+    deps.deleteIfExists.mockClear();
+    await dl.cancelDownload(BASE_MODEL.id);
+    expect(deps.deleteIfExists).toHaveBeenCalledWith(expect.stringMatching(/demo-1b-q4\.tmp$/));
+    expect(deps.queue.store.get(BASE_MODEL.id).status).toBe('canceled');
   });
 
   it('downloads to .tmp, verifies SHA-256, moves atomically, excludes backup, and saves DB', async () => {
@@ -85,6 +220,10 @@ describe('ModelDownloader', () => {
     expect(deps.sha256).toHaveBeenCalled();
     expect(deps.moveFileAtomic).toHaveBeenCalled();
     expect(deps.excludeFromBackup).toHaveBeenCalledWith(res.localUri);
-    expect(deps.saveModel).toHaveBeenCalledWith(BASE_MODEL, res.localUri, { setActive: true });
+    expect(deps.saveModel).toHaveBeenCalledWith(
+      { ...BASE_MODEL, status: 'active', min_app_version: '1.0.0' },
+      res.localUri,
+      { setActive: true },
+    );
   });
 });

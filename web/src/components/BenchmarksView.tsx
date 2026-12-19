@@ -1,8 +1,8 @@
 'use client';
 
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
-import { Activity, CloudOff, Database, ShieldCheck } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Activity, CloudOff, Database, RotateCw, ShieldCheck } from 'lucide-react';
 import { fetchModelManifest, fetchTelemetrySummary } from '@/lib/api';
 import { EMPTY_TELEMETRY_SUMMARY, FALLBACK_MANIFEST } from '@/lib/fallbackData';
 import { formatBytes } from '@/lib/ramGuard';
@@ -21,19 +21,44 @@ const TelemetryCharts = dynamic(
 );
 
 const MIN_DISPLAY_SAMPLES = 5;
+const SUMMARY_TABLE_ID = 'telemetry-summary-table';
+
+function formatPersistenceLabel(persistence: string): string {
+  switch (persistence) {
+    case 'ephemeral-memory':
+      return 'In-memory (resets on server restart)';
+    case 'redis':
+      return 'Redis (rolling retention window)';
+    case 'postgres':
+      return 'Database (rolling retention window)';
+    default:
+      return 'Rolling retention window';
+  }
+}
 
 export function BenchmarksView() {
   const [platform, setPlatform] = useState<'all' | Platform>('all');
   const [modelId, setModelId] = useState<string>('all');
   const [manifest, setManifest] = useState<SignedManifestResponse>(FALLBACK_MANIFEST);
   const [manifestSource, setManifestSource] = useState<'loading' | 'live' | 'fallback'>('loading');
+  const [manifestError, setManifestError] = useState<string | null>(null);
   const [telemetry, setTelemetry] = useState<TelemetrySummaryResponse>(EMPTY_TELEMETRY_SUMMARY);
   const [telemetrySource, setTelemetrySource] = useState<'loading' | 'live' | 'fallback'>(
     'loading',
   );
+  const [telemetryError, setTelemetryError] = useState<string | null>(null);
+  const [retryToken, setRetryToken] = useState<number>(0);
 
   const queryPlatform = platform === 'all' ? undefined : platform;
   const queryModelId = modelId === 'all' ? undefined : modelId;
+
+  const handleRetry = useCallback(() => {
+    setManifestSource('loading');
+    setManifestError(null);
+    setTelemetrySource('loading');
+    setTelemetryError(null);
+    setRetryToken((prev) => prev + 1);
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -44,6 +69,7 @@ export function BenchmarksView() {
       if (!active) return;
       setManifest(result.data);
       setManifestSource(result.source);
+      setManifestError(result.error);
     }
 
     loadManifest().catch(() => {});
@@ -52,7 +78,7 @@ export function BenchmarksView() {
       active = false;
       controller.abort();
     };
-  }, []);
+  }, [retryToken]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -67,6 +93,7 @@ export function BenchmarksView() {
       if (!active) return;
       setTelemetry(result.data);
       setTelemetrySource(result.source);
+      setTelemetryError(result.error);
     }
 
     loadTelemetry().catch(() => {});
@@ -75,11 +102,12 @@ export function BenchmarksView() {
       active = false;
       controller.abort();
     };
-  }, [queryPlatform, queryModelId]);
+  }, [queryPlatform, queryModelId, retryToken]);
 
   const minThreshold = Math.max(MIN_DISPLAY_SAMPLES, telemetry.min_bucket_samples);
   const eligibleBuckets = telemetry.buckets.filter((b) => b.sample_count >= minThreshold);
   const hasChartData = eligibleBuckets.length > 0;
+  const isTelemetryLive = telemetrySource === 'live';
 
   return (
     <div className="space-y-12">
@@ -194,7 +222,7 @@ export function BenchmarksView() {
             </h2>
             <p className="mt-1 text-sm text-ink-muted">
               Buckets are suppressed below {minThreshold} opt-in reports to preserve k-anonymity.
-              Persistence mode: <span className="font-mono">{telemetry.persistence}</span>.
+              Storage mode: {formatPersistenceLabel(telemetry.persistence)}.
             </p>
           </div>
 
@@ -237,13 +265,23 @@ export function BenchmarksView() {
             <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
               Total Samples
             </p>
-            <p className="mt-1 font-mono text-2xl font-bold text-ink">{telemetry.total_samples}</p>
+            <p
+              className="mt-1 font-mono text-2xl font-bold text-ink"
+              data-testid="kpi-total-samples"
+            >
+              {isTelemetryLive ? telemetry.total_samples : '—'}
+            </p>
           </div>
           <div className="rounded-xl border border-border bg-surface p-4">
             <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
               Published Buckets
             </p>
-            <p className="mt-1 font-mono text-2xl font-bold text-ink">{eligibleBuckets.length}</p>
+            <p
+              className="mt-1 font-mono text-2xl font-bold text-ink"
+              data-testid="kpi-published-buckets"
+            >
+              {isTelemetryLive ? eligibleBuckets.length : '—'}
+            </p>
           </div>
           <div className="rounded-xl border border-border bg-surface p-4">
             <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
@@ -257,8 +295,37 @@ export function BenchmarksView() {
 
         <div className="mt-6">
           {telemetrySource === 'loading' ? (
-            <div className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-ink-muted">
+            <div
+              data-testid="telemetry-loading-state"
+              className="rounded-xl border border-border bg-surface p-8 text-center text-sm text-ink-muted"
+            >
               Loading telemetry summary&hellip;
+            </div>
+          ) : telemetrySource === 'fallback' ? (
+            <div
+              data-testid="telemetry-offline-state"
+              className="rounded-xl border border-dashed border-warn/60 bg-surface p-8 text-center"
+            >
+              <CloudOff className="mx-auto h-8 w-8 text-warn" aria-hidden="true" />
+              <h3 className="mt-3 text-base font-bold text-ink">Telemetry API unavailable</h3>
+              <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-ink-muted">
+                The telemetry API is currently unreachable
+                {telemetryError ? ` (${telemetryError})` : ''}.{' '}
+                {manifestSource === 'live'
+                  ? 'Live signed model registry specs remain available above'
+                  : `Static fallback model specs remain available above (unverified offline${
+                      manifestError ? `; manifest error: ${manifestError}` : ''
+                    })`}
+                , and charts appear automatically once the API responds with eligible buckets.
+              </p>
+              <button
+                type="button"
+                onClick={handleRetry}
+                className="mt-4 inline-flex items-center gap-2 rounded-lg border border-border bg-surface-alt px-4 py-2 text-xs font-semibold text-ink transition-colors hover:border-border-strong"
+              >
+                <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                Retry connection
+              </button>
             </div>
           ) : !hasChartData ? (
             <div
@@ -270,21 +337,20 @@ export function BenchmarksView() {
                 Not enough anonymous samples yet
               </h3>
               <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-ink-muted">
-                {telemetrySource === 'fallback'
-                  ? `The telemetry API is currently unreachable. ${
-                      manifestSource === 'live'
-                        ? 'Live signed model registry specs remain available above'
-                        : 'Static fallback model specs remain available above (unverified offline)'
-                    }, and charts appear automatically once the API responds with eligible buckets.`
-                  : `Charts remain hidden until at least ${minThreshold} opt-in benchmark reports exist for a model, platform, and coarse RAM bucket. Current sample count: ${telemetry.total_samples}.`}
+                Charts remain hidden until at least {minThreshold} opt-in benchmark reports exist
+                for a model, platform, and coarse RAM bucket. Current sample count:{' '}
+                {telemetry.total_samples}.
               </p>
             </div>
           ) : (
             <div className="space-y-6">
-              <TelemetryCharts buckets={eligibleBuckets} />
+              <TelemetryCharts buckets={eligibleBuckets} tableId={SUMMARY_TABLE_ID} />
 
               <div className="overflow-x-auto rounded-xl border border-border bg-surface">
-                <table className="min-w-full divide-y divide-border text-left text-sm">
+                <table
+                  id={SUMMARY_TABLE_ID}
+                  className="min-w-full divide-y divide-border text-left text-sm"
+                >
                   <thead className="bg-surface-alt text-xs font-semibold uppercase tracking-wide text-ink-muted">
                     <tr>
                       <th scope="col" className="px-4 py-3">
@@ -327,15 +393,16 @@ export function BenchmarksView() {
                           {bucket.sample_count}
                         </td>
                         <td className="px-4 py-3 font-mono text-xs font-semibold text-primary">
-                          {bucket.median_tokens_per_sec} ({bucket.p25_tokens_per_sec}&ndash;
-                          {bucket.p75_tokens_per_sec})
+                          {bucket.median_tokens_per_sec !== null
+                            ? `${bucket.median_tokens_per_sec} (${bucket.p25_tokens_per_sec ?? '—'}–${bucket.p75_tokens_per_sec ?? '—'})`
+                            : '—'}
                         </td>
                         <td className="px-4 py-3 font-mono text-xs text-ink">
-                          {bucket.median_ttft_ms} ms
+                          {bucket.median_ttft_ms !== null ? `${bucket.median_ttft_ms} ms` : '—'}
                         </td>
                         <td className="px-4 py-3 font-mono text-xs text-ink">
                           {bucket.median_peak_ram_mb !== null
-                            ? `${bucket.median_peak_ram_mb} MB`
+                            ? `${bucket.median_peak_ram_mb} MiB`
                             : '—'}
                         </td>
                       </tr>

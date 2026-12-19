@@ -29,10 +29,30 @@ describe('TelemetryService', () => {
     expect(fetchFn).not.toHaveBeenCalled();
   });
 
+  it('skips telemetry completely on canceled turns even when opted in', async () => {
+    setTelemetryOptIn(true);
+    const fetchFn = jest.fn();
+    const svc = new TelemetryService({ fetchFn });
+    const res = await svc.sendBenchmark({
+      modelId: 'm1',
+      quant: 'Q4_K_M',
+      platform: 'ios',
+      deviceRamMb: 4096,
+      tokensPerSec: 10,
+      ttftMs: 500,
+      canceled: true,
+    });
+    expect(res).toEqual({ sent: false, reason: 'canceled' });
+    expect(fetchFn).not.toHaveBeenCalled();
+  });
+
   it('sends strictly allowlisted anonymous payload including peak_ram_mb when opted in', async () => {
     setTelemetryOptIn(true);
     const fetchFn = jest.fn(async () => ({ ok: true, status: 202 }));
-    const svc = new TelemetryService({ fetchFn, endpointUrl: 'https://api.vedok.app/v1/telemetry/benchmarks' });
+    const svc = new TelemetryService({
+      fetchFn,
+      endpointUrl: 'https://api.vedok.app/v1/telemetry/benchmarks',
+    });
     const res = await svc.sendBenchmark({
       modelId: 'llama-3.2-1b-instruct-q4_k_m',
       quant: 'Q4_K_M',
@@ -58,6 +78,91 @@ describe('TelemetryService', () => {
       peak_ram_mb: 1520,
       context_length: 4096,
     });
+  });
+
+  it('omits peak_ram_mb when unavailable and maps/validates backend lowercase error_code', () => {
+    const oomPayload = buildBenchmarkPayload({
+      modelId: 'm1',
+      quant: 'Q4_K_M',
+      platform: 'android',
+      deviceRamMb: 3072,
+      outcome: 'oom',
+      errorCode: 'MODEL_OOM',
+      appVersion: '1.0.0',
+    });
+    expect(oomPayload.peak_ram_mb).toBeUndefined();
+    expect(oomPayload.tokens_per_sec).toBeUndefined();
+    expect(oomPayload.outcome).toBe('oom');
+    expect(oomPayload.error_code).toBe('out_of_memory');
+
+    const badCodePayload = buildBenchmarkPayload({
+      modelId: 'm1',
+      quant: 'Q4_K_M',
+      platform: 'android',
+      deviceRamMb: 3072,
+      outcome: 'load_failed',
+      errorCode: 'ARBITRARY_USER_ERROR',
+    });
+    expect(badCodePayload.error_code).toBeUndefined();
+
+    const exactPayload = buildBenchmarkPayload({
+      modelId: 'm1',
+      quant: 'Q4_K_M',
+      platform: 'android',
+      deviceRamMb: 3072,
+      outcome: 'corrupt_file',
+      errorCode: 'corrupt_gguf',
+    });
+    expect(exactPayload.error_code).toBe('corrupt_gguf');
+  });
+
+  it('times out after timeoutMs and maintains a bounded sent-log ring buffer', async () => {
+    setTelemetryOptIn(true);
+    const abortFetch = jest.fn(
+      (_url, { signal }) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => {
+            const err = new Error('aborted');
+            err.name = 'AbortError';
+            reject(err);
+          });
+        }),
+    );
+    const svc = new TelemetryService({
+      fetchFn: abortFetch,
+      timeoutMs: 10,
+      sentLogLimit: 2,
+    });
+    const r1 = await svc.sendBenchmark({
+      modelId: 'm1',
+      quant: 'Q4_K_M',
+      platform: 'ios',
+      deviceRamMb: 4096,
+      tokensPerSec: 12,
+      ttftMs: 400,
+    });
+    expect(r1).toEqual({ sent: false, reason: 'timeout' });
+
+    svc.fetchFn = jest.fn(async () => ({ ok: true, status: 202 }));
+    await svc.sendBenchmark({
+      modelId: 'm2',
+      quant: 'Q4_K_M',
+      platform: 'ios',
+      deviceRamMb: 4096,
+      tokensPerSec: 14,
+      ttftMs: 300,
+    });
+    await svc.sendBenchmark({
+      modelId: 'm3',
+      quant: 'Q4_K_M',
+      platform: 'ios',
+      deviceRamMb: 4096,
+      tokensPerSec: 16,
+      ttftMs: 250,
+    });
+    const log = svc.getSentLog();
+    expect(log).toHaveLength(2);
+    expect(log.map((e) => e.model_id)).toEqual(['m2', 'm3']);
   });
 
   it('rejects out-of-bounds metrics', () => {

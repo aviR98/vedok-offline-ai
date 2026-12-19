@@ -1,22 +1,27 @@
-import React, { useMemo, useState } from 'react';
-import { Alert, ScrollView, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ScrollView, Text, View } from 'react-native';
+import { Paths } from 'expo-file-system';
 import { useRouter } from 'expo-router';
-import { HardDrive, RefreshCw, Trash2 } from 'lucide-react-native';
+import { BookOpen, Download, HardDrive, RefreshCw, Trash2 } from 'lucide-react-native';
 
 import { useApp } from '../context/AppContext';
 import { useTheme } from '../theme/ThemeProvider';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { AppButton } from '../components/AppButton';
 import { AppSheet } from '../components/AppSheet';
+import { DownloadManagerSheet } from '../components/DownloadManagerSheet';
+import { NetworkDiskGateSheet } from '../components/NetworkDiskGateSheet';
 import {
-  fetchSignedManifest,
-  fetchSignedPacks,
-  getCachedManifest,
-  getCachedPacks,
+  fetchSignedManifestWithStatus,
+  fetchSignedPacksWithStatus,
+  formatCatalogAge,
+  getCachedManifestWithStatus,
+  getCachedPacksWithStatus,
 } from '../services/CatalogService';
 import { modelDownloader } from '../services/ModelDownloader';
+import { fetchTelemetrySummary, pickModelCrowdMetrics } from '../utils/crowdTelemetry';
 import { evaluateRamGuard } from '../utils/deviceGuard';
-import { formatBytes, formatMb } from '../utils/formatters';
+import { formatBytes, formatDurationMs, formatMb, formatTokPerSec } from '../utils/formatters';
 import { triggerHaptic } from '../utils/haptics';
 import { createModelsStyles } from './ModelsScreen.styles';
 
@@ -40,14 +45,43 @@ export function ModelsScreen() {
   const theme = useTheme();
   const styles = useMemo(() => createModelsStyles(theme), [theme]);
 
-  const [manifest, setManifest] = useState(() => getCachedManifest());
-  const [packsEnvelope, setPacksEnvelope] = useState(() => getCachedPacks());
+  const [manifestState, setManifestState] = useState(() => getCachedManifestWithStatus());
+  const [packsState, setPacksState] = useState(() => getCachedPacksWithStatus());
+  const [crowdBuckets, setCrowdBuckets] = useState([]);
   const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [progress, setProgress] = useState(0);
   const [statusMessage, setStatusMessage] = useState('');
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [downloadsVisible, setDownloadsVisible] = useState(false);
+  const [gateState, setGateState] = useState({
+    visible: false,
+    entry: null,
+    kind: 'model',
+    guard: null,
+    networkState: null,
+  });
+
+  const manifest = manifestState?.envelope || null;
+  const packsEnvelope = packsState?.envelope || null;
+  const isStaleCatalog =
+    manifestState?.status === 'stale_offline' || packsState?.status === 'stale_offline';
+  const staleAgeLabel = formatCatalogAge(manifestState?.fetchedAt || packsState?.fetchedAt);
+
+  useEffect(() => {
+    let active = true;
+    fetchTelemetrySummary()
+      .then((res) => {
+        if (active && res.status === 'ok') {
+          setCrowdBuckets(res.buckets);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const installedModelIds = useMemo(
     () => new Set(installedModels.map((m) => m.id)),
@@ -63,10 +97,17 @@ export function ModelsScreen() {
     setStatusMessage('');
     triggerHaptic('light');
     try {
-      const [m, p] = await Promise.all([fetchSignedManifest(), fetchSignedPacks()]);
-      setManifest(m);
-      setPacksEnvelope(p);
-      setStatusMessage('Signed catalogs verified.');
+      const [m, p] = await Promise.all([
+        fetchSignedManifestWithStatus(),
+        fetchSignedPacksWithStatus(),
+      ]);
+      setManifestState(m);
+      setPacksState(p);
+      if (m.status === 'stale_offline' || p.status === 'stale_offline') {
+        setStatusMessage(`Offline · showing verified cache (${formatCatalogAge(m.fetchedAt)}).`);
+      } else {
+        setStatusMessage('Signed catalogs verified.');
+      }
     } catch (err) {
       setStatusMessage(err?.message || 'Could not refresh catalogs (offline?).');
     } finally {
@@ -74,7 +115,7 @@ export function ModelsScreen() {
     }
   };
 
-  const runDownload = async (entry, kind, allowWarned = false) => {
+  const runDownload = async (entry, kind, { allowWarned = false, allowCellular = false } = {}) => {
     setBusyId(entry.id);
     setProgress(0);
     setStatusMessage('');
@@ -84,22 +125,34 @@ export function ModelsScreen() {
         kind,
         envelope: kind === 'pack' ? packsEnvelope : manifest,
         allowWarned,
+        allowCellular,
         onProgress: ({ ratio }) => setProgress(ratio),
       });
       await refreshLocalState();
       triggerHaptic('success');
       setStatusMessage(`${entry.name || entry.title} verified and saved offline.`);
     } catch (err) {
-      if (err?.code === 'RAM_WARN_CONFIRM_REQUIRED') {
-        Alert.alert('High Memory Usage', err.message, [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Download Anyway', onPress: () => runDownload(entry, kind, true) },
-        ]);
+      if (err?.code === 'RAM_WARN_CONFIRM_REQUIRED' || err?.code === 'CELLULAR_CONFIRM_REQUIRED') {
+        setGateState({
+          visible: true,
+          entry,
+          kind,
+          guard: err.guard || null,
+          networkState: err.network || null,
+        });
       } else {
         setStatusMessage(err?.message || 'Download failed.');
       }
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleGateConfirm = async ({ allowCellular, allowWarned }) => {
+    const target = gateState;
+    setGateState({ visible: false, entry: null, kind: 'model', guard: null, networkState: null });
+    if (target.entry) {
+      await runDownload(target.entry, target.kind, { allowCellular, allowWarned });
     }
   };
 
@@ -132,6 +185,9 @@ export function ModelsScreen() {
     }
   };
 
+  const freeDiskBytes =
+    typeof Paths?.availableDiskSpace === 'number' ? Paths.availableDiskSpace : null;
+
   return (
     <ScreenContainer padded>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
@@ -141,19 +197,35 @@ export function ModelsScreen() {
             All downloads verify Ed25519 signatures and streaming SHA-256 checksums before use.
             Device RAM: {formatMb(deviceRamMb)}.
           </Text>
+          {isStaleCatalog ? (
+            <View testID="models-stale-badge" style={styles.staleBadge}>
+              <Text style={styles.staleBadgeText}>Offline · verified {staleAgeLabel}</Text>
+            </View>
+          ) : null}
           <AppButton
             title="Refresh Signed Catalog"
             loading={refreshing}
             icon={<RefreshCw size={18} color={theme.colors.textInverse} />}
             onPress={handleRefreshCatalog}
           />
-          <AppButton
-            testID="models-open-storage-btn"
-            title="Storage & Integrity Manager"
-            variant="secondary"
-            icon={<HardDrive size={18} color={theme.colors.text} />}
-            onPress={() => router.push('/storage')}
-          />
+          <View style={styles.headerActions}>
+            <AppButton
+              testID="models-open-storage-btn"
+              title="Storage"
+              variant="secondary"
+              icon={<HardDrive size={18} color={theme.colors.text} />}
+              onPress={() => router.push('/storage')}
+              style={styles.flex}
+            />
+            <AppButton
+              testID="models-open-downloads-btn"
+              title="Downloads"
+              variant="secondary"
+              icon={<Download size={18} color={theme.colors.text} />}
+              onPress={() => setDownloadsVisible(true)}
+              style={styles.flex}
+            />
+          </View>
           {statusMessage ? <Text style={styles.statusText}>{statusMessage}</Text> : null}
         </View>
 
@@ -165,6 +237,7 @@ export function ModelsScreen() {
             const guard = evaluateRamGuard(model.estimated_ram_mb, deviceRamMb);
             const badge = GUARD_BADGES[guard.status] || GUARD_BADGES.block;
             const isBusy = busyId === model.id;
+            const crowd = pickModelCrowdMetrics(crowdBuckets, model.id, model.quant);
 
             return (
               <View key={model.id} style={[styles.card, isActive && styles.cardActive]}>
@@ -178,6 +251,12 @@ export function ModelsScreen() {
                   {model.quant} · {formatBytes(model.size_bytes)} · ~
                   {formatMb(model.estimated_ram_mb)} RAM
                 </Text>
+                {crowd ? (
+                  <Text testID={`model-crowd-${model.id}`} style={styles.crowdText}>
+                    Crowd median: {formatTokPerSec(crowd.medianTokensPerSec)} · TTFT{' '}
+                    {formatDurationMs(crowd.medianTtftMs)} ({crowd.sampleCount} runs)
+                  </Text>
+                ) : null}
                 <View style={styles.actions}>
                   {installed ? (
                     <>
@@ -211,6 +290,12 @@ export function ModelsScreen() {
                       style={styles.flex}
                     />
                   )}
+                  <AppButton
+                    testID={`model-detail-link-${model.id}`}
+                    title="Details"
+                    variant="ghost"
+                    onPress={() => router.push(`/models/${model.id}`)}
+                  />
                 </View>
               </View>
             );
@@ -227,17 +312,30 @@ export function ModelsScreen() {
                 <Text style={styles.cardTitle}>{pack.title}</Text>
                 <Text style={styles.cardBody}>{pack.summary}</Text>
                 <Text style={styles.cardMeta}>
-                  {formatBytes(pack.size_bytes)} · Read-only SQLite
+                  {formatBytes(pack.size_bytes)} · {pack.license || 'Read-only SQLite'}
+                  {pack.recommended_model_id ? ` · Best with ${pack.recommended_model_id}` : ''}
                 </Text>
                 <View style={styles.actions}>
                   {installed ? (
-                    <AppButton
-                      testID={`delete-pack-${pack.id}`}
-                      title="Remove Pack"
-                      variant="secondary"
-                      icon={<Trash2 size={16} color={theme.colors.text} />}
-                      onPress={() => requestDelete(pack, 'pack')}
-                    />
+                    <>
+                      <AppButton
+                        testID={`pack-browse-btn-${pack.id}`}
+                        title="Browse Offline"
+                        variant="primary"
+                        icon={<BookOpen size={16} color={theme.colors.textInverse} />}
+                        onPress={() =>
+                          router.push({ pathname: '/packs/reader', params: { packId: pack.id } })
+                        }
+                        style={styles.flex}
+                      />
+                      <AppButton
+                        testID={`delete-pack-${pack.id}`}
+                        title="Remove"
+                        variant="secondary"
+                        icon={<Trash2 size={16} color={theme.colors.text} />}
+                        onPress={() => requestDelete(pack, 'pack')}
+                      />
+                    </>
                   ) : (
                     <AppButton
                       title={
@@ -249,12 +347,63 @@ export function ModelsScreen() {
                       style={styles.flex}
                     />
                   )}
+                  <AppButton
+                    testID={`pack-detail-link-${pack.id}`}
+                    title="Details"
+                    variant="ghost"
+                    onPress={() => router.push(`/packs/${pack.id}`)}
+                  />
                 </View>
               </View>
             );
           })}
         </View>
       </ScrollView>
+
+      <DownloadManagerSheet
+        visible={downloadsVisible}
+        onClose={() => setDownloadsVisible(false)}
+        onResumeRequest={async (task) => {
+          try {
+            await modelDownloader.resumeDownload(task.id);
+            await refreshLocalState();
+          } catch (err) {
+            if (
+              err?.code === 'CELLULAR_CONFIRM_REQUIRED' ||
+              err?.code === 'RAM_WARN_CONFIRM_REQUIRED'
+            ) {
+              setDownloadsVisible(false);
+              setGateState({
+                visible: true,
+                entry: task.entry,
+                kind: task.kind || 'model',
+                guard: err.guard || null,
+                networkState: err.network || null,
+              });
+            } else {
+              throw err;
+            }
+          }
+        }}
+      />
+
+      <NetworkDiskGateSheet
+        visible={gateState.visible}
+        entry={gateState.entry}
+        freeDiskBytes={freeDiskBytes}
+        guard={gateState.guard}
+        networkState={gateState.networkState}
+        onConfirm={handleGateConfirm}
+        onClose={() =>
+          setGateState({
+            visible: false,
+            entry: null,
+            kind: 'model',
+            guard: null,
+            networkState: null,
+          })
+        }
+      />
 
       <AppSheet
         testID="delete-artifact-sheet"

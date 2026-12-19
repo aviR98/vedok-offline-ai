@@ -1,0 +1,42 @@
+appId: app.vedok.offlineai
+---
+- launchApp:
+    clearState: true
+
+- extendedWaitUntil:
+    visible:
+      id: 'onboarding-explore-chat-btn'
+    timeout: 30000
+
+- tapOn:
+    id: 'onboarding-explore-chat-btn'
+
+# Verify single-header Drawer shell & Model Pill switcher.
+- assertVisible:
+    id: 'chat-nav-drawer'
+- assertVisible:
+    id: 'chat-model-pill'
+- tapOn:
+    id: 'chat-model-pill'
+- assertVisible:
+    id: 'model-switcher-sheet'
+- tapOn:
+    id: 'model-switcher-sheet-close'
+
+# Open Thread History Drawer and navigate to Global Offline Search.
+- tapOn:
+    id: 'chat-nav-drawer'
+- assertVisible:
+    id: 'thread-drawer'
+- assertVisible:
+    id: 'drawer-new-chat-btn'
+- tapOn:
+    id: 'drawer-search-btn'
+- assertVisible:
+    id: 'global-search-input'
+- tapOn:
+    id: 'global-search-input'
+- inputText: 'first aid'
+- hideKeyboard
+- assertVisible:
+    id: 'global-search-empty'

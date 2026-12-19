@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 
@@ -7,8 +8,20 @@ if (!dir || !bin) {
   process.exit(1);
 }
 
-const binPath = path.resolve(dir, 'node_modules', '.bin', bin);
-const result = spawnSync(binPath, rest, { cwd: dir, stdio: 'inherit' });
+const isWindows = process.platform === 'win32';
+const binName = isWindows && !bin.toLowerCase().endsWith('.cmd') ? `${bin}.cmd` : bin;
+const binPath = path.resolve(dir, 'node_modules', '.bin', binName);
+
+if (!existsSync(binPath)) {
+  console.error(`Missing executable: ${binPath} (run npm ci inside ${dir})`);
+  process.exit(1);
+}
+
+const result = spawnSync(binPath, rest, {
+  cwd: dir,
+  stdio: 'inherit',
+  shell: isWindows,
+});
 if (result.error) {
   console.error(result.error.message);
   process.exit(1);

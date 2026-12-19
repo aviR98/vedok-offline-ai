@@ -96,6 +96,69 @@ jest.mock('expo-clipboard', () => ({
   getStringAsync: jest.fn(async () => ''),
 }));
 
+jest.mock('expo-network', () => ({
+  NetworkStateType: {
+    NONE: 'NONE',
+    UNKNOWN: 'UNKNOWN',
+    CELLULAR: 'CELLULAR',
+    WIFI: 'WIFI',
+    BLUETOOTH: 'BLUETOOTH',
+    ETHERNET: 'ETHERNET',
+    WIMAX: 'WIMAX',
+    VPN: 'VPN',
+    OTHER: 'OTHER',
+  },
+  getNetworkStateAsync: jest.fn(async () => ({
+    type: 'WIFI',
+    isConnected: true,
+    isInternetReachable: true,
+  })),
+  addNetworkStateListener: jest.fn(() => ({ remove: jest.fn() })),
+}));
+
+jest.mock('expo-speech', () => ({
+  speak: jest.fn(),
+  stop: jest.fn(async () => {}),
+  pause: jest.fn(async () => {}),
+  resume: jest.fn(async () => {}),
+  isSpeakingAsync: jest.fn(async () => false),
+  getAvailableVoicesAsync: jest.fn(async () => []),
+}));
+
+jest.mock('react-native-gesture-handler', () => {
+  const React = require('react');
+  const { View, ScrollView, FlatList, Switch, TextInput } = require('react-native');
+  const passthrough = ({ children, ...props }) => React.createElement(View, props, children);
+  return {
+    GestureHandlerRootView: passthrough,
+    Swipeable: passthrough,
+    DrawerLayout: passthrough,
+    State: { UNDETERMINED: 0, FAILED: 1, BEGAN: 2, CANCELLED: 3, ACTIVE: 4, END: 5 },
+    Directions: { RIGHT: 1, LEFT: 2, UP: 4, DOWN: 8 },
+    ScrollView,
+    FlatList,
+    Switch,
+    TextInput,
+    PanGestureHandler: passthrough,
+    TapGestureHandler: passthrough,
+    LongPressGestureHandler: passthrough,
+    FlingGestureHandler: passthrough,
+    PinchGestureHandler: passthrough,
+    RotationGestureHandler: passthrough,
+    NativeViewGestureHandler: passthrough,
+    RectButton: passthrough,
+    BorderlessButton: passthrough,
+    BaseButton: passthrough,
+    GestureDetector: passthrough,
+    Gesture: {
+      Pan: () => ({ onStart: () => ({}), onUpdate: () => ({}), onEnd: () => ({}) }),
+      Tap: () => ({ onEnd: () => ({}) }),
+    },
+    gestureHandlerRootHOC: (Component) => Component,
+    enableExperimentalWebImplementation: jest.fn(),
+  };
+});
+
 jest.mock('lucide-react-native', () => {
   const React = require('react');
   const { View } = require('react-native');

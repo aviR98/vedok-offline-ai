@@ -20,11 +20,19 @@ DEFAULT_KEY_BYTES = MIN_PROD_SECRET_LEN
 
 
 def extract_client_ip(request: Request, trust_proxy_headers: bool) -> str:
-    """Extract client IP without storing or logging it; only trust proxy headers if enabled."""
+    """Extract client IP without storing/logging it.
+
+    Proxy trust boundary (when ``trust_proxy_headers=True``):
+    - ``x-vercel-forwarded-for``: overwritten by Vercel edge; first hop is the client IP.
+    - ``x-real-ip``: single client IP set by ingress proxy.
+    - ``x-forwarded-for``: rightmost hop is appended by the trusted proxy (client cannot spoof it).
+    """
     if trust_proxy_headers:
         vercel_ip = request.headers.get("x-vercel-forwarded-for", "").strip()
         if vercel_ip:
-            return vercel_ip.split(",")[0].strip()
+            first = vercel_ip.split(",")[0].strip()
+            if first:
+                return first
 
         real_ip = request.headers.get("x-real-ip", "").strip()
         if real_ip:
@@ -32,7 +40,9 @@ def extract_client_ip(request: Request, trust_proxy_headers: bool) -> str:
 
         forwarded_for = request.headers.get("x-forwarded-for", "").strip()
         if forwarded_for:
-            return forwarded_for.split(",")[-1].strip()
+            last = forwarded_for.split(",")[-1].strip()
+            if last:
+                return last
 
     if request.client and request.client.host:
         return request.client.host
@@ -98,6 +108,21 @@ def create_limiter(settings: Settings) -> Limiter:
         key_prefix=key_prefix,
         headers_enabled=False,
     )
+
+
+def check_rate_limit_backend(limiter: Limiter, settings: Settings) -> bool:
+    """Return True if limiter backend is memory:// or responds healthy to check()."""
+    uri = settings.rate_limit_storage_uri.strip()
+    if not uri.startswith(("redis://", "rediss://")):
+        return True
+    storage = getattr(limiter, "_storage", None)
+    checker = getattr(storage, "check", None)
+    if not callable(checker):
+        return False
+    try:
+        return bool(checker())
+    except Exception:
+        return False
 
 
 def rate_limit_exceeded_handler(request: Request, exc: Exception) -> JSONResponse:
