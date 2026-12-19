@@ -22,5 +22,17 @@ describe('PrivacyPage', () => {
     expect(screen.getByText(/Opt-In Anonymous Diagnostics/i)).toBeInTheDocument();
     expect(screen.getAllByText(/Google Play Data Safety/i).length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText(/Apple App Store Privacy/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/device_ram_mb/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText(/Diagnostics → Performance Data/i).length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.getAllByText(/App info and performance → Diagnostics/i).length,
+    ).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/Retention TTL:/i)).toBeInTheDocument();
+    expect(screen.getByText(/Data controller:/i)).toBeInTheDocument();
+    expect(screen.getByText(/COPPA/i)).toBeInTheDocument();
+    expect(screen.getByText(/GDPR \/ CCPA/i)).toBeInTheDocument();
+    expect(screen.getAllByText(/TLS 1\.2\+/i).length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/first-party cross-origin Vedok API host/i)).toBeInTheDocument();
+    expect(screen.queryByText(/memory roll-over/i)).not.toBeInTheDocument();
   });
 });

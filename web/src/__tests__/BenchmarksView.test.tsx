@@ -49,7 +49,11 @@ describe('BenchmarksView', () => {
     render(<BenchmarksView />);
 
     expect(screen.getByText(/Checking signed catalog/i)).toBeInTheDocument();
+    expect(screen.getByTestId('kpi-total-samples')).toHaveTextContent('—');
+    expect(screen.getByTestId('kpi-published-buckets')).toHaveTextContent('—');
     expect(screen.queryByText(/Offline verified snapshot/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ephemeral-memory/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/In-memory \(resets on server restart\)/i)).toBeInTheDocument();
 
     resolveManifest(new Response(JSON.stringify(LIVE_MANIFEST), { status: 200 }));
 
@@ -58,13 +62,30 @@ describe('BenchmarksView', () => {
     });
   });
 
-  it('shows unverified static snapshot badge when API fails or returns unsigned manifest', async () => {
+  it('shows unverified static snapshot badge, distinct offline state, KPI dashes, and retry button on API failure', async () => {
+    let attempts = 0;
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);
       if (url.includes('/v1/models/manifest')) {
-        return new Response(JSON.stringify(FALLBACK_MANIFEST), { status: 200 });
+        return new Response(JSON.stringify(attempts === 0 ? FALLBACK_MANIFEST : LIVE_MANIFEST), {
+          status: 200,
+        });
       }
-      throw new Error('offline');
+      attempts += 1;
+      if (attempts === 1) {
+        throw new Error('offline');
+      }
+      return new Response(
+        JSON.stringify({
+          schema_version: '1',
+          generated_at: '2026-12-19T00:00:00Z',
+          min_bucket_samples: 5,
+          persistence: 'ephemeral-memory',
+          total_samples: 2,
+          buckets: [],
+        }),
+        { status: 200 },
+      );
     });
 
     render(<BenchmarksView />);
@@ -73,7 +94,18 @@ describe('BenchmarksView', () => {
       expect(screen.getByText('Unverified static snapshot (API offline)')).toBeInTheDocument();
     });
     expect(screen.queryByText(/Offline verified snapshot/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('telemetry-offline-state')).toBeInTheDocument();
+    expect(screen.queryByText(/Not enough anonymous samples yet/i)).not.toBeInTheDocument();
+    expect(screen.getByTestId('kpi-total-samples')).toHaveTextContent('—');
+    expect(screen.getByTestId('kpi-published-buckets')).toHaveTextContent('—');
     expect(screen.getByText(/unverified offline/i)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Retry connection/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('telemetry-empty-state')).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('kpi-total-samples')).toHaveTextContent('2');
   });
 
   it('renders verified model specs and empty state when sample count < 5', async () => {
@@ -131,7 +163,11 @@ describe('BenchmarksView', () => {
               p25_tokens_per_sec: 12.9,
               p75_tokens_per_sec: 15.6,
               median_ttft_ms: 610,
+              p75_ttft_ms: 680,
               median_peak_ram_mb: 1850,
+              p95_peak_ram_mb: 2010,
+              oom_rate: 0,
+              failure_rate: 0,
             },
           ],
         }),
@@ -145,7 +181,8 @@ describe('BenchmarksView', () => {
       expect(screen.getByTestId('telemetry-charts')).toHaveTextContent('Charts rendered: 1');
     });
     expect(screen.getByText(/610 ms/)).toBeInTheDocument();
-    expect(screen.getByText(/1850 MB/)).toBeInTheDocument();
+    expect(screen.getByText(/1850 MiB/)).toBeInTheDocument();
+    expect(document.getElementById('telemetry-summary-table')).not.toBeNull();
 
     fireEvent.change(screen.getByLabelText('Filter telemetry by platform'), {
       target: { value: 'ios' },

@@ -89,5 +89,53 @@ describe('RamChecker', () => {
     await waitFor(() => {
       expect(fetchMock.mock.calls.some(([url]) => String(url).includes('platform=ios'))).toBe(true);
     });
+    expect(screen.getAllByText(/Free storage required:/i).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('debounces rapid slider/preset changes by 200ms and checks platform on cached filter', async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+        const url = String(input);
+        const isAndroid = url.includes('platform=android');
+        // Return a mismatched platform filter intentionally on iOS to prove platform guard recomputes locally.
+        const filter = computeManifestFilter(
+          LIVE_MANIFEST.payload.models.filter((m) =>
+            isAndroid ? true : m.id !== 'phi-3.5-mini-instruct-q4_k_m',
+          ),
+          6144,
+          isAndroid ? 'android' : 'ios',
+        );
+        return new Response(JSON.stringify({ ...LIVE_MANIFEST, filter }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      });
+
+      render(<RamChecker />);
+      fireEvent.click(screen.getByRole('button', { name: '4 GB' }));
+      fireEvent.click(screen.getByRole('button', { name: '8 GB' }));
+      fireEvent.click(screen.getByRole('button', { name: '12 GB' }));
+
+      expect(fetchMock).toHaveBeenCalledTimes(0);
+
+      await vi.advanceTimersByTimeAsync(220);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(String(fetchMock.mock.calls[0]?.[0])).toContain('ram_mb=12288');
+
+      fireEvent.click(screen.getByRole('button', { name: 'Android' }));
+      await vi.advanceTimersByTimeAsync(220);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(String(fetchMock.mock.calls[1]?.[0])).toContain('platform=android');
+
+      // Switch immediately to iOS before network responds; cached filter has platform='android', must recompute.
+      fireEvent.click(screen.getByRole('button', { name: 'iOS' }));
+      expect(screen.getByTestId('ram-summary')).toBeInTheDocument();
+      await vi.advanceTimersByTimeAsync(220);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      expect(String(fetchMock.mock.calls[2]?.[0])).toContain('platform=ios');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

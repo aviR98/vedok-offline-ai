@@ -1,12 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fetchModelManifest, fetchTelemetrySummary, getApiBaseUrl } from '@/lib/api';
-import { FALLBACK_MANIFEST } from '@/lib/fallbackData';
-import { computeManifestFilter, evaluateRamStatus } from '@/lib/ramGuard';
-import type { SignedManifestResponse } from '@/lib/types';
+import { fetchModelManifest, fetchPacks, fetchTelemetrySummary, getApiBaseUrl } from '@/lib/api';
+import { FALLBACK_MANIFEST, FALLBACK_PACKS } from '@/lib/fallbackData';
+import {
+  computeManifestFilter,
+  computeRequiredDiskBytes,
+  evaluateDiskGuard,
+  evaluateRamStatus,
+  formatBytes,
+} from '@/lib/ramGuard';
+import type { SignedManifestResponse, SignedPacksResponse } from '@/lib/types';
 
 const LIVE_MANIFEST: SignedManifestResponse = {
   ...FALLBACK_MANIFEST,
   signature: 'bW9jay1lZDI1NTE5LXNpZ25hdHVyZQ==',
+};
+
+const LIVE_PACKS: SignedPacksResponse = {
+  ...FALLBACK_PACKS,
+  signature: 'bW9jay1lZDI1NTE5LXBhY2tzLXNpZw==',
 };
 
 describe('ramGuard', () => {
@@ -27,6 +38,15 @@ describe('ramGuard', () => {
     expect(filter.recommended_model_id).toBe('qwen2.5-1.5b-instruct-q4_k_m');
     expect(filter.blocked_model_ids).toContain('qwen2.5-3b-instruct-q4_k_m');
     expect(filter.blocked_model_ids).toContain('phi-3.5-mini-instruct-q4_k_m');
+  });
+
+  it('computes binary disk guard requirement (1.25x + 256 MiB) and formats MiB/GiB', () => {
+    const oneGiB = 1024 * 1024 * 1024;
+    expect(computeRequiredDiskBytes(oneGiB)).toBe(Math.ceil(oneGiB * 1.25) + 256 * 1024 * 1024);
+    expect(evaluateDiskGuard(oneGiB, 1.5 * oneGiB).allowed).toBe(true);
+    expect(evaluateDiskGuard(oneGiB, oneGiB).allowed).toBe(false);
+    expect(formatBytes(oneGiB)).toBe('1.00 GiB');
+    expect(formatBytes(18 * 1024 * 1024)).toBe('18 MiB');
   });
 });
 
@@ -223,7 +243,11 @@ describe('api client', () => {
           p25_tokens_per_sec: 17.8,
           p75_tokens_per_sec: 21.1,
           median_ttft_ms: 420,
+          p75_ttft_ms: 480,
           median_peak_ram_mb: 1380,
+          p95_peak_ram_mb: 1490,
+          oom_rate: 0,
+          failure_rate: 0,
         },
       ],
     };
@@ -244,5 +268,41 @@ describe('api client', () => {
     );
     expect(result.source).toBe('live');
     expect(result.data.buckets).toHaveLength(1);
+  });
+
+  it('fetches live packs, passes filters, rejects unsigned/expired envelopes, and falls back', async () => {
+    const fetchMock = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(new Response(JSON.stringify(LIVE_PACKS), { status: 200 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify(FALLBACK_PACKS), { status: 200 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            ...LIVE_PACKS,
+            payload: { ...LIVE_PACKS.payload, expires_at: '2020-01-01T00:00:00Z' },
+          }),
+          { status: 200 },
+        ),
+      )
+      .mockRejectedValueOnce(new Error('offline'));
+
+    const live = await fetchPacks({ platform: 'android', category: 'emergency' });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      'http://localhost:8000/v1/packs?platform=android&category=emergency',
+    );
+    expect(live.source).toBe('live');
+    expect(live.data.payload.packs).toHaveLength(3);
+
+    const unsigned = await fetchPacks();
+    expect(unsigned.source).toBe('fallback');
+    expect(unsigned.error).toBe('Invalid packs payload');
+
+    const expired = await fetchPacks();
+    expect(expired.source).toBe('fallback');
+    expect(expired.error).toBe('Invalid packs payload');
+
+    const offline = await fetchPacks({ platform: 'ios', category: 'education' });
+    expect(offline.source).toBe('fallback');
+    expect(offline.data.filter?.matching_pack_ids).toEqual(['student-formulas']);
   });
 });
