@@ -19,8 +19,10 @@ import { NetworkDiskGateSheet } from '../components/NetworkDiskGateSheet';
 import { PROFILE_LIST } from '../config/profiles';
 import {
   fetchSignedManifestWithStatus,
+  fetchSignedPacksWithStatus,
   formatCatalogAge,
   getCachedManifestWithStatus,
+  getCachedPacksWithStatus,
 } from '../services/CatalogService';
 import { modelDownloader } from '../services/ModelDownloader';
 import { recommendOnboardingTiers } from '../utils/deviceGuard';
@@ -67,8 +69,11 @@ export function OnboardingScreen() {
   const styles = useMemo(() => createOnboardingStyles(theme), [theme]);
 
   const initialCache = useMemo(() => getCachedManifestWithStatus(), []);
+  const initialPacksCache = useMemo(() => getCachedPacksWithStatus(), []);
   const [slideIndex, setSlideIndex] = useState(0);
   const [manifest, setManifest] = useState(initialCache.envelope);
+  const [packsEnvelope, setPacksEnvelope] = useState(initialPacksCache.envelope);
+  const [selectedStarterPackId, setSelectedStarterPackId] = useState(null);
   const [catalogStatus, setCatalogStatus] = useState(
     initialCache.envelope ? initialCache.status : 'idle',
   );
@@ -100,6 +105,11 @@ export function OnboardingScreen() {
       if (result.status === 'invalid_sig') {
         setError(result.reason || 'Catalog signature could not be verified.');
       }
+      fetchSignedPacksWithStatus()
+        .then((packRes) => {
+          if (packRes?.envelope) setPacksEnvelope(packRes.envelope);
+        })
+        .catch(() => {});
     } catch (err) {
       setCatalogStatus((prev) => (prev === 'stale_offline' ? prev : 'offline'));
       setError(err?.message || 'Offline right now. You can explore the app and retry later.');
@@ -143,6 +153,18 @@ export function OnboardingScreen() {
         allowWarned,
         onProgress: ({ ratio }) => setProgress(ratio),
       });
+      const starterPacks = packsEnvelope?.payload?.packs || [];
+      const chosenPack = starterPacks.find((p) => p.id === selectedStarterPackId);
+      if (chosenPack) {
+        try {
+          await modelDownloader.downloadPack(chosenPack, {
+            envelope: packsEnvelope,
+            allowCellular,
+          });
+        } catch (packErr) {
+          setError(packErr?.message || 'Starter pack skipped — download it later in Models.');
+        }
+      }
       const { current } = await refreshLocalState();
       if (current) ensureActiveModelLoaded(current);
       router.replace('/chat');
@@ -356,6 +378,59 @@ export function OnboardingScreen() {
             ) : null}
           </View>
         )}
+
+        <View testID="onboarding-starter-packs" style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>Optional Starter Life Pack</Text>
+          <Text style={styles.sectionSubtitle}>
+            Pick one verified offline reference pack to download alongside your model, or skip for
+            now.
+          </Text>
+          <View style={styles.profileList}>
+            <Pressable
+              testID="onboarding-pack-skip"
+              accessibilityRole="button"
+              accessibilityState={{ selected: !selectedStarterPackId }}
+              onPress={() => setSelectedStarterPackId(null)}
+              style={[styles.profileCard, !selectedStarterPackId && styles.profileCardActive]}
+            >
+              <View style={styles.profileInfo}>
+                <Text
+                  style={[styles.profileLabel, !selectedStarterPackId && styles.profileLabelActive]}
+                >
+                  Skip for now
+                </Text>
+                <Text style={styles.profileDesc}>You can add Life Packs anytime in Models.</Text>
+              </View>
+              {!selectedStarterPackId ? (
+                <CheckCircle2 size={20} color={theme.colors.primary} />
+              ) : null}
+            </Pressable>
+            {(packsEnvelope?.payload?.packs || []).slice(0, 3).map((pack) => {
+              const selected = selectedStarterPackId === pack.id;
+              return (
+                <Pressable
+                  key={pack.id}
+                  testID={`onboarding-pack-${pack.id}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  onPress={() => setSelectedStarterPackId(pack.id)}
+                  style={[styles.profileCard, selected && styles.profileCardActive]}
+                >
+                  <View style={styles.profileInfo}>
+                    <Text style={[styles.profileLabel, selected && styles.profileLabelActive]}>
+                      {pack.title}
+                    </Text>
+                    <Text numberOfLines={2} style={styles.profileDesc}>
+                      {pack.summary || 'Verified offline reference pack'} ·{' '}
+                      {formatBytes(pack.size_bytes || 0)}
+                    </Text>
+                  </View>
+                  {selected ? <CheckCircle2 size={20} color={theme.colors.primary} /> : null}
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
 
         <View style={styles.toggleRow}>
           <View style={styles.toggleText}>
