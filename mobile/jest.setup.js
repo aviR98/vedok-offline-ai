@@ -348,6 +348,11 @@ jest.mock('expo-speech-recognition', () => ({
     supportsOnDeviceRecognition: jest.fn(() => false),
     isRecognitionAvailable: jest.fn(() => false),
     requestPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
+    getSupportedLocales: jest.fn(async () => ({ locales: [], installedLocales: [] })),
+    androidTriggerOfflineModelDownload: jest.fn(async () => ({
+      status: 'download_scheduled',
+      message: 'Offline model download has been scheduled.',
+    })),
     start: jest.fn(),
     stop: jest.fn(),
     abort: jest.fn(),

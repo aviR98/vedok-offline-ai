@@ -8,9 +8,12 @@ import { AppButton } from '../components/AppButton';
 import { Icon } from '../components/Icon';
 import { ScreenContainer } from '../components/ScreenContainer';
 import {
+  canTriggerOfflineSpeechPackDownload,
   isOfflineSttAvailable,
   mapSpeechErrorMessage,
+  resolveInstalledSpeechLocale,
   resolveSpeechLocale,
+  triggerOfflineSpeechPackDownload,
   VoiceWaveform,
 } from '../components/VoiceModal';
 import { useReduceMotion } from '../hooks/useReduceMotion';
@@ -58,10 +61,13 @@ export function VoiceInputScreen({
   const [isListening, setIsListening] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [sttError, setSttError] = useState('');
+  const [missingPackLocale, setMissingPackLocale] = useState('');
+  const [downloadingPack, setDownloadingPack] = useState(false);
   const [keyboardOffset, setKeyboardOffset] = useState(0);
 
   const isListeningRef = useRef(false);
   const sessionBaseTextRef = useRef('');
+  const activeLocaleRef = useRef(resolveSpeechLocale(language));
   const keyboardWrapRef = useRef(null);
 
   const handleKeyboardWrapLayout = useCallback(() => {
@@ -126,10 +132,14 @@ export function VoiceInputScreen({
     if (!isListeningRef.current) return;
     isListeningRef.current = false;
     setIsListening(false);
-    const notice = mapSpeechErrorMessage(event?.error, event?.message);
+    const activeLocale = activeLocaleRef.current || resolveSpeechLocale(language);
+    const notice = mapSpeechErrorMessage(event?.error, event?.message, activeLocale);
     if (notice) {
       logger.warn('VoiceInputScreen', { action: 'event_error', error: event?.error });
       setSttError(notice);
+      setMissingPackLocale(
+        canTriggerOfflineSpeechPackDownload(event?.error, event?.message) ? activeLocale : '',
+      );
     }
   });
 
@@ -148,12 +158,16 @@ export function VoiceInputScreen({
     }
 
     setSttError('');
+    setMissingPackLocale('');
     try {
       const perm = await ExpoSpeechRecognitionModule?.requestPermissionsAsync?.();
       if (perm && perm.granted === false) {
         setSttError(mapSpeechErrorMessage('not-allowed'));
         return;
       }
+
+      const activeLocale = await resolveInstalledSpeechLocale(language);
+      activeLocaleRef.current = activeLocale;
 
       triggerHaptic('selection');
       sessionBaseTextRef.current = transcript.trim();
@@ -162,7 +176,7 @@ export function VoiceInputScreen({
       setIsListening(true);
 
       ExpoSpeechRecognitionModule?.start?.({
-        lang: resolveSpeechLocale(language),
+        lang: activeLocale,
         interimResults: true,
         requiresOnDeviceRecognition: true,
       });
@@ -170,9 +184,21 @@ export function VoiceInputScreen({
       isListeningRef.current = false;
       setIsListening(false);
       logger.warn('VoiceInputScreen', { action: 'start', error: err?.message });
-      setSttError(mapSpeechErrorMessage(err?.code, err?.message));
+      setSttError(mapSpeechErrorMessage(err?.code, err?.message, activeLocaleRef.current));
     }
   }, [language, stopRecognition, sttReady, transcript]);
+
+  const handleDownloadSpeechPack = useCallback(async () => {
+    if (!missingPackLocale || downloadingPack) return;
+    triggerHaptic('selection');
+    setDownloadingPack(true);
+    const outcome = await triggerOfflineSpeechPackDownload(missingPackLocale);
+    setDownloadingPack(false);
+    setSttError(outcome.message);
+    if (outcome.ok) {
+      setMissingPackLocale('');
+    }
+  }, [downloadingPack, missingPackLocale]);
 
   const handleCancel = useCallback(() => {
     stopRecognition();
@@ -275,10 +301,21 @@ export function VoiceInputScreen({
             ) : null}
 
             {sttReady && sttError ? (
-              <View testID="voice-input-error-notice" style={styles.noticeCard}>
-                <Icon icon={MicOff} size="sm" color={onWarningSoftColor} />
-                <Text style={styles.noticeText}>{sttError}</Text>
-              </View>
+              <>
+                <View testID="voice-input-error-notice" style={styles.noticeCard}>
+                  <Icon icon={MicOff} size="sm" color={onWarningSoftColor} />
+                  <Text style={styles.noticeText}>{sttError}</Text>
+                </View>
+                {missingPackLocale ? (
+                  <AppButton
+                    testID="voice-input-download-pack"
+                    title="Download Speech Pack"
+                    variant="secondary"
+                    loading={downloadingPack}
+                    onPress={handleDownloadSpeechPack}
+                  />
+                ) : null}
+              </>
             ) : null}
           </View>
 
