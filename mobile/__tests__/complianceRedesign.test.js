@@ -21,6 +21,7 @@ import { PrivacyTrustScreen } from '../src/screens/PrivacyTrustScreen';
 import { RecoveryScreen } from '../src/screens/RecoveryScreen';
 import { buildSupportSummary, SupportRequestScreen } from '../src/screens/SupportRequestScreen';
 import { telemetryService } from '../src/services/TelemetryService';
+import { clearCrashEntries, recordCrashEntry } from '../src/utils/crashLog';
 import { PALETTES } from '../src/theme/colors';
 import { ThemeProvider } from '../src/theme/ThemeProvider';
 import { PIN_STORE_KEY, setKidPin } from '../src/utils/securePin';
@@ -35,6 +36,7 @@ jest.mock('expo-router', () => ({
     replace: jest.fn(),
     navigate: jest.fn(),
   }),
+  useLocalSearchParams: () => ({}),
 }));
 
 const mockAppState = {
@@ -299,33 +301,65 @@ describe('C5 Compliance Redesign (Sheets, Legal, Limits, Developer, Support, Abo
     global.fetch = fetchSpy;
 
     try {
+      clearCrashEntries();
+      recordCrashEntry({
+        module: 'Library / Downloads',
+        name: 'Error',
+        code: 'ERR_FILE_NOT_FOUND',
+        stack: 'Error: secret prompt\n    at moveFile (/Users/dev/ModelDownloader.js:160:7)',
+      });
       const draft = buildSupportSummary({
         topic: 'Model speed',
+        screenModule: 'OCR / PDF',
         subject: 'Slow PDF summary',
         details: 'Took 12s on 90 pages',
+        suggestions: 'Show page progress bar',
         includeSpecs: true,
+        includeCrashTrace: true,
+        crashEntry: {
+          module: 'OCR / PDF',
+          name: 'Error',
+          code: 'ERR_FILE_NOT_FOUND',
+          timestamp: '2026-12-20T09:00:00Z',
+          stack: '    at moveFile (<home>/ModelDownloader.js:160:7)',
+        },
         modelName: 'Qwen 2.5 1.5B Instruct',
         contextLength: 4096,
         deviceRamMb: 5632,
       });
       expect(draft).toContain('Topic: Model speed');
+      expect(draft).toContain('Screen / Module: OCR / PDF');
+      expect(draft).toContain('Suggestions: Show page progress bar');
+      expect(draft).toContain('ERR_FILE_NOT_FOUND');
       expect(draft).toContain('Qwen 2.5 1.5B Instruct');
 
       const tree = renderTree(wrapTheme(React.createElement(SupportRequestRoute)));
 
       act(() => {
         tree.root.findByProps({ testID: 'support-topic-model-speed' }).props.onPress();
+        tree.root.findByProps({ testID: 'support-module-offline-voice' }).props.onPress();
         tree.root.findByProps({ testID: 'support-subject-input' }).props.onChangeText('Slow PDF');
         tree.root
           .findByProps({ testID: 'support-details-input' })
           .props.onChangeText('Took 12s offline');
+        tree.root
+          .findByProps({ testID: 'support-suggestions-input' })
+          .props.onChangeText('Add retry button');
       });
+
+      expect(tree.root.findByProps({ testID: 'support-stack-preview' })).toBeTruthy();
 
       await act(async () => {
         await tree.root.findByProps({ testID: 'support-copy-btn' }).props.onPress();
       });
       expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
-        expect.stringContaining('Topic: Model speed'),
+        expect.stringContaining('Screen / Module: Offline Voice'),
+      );
+      expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
+        expect.stringContaining('Suggestions: Add retry button'),
+      );
+      expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
+        expect.not.stringContaining('secret prompt'),
       );
       expect(tree.root.findByProps({ testID: 'support-draft-status' })).toBeTruthy();
 
@@ -339,17 +373,37 @@ describe('C5 Compliance Redesign (Sheets, Legal, Limits, Developer, Support, Abo
       expect(Sharing.shareAsync).toHaveBeenCalled();
       expect(fetchSpy).not.toHaveBeenCalled();
 
-      // Kid Mode PIN gate on SupportRequestScreen prepare action
+      // Kid Mode PIN gate on SupportRequestScreen github action (zero network before PIN)
       await setKidPin('1234');
       mockAppState.activeProfileId = 'kid';
       const kidTree = renderTree(
         wrapTheme(React.createElement(SupportRequestScreen), { profileId: 'kid' }),
       );
       await act(async () => {
-        await kidTree.root.findByProps({ testID: 'support-prepare-btn' }).props.onPress();
+        await kidTree.root.findByProps({ testID: 'support-github-btn' }).props.onPress();
       });
       expect(kidTree.root.findByProps({ testID: 'pin-modal-sheet' }).props.visible).toBe(true);
       expect(fetchSpy).not.toHaveBeenCalled();
+
+      // Direct GitHub submission via backend POST /v1/issues/report
+      global.fetch = jest.fn(async () => ({
+        ok: true,
+        status: 201,
+        json: async () => ({
+          status: 'created',
+          issue_number: 77,
+          issue_url: 'https://github.com/aviR98/vedok-offline-ai/issues/77',
+        }),
+      }));
+      await act(async () => {
+        await tree.root.findByProps({ testID: 'support-github-btn' }).props.onPress();
+      });
+      expect(global.fetch).toHaveBeenCalledWith(
+        expect.stringContaining('/v1/issues/report'),
+        expect.objectContaining({ method: 'POST' }),
+      );
+      expect(tree.root.findByProps({ testID: 'support-issue-created-banner' })).toBeTruthy();
+      clearCrashEntries();
     } finally {
       global.fetch = prevFetch;
     }

@@ -1,9 +1,11 @@
 import React from 'react';
+import { Linking } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import * as Clipboard from 'expo-clipboard';
 
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
 import { buildSanitizedRecoveryReport } from '../src/screens/RecoveryScreen';
+import { clearCrashEntries, getLatestCrashEntry } from '../src/utils/crashLog';
 
 function CrashChild() {
   const err = new Error('super secret chat content should not leak');
@@ -14,6 +16,7 @@ function CrashChild() {
 describe('ErrorBoundary and RecoveryScreen', () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    clearCrashEntries();
   });
 
   it('builds a sanitized report with zero chat text or raw error message', () => {
@@ -71,5 +74,32 @@ describe('ErrorBoundary and RecoveryScreen', () => {
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(
       expect.not.stringContaining('super secret chat content'),
     );
+
+    const saved = getLatestCrashEntry();
+    expect(saved).toBeTruthy();
+    expect(saved.code).toBe('MODEL_OOM');
+    expect(saved.stack).not.toContain('super secret chat content');
+
+    const prevFetch = global.fetch;
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 201,
+      json: async () => ({
+        status: 'created',
+        issue_number: 99,
+        issue_url: 'https://github.com/aviR98/vedok-offline-ai/issues/99',
+      }),
+    }));
+    const openUrlSpy = jest.spyOn(Linking, 'openURL').mockResolvedValueOnce(undefined);
+    await act(async () => {
+      await tree.root.findByProps({ testID: 'recovery-report-github-btn' }).props.onPress();
+    });
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/v1/issues/report'),
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(tree.root.findByProps({ testID: 'recovery-status-banner' })).toBeTruthy();
+    global.fetch = prevFetch;
+    openUrlSpy.mockRestore();
   });
 });

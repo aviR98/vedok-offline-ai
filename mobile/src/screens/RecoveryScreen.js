@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -9,25 +10,41 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import Constants from 'expo-constants';
 import * as Clipboard from 'expo-clipboard';
-import { Copy, Cpu, RefreshCw, ShieldCheck, Sliders, TriangleAlert } from 'lucide-react-native';
+import {
+  Bug,
+  Copy,
+  Cpu,
+  RefreshCw,
+  ShieldCheck,
+  Sliders,
+  TriangleAlert,
+} from 'lucide-react-native';
 
 import { buildThemeValue } from '../theme/ThemeProvider';
+import { buildGitHubIssueUrl, sanitizeStackTrace, submitIssueReport } from '../utils/crashLog';
 import { triggerHaptic } from '../utils/haptics';
 import { createRecoveryStyles } from './RecoveryScreen.styles';
 
 const LOWER_CONTEXT_TARGET = 2048;
+
+function getAppVersion() {
+  return Constants?.expoConfig?.version || '1.0.1';
+}
 
 export function buildSanitizedRecoveryReport({
   error,
   errorCode = null,
   activeModelName = null,
   contextLength = null,
+  componentStack = '',
 }) {
   const safeCode = errorCode || error?.code || 'UNKNOWN';
   const safeName = error?.name || 'Error';
   const lines = [
     'Vedok Recovery Report (sanitized, zero chat data)',
+    `app_version: ${getAppVersion()}`,
     `platform: ${Platform.OS}`,
     `os_version: ${String(Platform.Version ?? 'unknown')}`,
     `error_name: ${safeName}`,
@@ -35,6 +52,14 @@ export function buildSanitizedRecoveryReport({
     `active_model: ${activeModelName || 'none'}`,
     `context_length: ${contextLength || 'unknown'}`,
   ];
+  const cleanStack = sanitizeStackTrace(error?.stack);
+  if (cleanStack) {
+    lines.push('stack:', cleanStack);
+  }
+  const cleanComp = sanitizeStackTrace(componentStack, { maxLines: 8, maxChars: 600 });
+  if (cleanComp) {
+    lines.push('component_stack:', cleanComp);
+  }
   return lines.join('\n');
 }
 
@@ -105,6 +130,56 @@ export function RecoveryScreen({
       () => Clipboard.setStringAsync(report),
       'Sanitized report copied. No chats or prompts included.',
     );
+  };
+
+  const handleReportGitHub = async () => {
+    const report = buildSanitizedRecoveryReport({
+      error,
+      errorCode: error?.code,
+      activeModelName,
+      contextLength,
+    });
+    const code = error?.code || error?.name || 'RENDER_CRASH';
+    const title = `[Vedok ${getAppVersion()}] Crash: ${code}`;
+    const body = `## Crash Report\n\`\`\`text\n${report}\n\`\`\`\n\n## What happened\n(Optional — describe the screen and steps)`;
+    await runAction('github', async () => {
+      await Clipboard.setStringAsync(report);
+      const submitted = await submitIssueReport({
+        topic: 'Crash report',
+        screenModule: 'RenderTree',
+        title,
+        body,
+        appVersion: getAppVersion(),
+        platform: Platform.OS === 'ios' ? 'ios' : 'android',
+      });
+      if (submitted.ok) {
+        setStatusMessage(
+          submitted.issueNumber
+            ? `Reported directly as GitHub Issue #${submitted.issueNumber}.`
+            : 'Crash report submitted directly to GitHub.',
+        );
+        return;
+      }
+      if (submitted.reason === 'unconfigured') {
+        const { url, truncated } = buildGitHubIssueUrl({ title, body, labels: 'bug' });
+        try {
+          await Linking.openURL(url);
+        } catch {
+          // Offline / browser unavailable — clipboard copy already succeeded.
+        }
+        setStatusMessage(
+          truncated
+            ? 'Report copied. GitHub draft trimmed — paste full trace from clipboard.'
+            : 'Sanitized crash report copied and GitHub issue draft opened.',
+        );
+        return;
+      }
+      setStatusMessage(
+        submitted.reason === 'rate_limited'
+          ? 'Too many reports right now. Full sanitized report copied to clipboard.'
+          : 'Could not reach server right now. Full sanitized report copied to clipboard.',
+      );
+    });
   };
 
   return (
@@ -234,6 +309,23 @@ export function RecoveryScreen({
           >
             <Copy size={theme.icon.md} strokeWidth={theme.icon.stroke} color={theme.colors.text} />
             <Text style={styles.secondaryLabel}>Copy Sanitized Report</Text>
+          </Pressable>
+
+          <Pressable
+            testID="recovery-report-github-btn"
+            accessibilityRole="button"
+            accessibilityLabel="Report Issue on GitHub"
+            disabled={Boolean(busyAction)}
+            onPress={handleReportGitHub}
+            style={({ pressed }) => [
+              styles.actionBtn,
+              styles.secondaryBtn,
+              pressed && styles.secondaryBtnPressed,
+              busyAction && styles.btnDisabled,
+            ]}
+          >
+            <Bug size={theme.icon.md} strokeWidth={theme.icon.stroke} color={theme.colors.text} />
+            <Text style={styles.secondaryLabel}>Report Issue on GitHub</Text>
           </Pressable>
 
           {onRetry ? (
