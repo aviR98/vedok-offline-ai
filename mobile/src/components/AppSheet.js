@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -159,7 +159,12 @@ export function AppSheet({
       statusBarTranslucent
     >
       <GestureHandlerRootView style={styles.modalRoot}>
-        <View style={styles.overlay}>
+        <KeyboardAvoidingView
+          testID={`${testID}-keyboard-avoiding-view`}
+          behavior="padding"
+          keyboardVerticalOffset={0}
+          style={styles.overlay}
+        >
           <Animated.View style={[styles.backdrop, scrimAnimatedStyle]} pointerEvents="none" />
           <Pressable
             testID={`${testID}-backdrop`}
@@ -224,7 +229,7 @@ export function AppSheet({
               </Animated.View>
             </GestureDetector>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </GestureHandlerRootView>
     </Modal>
   );

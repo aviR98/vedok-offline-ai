@@ -679,4 +679,30 @@ describe('C2 Chat & Sheets Redesign', () => {
     expect(Clipboard.setStringAsync).toBeDefined();
     jest.useRealTimers();
   });
+
+  it('enables keyboard avoidance on ChatScreen and AppSheet for Android edge-to-edge', async () => {
+    const { AppSheet } = require('../src/components/AppSheet');
+    let sheetTree;
+    await act(async () => {
+      sheetTree = renderer.create(
+        wrap(
+          React.createElement(
+            AppSheet,
+            { visible: true, title: 'Chat Modal', onClose: jest.fn(), testID: 'kb-sheet' },
+            null,
+          ),
+        ),
+      );
+    });
+    const sheetKav = sheetTree.root.findByProps({ testID: 'kb-sheet-keyboard-avoiding-view' });
+    expect(sheetKav.props.behavior).toBe('padding');
+    expect(sheetKav.props.keyboardVerticalOffset).toBe(0);
+
+    let chatTree;
+    await act(async () => {
+      chatTree = renderer.create(wrap(React.createElement(ChatScreen)));
+    });
+    const chatKav = chatTree.root.findByProps({ testID: 'chat-keyboard-avoiding-view' });
+    expect(chatKav.props.behavior).toBe('padding');
+  });
 });

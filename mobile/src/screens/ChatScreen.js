@@ -255,8 +255,10 @@ export function ChatScreen() {
   const [pendingAttachment, setPendingAttachment] = useState(null);
   const [voiceModalVisible, setVoiceModalVisible] = useState(openVoiceParam === '1');
   const [selectedBranches, setSelectedBranches] = useState({});
+  const [keyboardOffset, setKeyboardOffset] = useState(Platform.OS === 'ios' ? 90 : 0);
 
   const listRef = useRef(null);
+  const keyboardWrapRef = useRef(null);
   const isNearBottomRef = useRef(true);
   const streamTextRef = useRef('');
   const streamMsgIdRef = useRef(null);
@@ -1145,526 +1147,543 @@ export function ChatScreen() {
         ? 'Ask Vedok offline or paste an SMS…'
         : 'Ask Vedok offline…';
 
+  const handleKeyboardWrapLayout = useCallback(() => {
+    if (Platform.OS !== 'android') return;
+    keyboardWrapRef.current?.measureInWindow?.((_x, y) => {
+      if (Number.isFinite(y) && y >= 0) {
+        setKeyboardOffset((prev) => (prev === y ? prev : y));
+      }
+    });
+  }, []);
+
   return (
     <ScreenContainer>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-      >
-        {showFirstAidBanner && !firstAidAck ? (
-          <DisclaimerBannerSection
-            DisclaimerBanner={DisclaimerModule.DisclaimerBanner}
-            text={FIRST_AID_DISCLAIMER}
-            acknowledged={firstAidAck}
-            onAcknowledge={acknowledgeFirstAid}
-          />
-        ) : null}
-
-        {activePack ? (
-          <Animated.View
-            testID="chat-context-row"
-            entering={contextEntering}
-            exiting={contextExiting}
-            style={styles.contextRow}
-          >
-            <View testID="chat-context-pack-chip" style={styles.contextPackChip}>
-              <Icon icon={ActivePackIcon} size="sm" color={onPrimarySoftColor} />
-              <Text numberOfLines={1} style={styles.contextPackText}>
-                {activePack.title}
-              </Text>
-              <Pressable
-                testID="chat-context-pack-clear"
-                accessibilityRole="button"
-                accessibilityLabel={`Clear ${activePack.title}`}
-                onPress={() => handlePackSelect(null)}
-                style={({ pressed }) => [
-                  styles.contextClearBtn,
-                  pressed && styles.contextClearBtnPressed,
-                ]}
-              >
-                <Icon icon={X} size={14} color={onPrimarySoftColor} />
-              </Pressable>
-            </View>
-
-            {showFirstAidBanner ? (
-              <Pressable
-                testID="chat-emergency-card-link"
-                accessibilityRole="button"
-                accessibilityLabel="Open Emergency quick card"
-                onPress={() => {
-                  triggerHaptic('light');
-                  setEmergencySheetVisible(true);
-                }}
-                style={({ pressed }) => [
-                  styles.emergencyLink,
-                  pressed && styles.emergencyLinkPressed,
-                ]}
-              >
-                <Icon icon={TriangleAlert} size="sm" color={theme.colors.warning} />
-                <Text style={styles.emergencyLinkText}>Emergency card</Text>
-                <Icon icon={ChevronRight} size="sm" color={theme.colors.warning} />
-              </Pressable>
-            ) : null}
-          </Animated.View>
-        ) : null}
-
-        {pendingAttachment ? (
-          <Animated.View
-            testID="chat-doc-context-strip"
-            entering={contextEntering}
-            exiting={contextExiting}
-            style={styles.docContextStrip}
-          >
-            <View style={styles.docContextChip}>
-              <Icon icon={FileText} size="sm" color={onPrimarySoftColor} />
-              <Text numberOfLines={1} style={styles.docContextChipText}>
-                {pendingAttachment.name}
-              </Text>
-              <Pressable
-                testID="chat-doc-detach-btn"
-                accessibilityRole="button"
-                accessibilityLabel="Detach document"
-                onPress={() => {
-                  triggerHaptic('light');
-                  setPendingAttachment(null);
-                  setDocumentMode('standard');
-                }}
-                style={({ pressed }) => [
-                  styles.contextClearBtn,
-                  pressed && styles.contextClearBtnPressed,
-                ]}
-              >
-                <Icon icon={X} size={14} color={onPrimarySoftColor} />
-              </Pressable>
-            </View>
-
-            <Pressable
-              testID="chat-doc-mode-badge"
-              accessibilityRole="button"
-              accessibilityLabel={`Document mode ${docModePillLabel}. Tap to switch mode.`}
-              onPress={handleCycleDocumentMode}
-              style={({ pressed }) => [styles.docModeBadgeBtn, pressed && styles.quickChipPressed]}
-            >
-              <Text style={styles.docModeBadgeText}>{docContextBadgeText}</Text>
-            </Pressable>
-          </Animated.View>
-        ) : null}
-
-        {incognito ? (
-          <View testID="chat-incognito-banner" style={styles.incognitoBanner}>
-            <Icon icon={EyeOff} size="sm" color={mutedColor} />
-            <Text style={styles.incognitoText}>
-              Incognito active · zero chats saved to this phone
-            </Text>
-          </View>
-        ) : null}
-
-        {modelError ? <Text style={styles.modelError}>{modelError}</Text> : null}
-
-        <View style={styles.listWrap}>
-          {messages.length === 0 ? (
-            <View testID="chat-empty-state" style={styles.emptyState}>
-              <Icon icon={MessageSquareDashed} size="xl" color={mutedColor} />
-              <Text style={styles.emptyTitle}>
-                {activeModel ? 'Ready, fully offline' : 'No offline model yet'}
-              </Text>
-              <Text style={styles.emptyBody}>
-                {activeModel
-                  ? 'Your chats stay on this phone. Try a suggestion below.'
-                  : 'Install a verified model once, then chat completely offline.'}
-              </Text>
-              {!activeModel ? (
-                <AppButton
-                  title="Set Up Offline Model"
-                  onPress={() => router.push('/onboarding')}
-                />
-              ) : null}
-            </View>
-          ) : (
-            <FlashList
-              ref={listRef}
-              data={visibleMessages}
-              renderItem={renderItem}
-              keyExtractor={(item) => item.id}
-              estimatedItemSize={120}
-              onScroll={handleScroll}
-              scrollEventThrottle={32}
-              contentContainerStyle={styles.listContent}
+      <View ref={keyboardWrapRef} style={styles.flex} onLayout={handleKeyboardWrapLayout}>
+        <KeyboardAvoidingView
+          testID="chat-keyboard-avoiding-view"
+          style={styles.flex}
+          behavior="padding"
+          keyboardVerticalOffset={keyboardOffset}
+        >
+          {showFirstAidBanner && !firstAidAck ? (
+            <DisclaimerBannerSection
+              DisclaimerBanner={DisclaimerModule.DisclaimerBanner}
+              text={FIRST_AID_DISCLAIMER}
+              acknowledged={firstAidAck}
+              onAcknowledge={acknowledgeFirstAid}
             />
-          )}
+          ) : null}
 
-          {showJumpBottom && messages.length > 0 ? (
-            <Pressable
-              testID="chat-jump-bottom-btn"
-              accessibilityRole="button"
-              accessibilityLabel="Jump to latest message"
-              onPress={() => {
-                triggerHaptic('light');
-                isNearBottomRef.current = true;
-                setShowJumpBottom(false);
-                scrollToBottom(true);
-              }}
-              style={({ pressed }) => [
-                styles.jumpBottomBtn,
-                pressed && styles.jumpBottomBtnPressed,
-              ]}
+          {activePack ? (
+            <Animated.View
+              testID="chat-context-row"
+              entering={contextEntering}
+              exiting={contextExiting}
+              style={styles.contextRow}
             >
-              <Icon icon={ArrowDown} size="md" color={theme.colors.text} />
-            </Pressable>
-          ) : null}
-        </View>
-
-        <View style={styles.composerSection}>
-          {!generating ? (
-            theme.isElder ? (
-              <View style={styles.elderChipsCol}>
-                {activeProfile.quickActions.map((action) => {
-                  const ActionIcon = QUICK_ACTION_ICONS[action.id] || Lightbulb;
-                  return (
-                    <Pressable
-                      key={action.id}
-                      testID={`chat-quick-action-${action.id}`}
-                      accessibilityRole="button"
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setInput(action.prompt);
-                      }}
-                      style={({ pressed }) => [
-                        styles.quickChipElder,
-                        pressed && styles.quickChipPressed,
-                      ]}
-                    >
-                      <Icon icon={ActionIcon} size="lg" color={theme.colors.text} />
-                      <Text style={styles.quickChipTextElder}>{action.label}</Text>
-                    </Pressable>
-                  );
-                })}
+              <View testID="chat-context-pack-chip" style={styles.contextPackChip}>
+                <Icon icon={ActivePackIcon} size="sm" color={onPrimarySoftColor} />
+                <Text numberOfLines={1} style={styles.contextPackText}>
+                  {activePack.title}
+                </Text>
+                <Pressable
+                  testID="chat-context-pack-clear"
+                  accessibilityRole="button"
+                  accessibilityLabel={`Clear ${activePack.title}`}
+                  onPress={() => handlePackSelect(null)}
+                  style={({ pressed }) => [
+                    styles.contextClearBtn,
+                    pressed && styles.contextClearBtnPressed,
+                  ]}
+                >
+                  <Icon icon={X} size={14} color={onPrimarySoftColor} />
+                </Pressable>
               </View>
-            ) : (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={styles.strip}
-                contentContainerStyle={styles.quickStripContent}
-              >
-                {activeProfileId === PROFILE_IDS.STANDARD ? (
-                  <Pressable
-                    testID="chat-tools-btn"
-                    accessibilityRole="button"
-                    accessibilityLabel="All chat tools"
-                    onPress={() => {
-                      triggerHaptic('selection');
-                      router.push('/tools');
-                    }}
-                    onLongPress={() => {
-                      triggerHaptic('light');
-                      setToolsSheetVisible(true);
-                    }}
-                    style={({ pressed }) => [
-                      styles.quickChip,
-                      styles.quickChipSoft,
-                      pressed && styles.quickChipPressed,
-                    ]}
-                  >
-                    <Icon icon={LayoutGrid} size="sm" color={theme.colors.primary} />
-                    <Text style={[styles.quickChipText, styles.quickChipTextSoft]}>All tools</Text>
-                  </Pressable>
-                ) : null}
 
-                {pendingAttachment && documentMode === 'student' ? (
-                  <>
-                    <Pressable
-                      testID="chat-doc-action-more-qa"
-                      accessibilityRole="button"
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setInput(
-                          'Generate more study questions and answers from this document with page citations.',
-                        );
-                      }}
-                      style={({ pressed }) => [
-                        styles.quickChip,
-                        pressed && styles.quickChipPressed,
-                      ]}
-                    >
-                      <Icon icon={CircleHelp} size="sm" color={theme.colors.primary} />
-                      <Text style={styles.quickChipText}>More Q&As</Text>
-                    </Pressable>
-                    <Pressable
-                      testID="chat-doc-action-quiz-me"
-                      accessibilityRole="button"
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setInput(
-                          'Quiz me from this document one question at a time with page references.',
-                        );
-                      }}
-                      style={({ pressed }) => [
-                        styles.quickChip,
-                        pressed && styles.quickChipPressed,
-                      ]}
-                    >
-                      <Icon icon={EyeOff} size="sm" color={theme.colors.primary} />
-                      <Text style={styles.quickChipText}>Quiz me</Text>
-                    </Pressable>
-                  </>
-                ) : null}
-
-                {pendingAttachment && documentMode === 'pro' ? (
-                  <>
-                    <Pressable
-                      testID="chat-doc-action-action-items"
-                      accessibilityRole="button"
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setInput(
-                          'Extract concrete action items and deadlines from this report with page citations.',
-                        );
-                      }}
-                      style={({ pressed }) => [
-                        styles.quickChip,
-                        pressed && styles.quickChipPressed,
-                      ]}
-                    >
-                      <Icon icon={ListChecks} size="sm" color={theme.colors.primary} />
-                      <Text style={styles.quickChipText}>Action items</Text>
-                    </Pressable>
-                    <Pressable
-                      testID="chat-doc-action-risks"
-                      accessibilityRole="button"
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setInput(
-                          'List the key risks, bottlenecks, and responsible owners from this report with page citations.',
-                        );
-                      }}
-                      style={({ pressed }) => [
-                        styles.quickChip,
-                        pressed && styles.quickChipPressed,
-                      ]}
-                    >
-                      <Icon icon={TriangleAlert} size="sm" color={theme.colors.primary} />
-                      <Text style={styles.quickChipText}>Risks & owners</Text>
-                    </Pressable>
-                  </>
-                ) : null}
-
-                {activeProfile.quickActions.map((action) => {
-                  const ActionIcon = QUICK_ACTION_ICONS[action.id] || MessageSquare;
-                  return (
-                    <Pressable
-                      key={action.id}
-                      testID={`chat-quick-action-${action.id}`}
-                      accessibilityRole="button"
-                      onPress={() => {
-                        triggerHaptic('selection');
-                        setInput(action.prompt);
-                      }}
-                      style={({ pressed }) => [
-                        styles.quickChip,
-                        pressed && styles.quickChipPressed,
-                      ]}
-                    >
-                      <Icon icon={ActionIcon} size="sm" color={theme.colors.primary} />
-                      <Text style={styles.quickChipText}>{action.label}</Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            )
+              {showFirstAidBanner ? (
+                <Pressable
+                  testID="chat-emergency-card-link"
+                  accessibilityRole="button"
+                  accessibilityLabel="Open Emergency quick card"
+                  onPress={() => {
+                    triggerHaptic('light');
+                    setEmergencySheetVisible(true);
+                  }}
+                  style={({ pressed }) => [
+                    styles.emergencyLink,
+                    pressed && styles.emergencyLinkPressed,
+                  ]}
+                >
+                  <Icon icon={TriangleAlert} size="sm" color={theme.colors.warning} />
+                  <Text style={styles.emergencyLinkText}>Emergency card</Text>
+                  <Icon icon={ChevronRight} size="sm" color={theme.colors.warning} />
+                </Pressable>
+              ) : null}
+            </Animated.View>
           ) : null}
 
-          <View testID="chat-composer-card" style={styles.composerCard}>
-            {pendingAttachment ? (
-              <View testID="chat-attachment-chip" style={styles.attachmentBar}>
-                <Icon icon={FileText} size="sm" color={theme.colors.primary} />
-                <Text numberOfLines={1} style={styles.attachmentBarText}>
+          {pendingAttachment ? (
+            <Animated.View
+              testID="chat-doc-context-strip"
+              entering={contextEntering}
+              exiting={contextExiting}
+              style={styles.docContextStrip}
+            >
+              <View style={styles.docContextChip}>
+                <Icon icon={FileText} size="sm" color={onPrimarySoftColor} />
+                <Text numberOfLines={1} style={styles.docContextChipText}>
                   {pendingAttachment.name}
                 </Text>
-                {attachmentMetaLabel ? (
-                  <Text style={styles.attachmentBarMeta}>{attachmentMetaLabel}</Text>
-                ) : null}
                 <Pressable
-                  testID="chat-attachment-clear"
+                  testID="chat-doc-detach-btn"
                   accessibilityRole="button"
-                  accessibilityLabel="Remove attached document"
+                  accessibilityLabel="Detach document"
                   onPress={() => {
                     triggerHaptic('light');
                     setPendingAttachment(null);
                     setDocumentMode('standard');
                   }}
-                  style={styles.attachmentClearBtn}
+                  style={({ pressed }) => [
+                    styles.contextClearBtn,
+                    pressed && styles.contextClearBtnPressed,
+                  ]}
                 >
-                  <Icon icon={X} size={14} color={mutedColor} />
+                  <Icon icon={X} size={14} color={onPrimarySoftColor} />
                 </Pressable>
               </View>
+
+              <Pressable
+                testID="chat-doc-mode-badge"
+                accessibilityRole="button"
+                accessibilityLabel={`Document mode ${docModePillLabel}. Tap to switch mode.`}
+                onPress={handleCycleDocumentMode}
+                style={({ pressed }) => [
+                  styles.docModeBadgeBtn,
+                  pressed && styles.quickChipPressed,
+                ]}
+              >
+                <Text style={styles.docModeBadgeText}>{docContextBadgeText}</Text>
+              </Pressable>
+            </Animated.View>
+          ) : null}
+
+          {incognito ? (
+            <View testID="chat-incognito-banner" style={styles.incognitoBanner}>
+              <Icon icon={EyeOff} size="sm" color={mutedColor} />
+              <Text style={styles.incognitoText}>
+                Incognito active · zero chats saved to this phone
+              </Text>
+            </View>
+          ) : null}
+
+          {modelError ? <Text style={styles.modelError}>{modelError}</Text> : null}
+
+          <View style={styles.listWrap}>
+            {messages.length === 0 ? (
+              <View testID="chat-empty-state" style={styles.emptyState}>
+                <Icon icon={MessageSquareDashed} size="xl" color={mutedColor} />
+                <Text style={styles.emptyTitle}>
+                  {activeModel ? 'Ready, fully offline' : 'No offline model yet'}
+                </Text>
+                <Text style={styles.emptyBody}>
+                  {activeModel
+                    ? 'Your chats stay on this phone. Try a suggestion below.'
+                    : 'Install a verified model once, then chat completely offline.'}
+                </Text>
+                {!activeModel ? (
+                  <AppButton
+                    title="Set Up Offline Model"
+                    onPress={() => router.push('/onboarding')}
+                  />
+                ) : null}
+              </View>
+            ) : (
+              <FlashList
+                ref={listRef}
+                data={visibleMessages}
+                renderItem={renderItem}
+                keyExtractor={(item) => item.id}
+                estimatedItemSize={120}
+                onScroll={handleScroll}
+                scrollEventThrottle={32}
+                contentContainerStyle={styles.listContent}
+              />
+            )}
+
+            {showJumpBottom && messages.length > 0 ? (
+              <Pressable
+                testID="chat-jump-bottom-btn"
+                accessibilityRole="button"
+                accessibilityLabel="Jump to latest message"
+                onPress={() => {
+                  triggerHaptic('light');
+                  isNearBottomRef.current = true;
+                  setShowJumpBottom(false);
+                  scrollToBottom(true);
+                }}
+                style={({ pressed }) => [
+                  styles.jumpBottomBtn,
+                  pressed && styles.jumpBottomBtnPressed,
+                ]}
+              >
+                <Icon icon={ArrowDown} size="md" color={theme.colors.text} />
+              </Pressable>
             ) : null}
+          </View>
 
-            <TextInput
-              testID="chat-input"
-              value={input}
-              onChangeText={setInput}
-              placeholder={inputPlaceholder}
-              placeholderTextColor={theme.isHighContrast ? theme.colors.text : mutedColor}
-              multiline
-              accessibilityLabel="Ask Vedok offline"
-              style={styles.input}
-            />
-
-            <View style={styles.composerToolbar}>
-              <View style={styles.toolbarLeft}>
-                <Pressable
-                  testID="chat-attach-btn"
-                  accessibilityRole="button"
-                  accessibilityLabel="Attach local document or image"
-                  onPress={() => {
-                    triggerHaptic('light');
-                    setAttachmentSheetVisible(true);
-                  }}
-                  style={({ pressed }) => [
-                    styles.attachCircleBtn,
-                    Boolean(pendingAttachment) && styles.attachCircleBtnActive,
-                    pressed && styles.iconButtonPressed,
-                  ]}
+          <View style={styles.composerSection}>
+            {!generating ? (
+              theme.isElder ? (
+                <View style={styles.elderChipsCol}>
+                  {activeProfile.quickActions.map((action) => {
+                    const ActionIcon = QUICK_ACTION_ICONS[action.id] || Lightbulb;
+                    return (
+                      <Pressable
+                        key={action.id}
+                        testID={`chat-quick-action-${action.id}`}
+                        accessibilityRole="button"
+                        onPress={() => {
+                          triggerHaptic('selection');
+                          setInput(action.prompt);
+                        }}
+                        style={({ pressed }) => [
+                          styles.quickChipElder,
+                          pressed && styles.quickChipPressed,
+                        ]}
+                      >
+                        <Icon icon={ActionIcon} size="lg" color={theme.colors.text} />
+                        <Text style={styles.quickChipTextElder}>{action.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              ) : (
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={styles.strip}
+                  contentContainerStyle={styles.quickStripContent}
                 >
-                  <Icon
-                    icon={Plus}
-                    size="md"
-                    color={pendingAttachment ? theme.colors.primary : theme.colors.text}
-                  />
-                </Pressable>
-
-                <Pressable
-                  testID="chat-pack-picker-btn"
-                  accessibilityRole="button"
-                  accessibilityLabel={`Active Life Pack: ${activePack ? activePack.title : 'None'}. Tap to switch.`}
-                  onPress={() => {
-                    triggerHaptic('selection');
-                    setModelSheetVisible(true);
-                  }}
-                  style={({ pressed }) => [
-                    styles.packPillBtn,
-                    !activePack && styles.packPillBtnNeutral,
-                    pressed && styles.quickChipPressed,
-                  ]}
-                >
-                  <Icon
-                    icon={ActivePackIcon}
-                    size="sm"
-                    color={activePack ? onPrimarySoftColor : mutedColor}
-                  />
-                  <Text
-                    numberOfLines={1}
-                    style={[styles.packPillText, !activePack && styles.packPillTextNeutral]}
-                  >
-                    {activePack ? activePackShort : 'No pack'}
-                  </Text>
-                  <Icon
-                    icon={ChevronDown}
-                    size={14}
-                    color={activePack ? onPrimarySoftColor : mutedColor}
-                  />
-                </Pressable>
-
-                {pendingAttachment ? (
-                  <Pressable
-                    testID="chat-doc-mode-btn"
-                    accessibilityRole="button"
-                    accessibilityLabel={`${docModePillLabel} mode. Tap to switch.`}
-                    onPress={handleCycleDocumentMode}
-                    style={({ pressed }) => [
-                      styles.packPillBtn,
-                      documentMode === 'standard' && styles.packPillBtnNeutral,
-                      pressed && styles.quickChipPressed,
-                    ]}
-                  >
-                    <Icon
-                      icon={DocModeIcon}
-                      size="sm"
-                      color={documentMode === 'standard' ? mutedColor : onPrimarySoftColor}
-                    />
-                    <Text
-                      numberOfLines={1}
-                      style={[
-                        styles.packPillText,
-                        documentMode === 'standard' && styles.packPillTextNeutral,
+                  {activeProfileId === PROFILE_IDS.STANDARD ? (
+                    <Pressable
+                      testID="chat-tools-btn"
+                      accessibilityRole="button"
+                      accessibilityLabel="All chat tools"
+                      onPress={() => {
+                        triggerHaptic('selection');
+                        router.push('/tools');
+                      }}
+                      onLongPress={() => {
+                        triggerHaptic('light');
+                        setToolsSheetVisible(true);
+                      }}
+                      style={({ pressed }) => [
+                        styles.quickChip,
+                        styles.quickChipSoft,
+                        pressed && styles.quickChipPressed,
                       ]}
                     >
-                      {docModePillLabel}
-                    </Text>
-                  </Pressable>
-                ) : null}
-              </View>
+                      <Icon icon={LayoutGrid} size="sm" color={theme.colors.primary} />
+                      <Text style={[styles.quickChipText, styles.quickChipTextSoft]}>
+                        All tools
+                      </Text>
+                    </Pressable>
+                  ) : null}
 
-              <View style={styles.toolbarRight}>
-                {generating && streamingTps > 0 ? (
-                  <Text testID="chat-streaming-tps" style={styles.streamingTpsText}>
-                    {streamingTps} tok/s
+                  {pendingAttachment && documentMode === 'student' ? (
+                    <>
+                      <Pressable
+                        testID="chat-doc-action-more-qa"
+                        accessibilityRole="button"
+                        onPress={() => {
+                          triggerHaptic('selection');
+                          setInput(
+                            'Generate more study questions and answers from this document with page citations.',
+                          );
+                        }}
+                        style={({ pressed }) => [
+                          styles.quickChip,
+                          pressed && styles.quickChipPressed,
+                        ]}
+                      >
+                        <Icon icon={CircleHelp} size="sm" color={theme.colors.primary} />
+                        <Text style={styles.quickChipText}>More Q&As</Text>
+                      </Pressable>
+                      <Pressable
+                        testID="chat-doc-action-quiz-me"
+                        accessibilityRole="button"
+                        onPress={() => {
+                          triggerHaptic('selection');
+                          setInput(
+                            'Quiz me from this document one question at a time with page references.',
+                          );
+                        }}
+                        style={({ pressed }) => [
+                          styles.quickChip,
+                          pressed && styles.quickChipPressed,
+                        ]}
+                      >
+                        <Icon icon={EyeOff} size="sm" color={theme.colors.primary} />
+                        <Text style={styles.quickChipText}>Quiz me</Text>
+                      </Pressable>
+                    </>
+                  ) : null}
+
+                  {pendingAttachment && documentMode === 'pro' ? (
+                    <>
+                      <Pressable
+                        testID="chat-doc-action-action-items"
+                        accessibilityRole="button"
+                        onPress={() => {
+                          triggerHaptic('selection');
+                          setInput(
+                            'Extract concrete action items and deadlines from this report with page citations.',
+                          );
+                        }}
+                        style={({ pressed }) => [
+                          styles.quickChip,
+                          pressed && styles.quickChipPressed,
+                        ]}
+                      >
+                        <Icon icon={ListChecks} size="sm" color={theme.colors.primary} />
+                        <Text style={styles.quickChipText}>Action items</Text>
+                      </Pressable>
+                      <Pressable
+                        testID="chat-doc-action-risks"
+                        accessibilityRole="button"
+                        onPress={() => {
+                          triggerHaptic('selection');
+                          setInput(
+                            'List the key risks, bottlenecks, and responsible owners from this report with page citations.',
+                          );
+                        }}
+                        style={({ pressed }) => [
+                          styles.quickChip,
+                          pressed && styles.quickChipPressed,
+                        ]}
+                      >
+                        <Icon icon={TriangleAlert} size="sm" color={theme.colors.primary} />
+                        <Text style={styles.quickChipText}>Risks & owners</Text>
+                      </Pressable>
+                    </>
+                  ) : null}
+
+                  {activeProfile.quickActions.map((action) => {
+                    const ActionIcon = QUICK_ACTION_ICONS[action.id] || MessageSquare;
+                    return (
+                      <Pressable
+                        key={action.id}
+                        testID={`chat-quick-action-${action.id}`}
+                        accessibilityRole="button"
+                        onPress={() => {
+                          triggerHaptic('selection');
+                          setInput(action.prompt);
+                        }}
+                        style={({ pressed }) => [
+                          styles.quickChip,
+                          pressed && styles.quickChipPressed,
+                        ]}
+                      >
+                        <Icon icon={ActionIcon} size="sm" color={theme.colors.primary} />
+                        <Text style={styles.quickChipText}>{action.label}</Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              )
+            ) : null}
+
+            <View testID="chat-composer-card" style={styles.composerCard}>
+              {pendingAttachment ? (
+                <View testID="chat-attachment-chip" style={styles.attachmentBar}>
+                  <Icon icon={FileText} size="sm" color={theme.colors.primary} />
+                  <Text numberOfLines={1} style={styles.attachmentBarText}>
+                    {pendingAttachment.name}
                   </Text>
-                ) : null}
-
-                {!generating ? (
+                  {attachmentMetaLabel ? (
+                    <Text style={styles.attachmentBarMeta}>{attachmentMetaLabel}</Text>
+                  ) : null}
                   <Pressable
-                    testID="chat-voice-btn"
+                    testID="chat-attachment-clear"
                     accessibilityRole="button"
-                    accessibilityLabel="Offline voice input"
+                    accessibilityLabel="Remove attached document"
                     onPress={() => {
                       triggerHaptic('light');
-                      setVoiceModalVisible(true);
+                      setPendingAttachment(null);
+                      setDocumentMode('standard');
+                    }}
+                    style={styles.attachmentClearBtn}
+                  >
+                    <Icon icon={X} size={14} color={mutedColor} />
+                  </Pressable>
+                </View>
+              ) : null}
+
+              <TextInput
+                testID="chat-input"
+                value={input}
+                onChangeText={setInput}
+                placeholder={inputPlaceholder}
+                placeholderTextColor={theme.isHighContrast ? theme.colors.text : mutedColor}
+                multiline
+                accessibilityLabel="Ask Vedok offline"
+                style={styles.input}
+              />
+
+              <View style={styles.composerToolbar}>
+                <View style={styles.toolbarLeft}>
+                  <Pressable
+                    testID="chat-attach-btn"
+                    accessibilityRole="button"
+                    accessibilityLabel="Attach local document or image"
+                    onPress={() => {
+                      triggerHaptic('light');
+                      setAttachmentSheetVisible(true);
                     }}
                     style={({ pressed }) => [
-                      styles.micCircleBtn,
+                      styles.attachCircleBtn,
+                      Boolean(pendingAttachment) && styles.attachCircleBtnActive,
                       pressed && styles.iconButtonPressed,
                     ]}
                   >
                     <Icon
-                      icon={Mic}
-                      size={theme.isElder ? 'lg' : 'md'}
-                      color={theme.isElder ? theme.colors.text : mutedColor}
+                      icon={Plus}
+                      size="md"
+                      color={pendingAttachment ? theme.colors.primary : theme.colors.text}
                     />
                   </Pressable>
-                ) : null}
 
-                {generating ? (
                   <Pressable
-                    testID="chat-stop-btn"
+                    testID="chat-pack-picker-btn"
                     accessibilityRole="button"
-                    accessibilityLabel="Stop generating"
-                    onPress={handleStop}
+                    accessibilityLabel={`Active Life Pack: ${activePack ? activePack.title : 'None'}. Tap to switch.`}
+                    onPress={() => {
+                      triggerHaptic('selection');
+                      setModelSheetVisible(true);
+                    }}
                     style={({ pressed }) => [
-                      styles.sendCircleBtn,
-                      pressed && styles.sendCircleBtnPressed,
-                    ]}
-                  >
-                    <Icon icon={Square} size="sm" color={onPrimaryColor} />
-                  </Pressable>
-                ) : (
-                  <Pressable
-                    testID="chat-send-btn"
-                    accessibilityRole="button"
-                    accessibilityLabel="Send message"
-                    accessibilityState={{ disabled: sendDisabled }}
-                    disabled={sendDisabled}
-                    onPress={handleSend}
-                    style={({ pressed }) => [
-                      styles.sendCircleBtn,
-                      (sendDisabled || sendIsIdleEmpty) && styles.sendCircleBtnMuted,
-                      pressed && styles.sendCircleBtnPressed,
+                      styles.packPillBtn,
+                      !activePack && styles.packPillBtnNeutral,
+                      pressed && styles.quickChipPressed,
                     ]}
                   >
                     <Icon
-                      icon={ArrowUp}
-                      size={theme.isElder ? 'lg' : 'md'}
-                      color={onPrimaryColor}
+                      icon={ActivePackIcon}
+                      size="sm"
+                      color={activePack ? onPrimarySoftColor : mutedColor}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[styles.packPillText, !activePack && styles.packPillTextNeutral]}
+                    >
+                      {activePack ? activePackShort : 'No pack'}
+                    </Text>
+                    <Icon
+                      icon={ChevronDown}
+                      size={14}
+                      color={activePack ? onPrimarySoftColor : mutedColor}
                     />
                   </Pressable>
-                )}
+
+                  {pendingAttachment ? (
+                    <Pressable
+                      testID="chat-doc-mode-btn"
+                      accessibilityRole="button"
+                      accessibilityLabel={`${docModePillLabel} mode. Tap to switch.`}
+                      onPress={handleCycleDocumentMode}
+                      style={({ pressed }) => [
+                        styles.packPillBtn,
+                        documentMode === 'standard' && styles.packPillBtnNeutral,
+                        pressed && styles.quickChipPressed,
+                      ]}
+                    >
+                      <Icon
+                        icon={DocModeIcon}
+                        size="sm"
+                        color={documentMode === 'standard' ? mutedColor : onPrimarySoftColor}
+                      />
+                      <Text
+                        numberOfLines={1}
+                        style={[
+                          styles.packPillText,
+                          documentMode === 'standard' && styles.packPillTextNeutral,
+                        ]}
+                      >
+                        {docModePillLabel}
+                      </Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+
+                <View style={styles.toolbarRight}>
+                  {generating && streamingTps > 0 ? (
+                    <Text testID="chat-streaming-tps" style={styles.streamingTpsText}>
+                      {streamingTps} tok/s
+                    </Text>
+                  ) : null}
+
+                  {!generating ? (
+                    <Pressable
+                      testID="chat-voice-btn"
+                      accessibilityRole="button"
+                      accessibilityLabel="Offline voice input"
+                      onPress={() => {
+                        triggerHaptic('light');
+                        setVoiceModalVisible(true);
+                      }}
+                      style={({ pressed }) => [
+                        styles.micCircleBtn,
+                        pressed && styles.iconButtonPressed,
+                      ]}
+                    >
+                      <Icon
+                        icon={Mic}
+                        size={theme.isElder ? 'lg' : 'md'}
+                        color={theme.isElder ? theme.colors.text : mutedColor}
+                      />
+                    </Pressable>
+                  ) : null}
+
+                  {generating ? (
+                    <Pressable
+                      testID="chat-stop-btn"
+                      accessibilityRole="button"
+                      accessibilityLabel="Stop generating"
+                      onPress={handleStop}
+                      style={({ pressed }) => [
+                        styles.sendCircleBtn,
+                        pressed && styles.sendCircleBtnPressed,
+                      ]}
+                    >
+                      <Icon icon={Square} size="sm" color={onPrimaryColor} />
+                    </Pressable>
+                  ) : (
+                    <Pressable
+                      testID="chat-send-btn"
+                      accessibilityRole="button"
+                      accessibilityLabel="Send message"
+                      accessibilityState={{ disabled: sendDisabled }}
+                      disabled={sendDisabled}
+                      onPress={handleSend}
+                      style={({ pressed }) => [
+                        styles.sendCircleBtn,
+                        (sendDisabled || sendIsIdleEmpty) && styles.sendCircleBtnMuted,
+                        pressed && styles.sendCircleBtnPressed,
+                      ]}
+                    >
+                      <Icon
+                        icon={ArrowUp}
+                        size={theme.isElder ? 'lg' : 'md'}
+                        color={onPrimaryColor}
+                      />
+                    </Pressable>
+                  )}
+                </View>
               </View>
             </View>
           </View>
-        </View>
-      </KeyboardAvoidingView>
+        </KeyboardAvoidingView>
+      </View>
 
       <StatusToast
         visible={Boolean(statusNote)}

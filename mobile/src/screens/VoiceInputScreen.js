@@ -63,10 +63,21 @@ export function VoiceInputScreen({
   const [sttError, setSttError] = useState('');
   const [missingPackLocale, setMissingPackLocale] = useState('');
   const [downloadingPack, setDownloadingPack] = useState(false);
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
 
   const isListeningRef = useRef(false);
   const sessionBaseTextRef = useRef('');
   const activeLocaleRef = useRef(resolveSpeechLocale(language));
+  const keyboardWrapRef = useRef(null);
+
+  const handleKeyboardWrapLayout = useCallback(() => {
+    if (Platform.OS !== 'android') return;
+    keyboardWrapRef.current?.measureInWindow?.((_x, y) => {
+      if (Number.isFinite(y) && y >= 0) {
+        setKeyboardOffset((prev) => (prev === y ? prev : y));
+      }
+    });
+  }, []);
 
   const stopRecognition = useCallback(() => {
     if (!isListeningRef.current) {
@@ -248,117 +259,121 @@ export function VoiceInputScreen({
         </Text>
       </View>
 
-      <KeyboardAvoidingView
-        style={styles.main}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.transcriptSection}>
-          <Text
-            testID="voice-input-status"
-            style={[styles.statusText, isListening && styles.statusTextActive]}
-          >
-            {statusText}
-          </Text>
-
-          <View style={styles.transcriptCard}>
-            <TextInput
-              testID="voice-input-transcript-input"
-              value={transcript}
-              onChangeText={setTranscript}
-              multiline
-              placeholder="Speak offline or type your prompt here…"
-              placeholderTextColor={mutedColor}
-              accessibilityLabel="Voice transcript"
-              style={styles.transcriptInput}
-            />
-            <Text testID="voice-input-meta" style={styles.metaText}>
-              {currentLanguageMeta.name} · 0 audio uploaded
+      <View ref={keyboardWrapRef} style={styles.main} onLayout={handleKeyboardWrapLayout}>
+        <KeyboardAvoidingView
+          testID="voice-input-keyboard-avoiding-view"
+          style={styles.main}
+          behavior="padding"
+          keyboardVerticalOffset={keyboardOffset}
+        >
+          <View style={styles.transcriptSection}>
+            <Text
+              testID="voice-input-status"
+              style={[styles.statusText, isListening && styles.statusTextActive]}
+            >
+              {statusText}
             </Text>
-          </View>
 
-          {!sttReady ? (
-            <View testID="voice-input-fallback-notice" style={styles.noticeCard}>
-              <Icon icon={WifiOff} size="sm" color={onWarningSoftColor} />
-              <Text style={styles.noticeText}>
-                On-device speech recognition is unavailable on this device. You can type or use your
-                keyboard&apos;s offline microphone above.
+            <View style={styles.transcriptCard}>
+              <TextInput
+                testID="voice-input-transcript-input"
+                value={transcript}
+                onChangeText={setTranscript}
+                multiline
+                placeholder="Speak offline or type your prompt here…"
+                placeholderTextColor={mutedColor}
+                accessibilityLabel="Voice transcript"
+                style={styles.transcriptInput}
+              />
+              <Text testID="voice-input-meta" style={styles.metaText}>
+                {currentLanguageMeta.name} · 0 audio uploaded
               </Text>
             </View>
-          ) : null}
 
-          {sttReady && sttError ? (
-            <>
-              <View testID="voice-input-error-notice" style={styles.noticeCard}>
-                <Icon icon={MicOff} size="sm" color={onWarningSoftColor} />
-                <Text style={styles.noticeText}>{sttError}</Text>
-              </View>
-              {missingPackLocale ? (
-                <AppButton
-                  testID="voice-input-download-pack"
-                  title="Download Speech Pack"
-                  variant="secondary"
-                  loading={downloadingPack}
-                  onPress={handleDownloadSpeechPack}
-                />
-              ) : null}
-            </>
-          ) : null}
-        </View>
-
-        <View style={styles.controlsSection}>
-          <VoiceWaveform
-            testID="voice-input-waveform"
-            bars={SCREEN_BARS}
-            active={isListening}
-            reduceMotion={reduceMotion}
-            rowStyle={styles.barsRow}
-            barStyle={styles.bar}
-            softBarStyle={styles.barSoft}
-            idleBarStyle={styles.barIdle}
-          />
-
-          <Pressable
-            testID="voice-input-mic-btn"
-            accessibilityRole="button"
-            accessibilityLabel={isListening ? 'Pause listening' : 'Start listening'}
-            accessibilityState={{ disabled: !sttReady, busy: isListening }}
-            disabled={!sttReady}
-            onPress={handleToggleMic}
-            style={({ pressed }) => [
-              styles.micBtn,
-              !sttReady && styles.micBtnDisabled,
-              sttReady && pressed && styles.micBtnPressed,
-            ]}
-          >
             {!sttReady ? (
-              <Icon icon={MicOff} size={28} color={mutedColor} />
-            ) : isListening ? (
-              <Icon icon={Square} size="lg" color={onPrimaryColor} />
-            ) : (
-              <Icon icon={Mic} size={28} color={onPrimaryColor} />
-            )}
-          </Pressable>
+              <View testID="voice-input-fallback-notice" style={styles.noticeCard}>
+                <Icon icon={WifiOff} size="sm" color={onWarningSoftColor} />
+                <Text style={styles.noticeText}>
+                  On-device speech recognition is unavailable on this device. You can type or use
+                  your keyboard&apos;s offline microphone above.
+                </Text>
+              </View>
+            ) : null}
 
-          <View style={styles.actionsRow}>
-            <AppButton
-              testID="voice-input-cancel-btn"
-              title="Cancel"
-              variant="secondary"
-              onPress={handleCancel}
-              style={styles.actionBtn}
-            />
-            <AppButton
-              testID="voice-input-send-btn"
-              title="Send to Chat"
-              variant="primary"
-              disabled={!transcript.trim()}
-              icon={<Icon icon={ArrowUp} size="sm" color={onPrimaryColor} />}
-              onPress={handleSendToChat}
-              style={styles.actionBtn}
-            />
+            {sttReady && sttError ? (
+              <>
+                <View testID="voice-input-error-notice" style={styles.noticeCard}>
+                  <Icon icon={MicOff} size="sm" color={onWarningSoftColor} />
+                  <Text style={styles.noticeText}>{sttError}</Text>
+                </View>
+                {missingPackLocale ? (
+                  <AppButton
+                    testID="voice-input-download-pack"
+                    title="Download Speech Pack"
+                    variant="secondary"
+                    loading={downloadingPack}
+                    onPress={handleDownloadSpeechPack}
+                  />
+                ) : null}
+              </>
+            ) : null}
           </View>
-        </View>
-      </KeyboardAvoidingView>
+
+          <View style={styles.controlsSection}>
+            <VoiceWaveform
+              testID="voice-input-waveform"
+              bars={SCREEN_BARS}
+              active={isListening}
+              reduceMotion={reduceMotion}
+              rowStyle={styles.barsRow}
+              barStyle={styles.bar}
+              softBarStyle={styles.barSoft}
+              idleBarStyle={styles.barIdle}
+            />
+
+            <Pressable
+              testID="voice-input-mic-btn"
+              accessibilityRole="button"
+              accessibilityLabel={isListening ? 'Pause listening' : 'Start listening'}
+              accessibilityState={{ disabled: !sttReady, busy: isListening }}
+              disabled={!sttReady}
+              onPress={handleToggleMic}
+              style={({ pressed }) => [
+                styles.micBtn,
+                !sttReady && styles.micBtnDisabled,
+                sttReady && pressed && styles.micBtnPressed,
+              ]}
+            >
+              {!sttReady ? (
+                <Icon icon={MicOff} size={28} color={mutedColor} />
+              ) : isListening ? (
+                <Icon icon={Square} size="lg" color={onPrimaryColor} />
+              ) : (
+                <Icon icon={Mic} size={28} color={onPrimaryColor} />
+              )}
+            </Pressable>
+
+            <View style={styles.actionsRow}>
+              <AppButton
+                testID="voice-input-cancel-btn"
+                title="Cancel"
+                variant="secondary"
+                onPress={handleCancel}
+                style={styles.actionBtn}
+              />
+              <AppButton
+                testID="voice-input-send-btn"
+                title="Send to Chat"
+                variant="primary"
+                disabled={!transcript.trim()}
+                icon={<Icon icon={ArrowUp} size="sm" color={onPrimaryColor} />}
+                onPress={handleSendToChat}
+                style={styles.actionBtn}
+              />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </View>
     </ScreenContainer>
   );
 }
