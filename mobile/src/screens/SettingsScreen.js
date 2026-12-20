@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import {
   Activity,
@@ -37,7 +38,7 @@ import { triggerHaptic } from '../utils/haptics';
 import { clearKidPin, getPinStatus, setKidPin, verifyKidPin } from '../utils/securePin';
 import { createSettingsStyles } from './SettingsScreen.styles';
 
-const APP_VERSION = '1.0.0';
+const APP_VERSION = Constants?.expoConfig?.version || '1.1.0';
 
 const THEME_OPTIONS = Object.freeze([
   { value: 'system', label: 'System' },

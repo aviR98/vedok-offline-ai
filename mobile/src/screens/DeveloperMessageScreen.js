@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { Mail } from 'lucide-react-native';
 
@@ -12,6 +13,8 @@ import { ListRow } from '../components/ListRow';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { createDeveloperMessageStyles } from './DeveloperMessageScreen.styles';
 
+const APP_VERSION = Constants?.expoConfig?.version || '1.1.0';
+
 export function DeveloperMessageScreen() {
   const router = useRouter();
   const theme = useTheme();
@@ -23,7 +26,7 @@ export function DeveloperMessageScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.headerSection}>
           <Text testID="developer-message-version" style={styles.versionLabel}>
-            Version 1.0.0 · December 2026
+            Version {APP_VERSION} · December 2026
           </Text>
           <Text testID="developer-message-title" style={styles.headline}>
             Why we built Vedok to stay on your phone

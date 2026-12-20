@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import {
   BookOpen,
@@ -18,6 +19,8 @@ import { Icon } from '../components/Icon';
 import { ListRow } from '../components/ListRow';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { createAboutStyles } from './AboutScreen.styles';
+
+const APP_VERSION = Constants?.expoConfig?.version || '1.1.0';
 
 const FAQ_ITEMS = [
   {
@@ -67,7 +70,7 @@ export function AboutScreen() {
         <View style={styles.headerSection}>
           <View style={styles.brandRow}>
             <Icon icon={BookOpen} size="sm" color={theme.colors.primary} />
-            <Text style={styles.brandLabel}>Vedok 1.0.0 · Runs fully offline</Text>
+            <Text style={styles.brandLabel}>Vedok {APP_VERSION} · Runs fully offline</Text>
           </View>
           <Text style={styles.headline}>About Vedok</Text>
           <Text style={styles.subtitle}>

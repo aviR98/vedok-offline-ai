@@ -46,7 +46,7 @@ import { StatusToast } from '../components/StatusToast';
 import { createSupportRequestStyles } from './SupportRequestScreen.styles';
 
 const SUPPORT_EMAIL = 'support@vedok.app';
-const APP_VERSION = Constants?.expoConfig?.version || '1.0.1';
+const APP_VERSION = Constants?.expoConfig?.version || '1.1.0';
 
 const TOPICS = ['Bug report', 'Crash report', 'Model speed', 'Feature idea', 'Life Pack issue'];
 export const REPORT_MODULES = [

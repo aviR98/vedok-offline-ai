@@ -29,12 +29,12 @@ class Settings(BaseSettings):
     )
 
     env: Literal["development", "test", "production"] = "development"
-    app_version: str = "1.0.0"
+    app_version: str = "1.1.0"
     min_supported_app_version: str = Field(
         default="1.0.0", min_length=5, max_length=24, pattern=SEMVER_PATTERN
     )
     latest_app_version: str = Field(
-        default="1.0.0", min_length=5, max_length=24, pattern=SEMVER_PATTERN
+        default="1.1.0", min_length=5, max_length=24, pattern=SEMVER_PATTERN
     )
 
     allowed_origins: str = "http://localhost:3000"

@@ -503,7 +503,7 @@ def test_b14_app_version_endpoint_defaults_and_manifest_override(
     body = resp.json()
     assert body["schema_version"] == "1"
     assert body["min_supported_app_version"] == "1.0.0"
-    assert body["latest_app_version"] == "1.0.0"
+    assert body["latest_app_version"] == "1.1.0"
     assert body["force_update_url"] is None
     assert body["manifest_version"] == "2026.12.1"
     assert body["packs_version"] == "2026.12.1"
