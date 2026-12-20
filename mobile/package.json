@@ -12,6 +12,7 @@
     "test": "jest"
   },
   "dependencies": {
+    "@e965/xlsx": "^0.20.3",
     "@expo-google-fonts/ibm-plex-mono": "^0.4.2",
     "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
     "@noble/ed25519": "3.3.0",
