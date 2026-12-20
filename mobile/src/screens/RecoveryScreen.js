@@ -30,7 +30,7 @@ import { createRecoveryStyles } from './RecoveryScreen.styles';
 const LOWER_CONTEXT_TARGET = 2048;
 
 function getAppVersion() {
-  return Constants?.expoConfig?.version || '1.1.0';
+  return Constants?.expoConfig?.version || '1.1.1';
 }
 
 export function buildSanitizedRecoveryReport({

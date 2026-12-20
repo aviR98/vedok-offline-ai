@@ -13,7 +13,7 @@ import { ListRow } from '../components/ListRow';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { createDeveloperMessageStyles } from './DeveloperMessageScreen.styles';
 
-const APP_VERSION = Constants?.expoConfig?.version || '1.1.0';
+const APP_VERSION = Constants?.expoConfig?.version || '1.1.1';
 
 export function DeveloperMessageScreen() {
   const router = useRouter();

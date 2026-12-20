@@ -20,7 +20,7 @@ import { ListRow } from '../components/ListRow';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { createAboutStyles } from './AboutScreen.styles';
 
-const APP_VERSION = Constants?.expoConfig?.version || '1.1.0';
+const APP_VERSION = Constants?.expoConfig?.version || '1.1.1';
 
 const FAQ_ITEMS = [
   {
