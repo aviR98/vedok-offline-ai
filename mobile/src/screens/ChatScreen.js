@@ -99,6 +99,7 @@ import { telemetryService } from '../services/TelemetryService';
 import { buildBranchView } from '../utils/branchTree';
 import { buildEffectiveRagContext, shouldPersistChat } from '../utils/chatHelpers';
 import { triggerHaptic } from '../utils/haptics';
+import { logger } from '../utils/logger';
 import { getPinStatus, verifyKidPin } from '../utils/securePin';
 import { emitThreadsChanged } from '../utils/threadEvents';
 import { createChatStyles } from './ChatScreen.styles';
@@ -631,12 +632,20 @@ export function ChatScreen() {
         }
         let packCitations = [];
         if (activePack && !isContinuation) {
-          const snippets = await packSearchService.searchPack({
-            pack: activePack,
-            query: queryForSources,
-          });
-          packCitations = Array.isArray(snippets) ? snippets : [];
-          ragContext = formatRagContext(packCitations);
+          try {
+            const snippets = await packSearchService.searchPack({
+              pack: activePack,
+              query: queryForSources,
+            });
+            packCitations = Array.isArray(snippets) ? snippets : [];
+            ragContext = formatRagContext(packCitations);
+          } catch (packErr) {
+            logger.warn('ChatScreen', {
+              event: 'pack_search_failed',
+              packId: activePack.id,
+              message: packErr?.message,
+            });
+          }
         }
         citations = [...docCitations, ...packCitations];
         const [persona, memories] = await Promise.all([
