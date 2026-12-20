@@ -182,11 +182,121 @@ jest.mock('react-native-gesture-handler', () => {
     BaseButton: passthrough,
     GestureDetector: passthrough,
     Gesture: {
-      Pan: () => ({ onStart: () => ({}), onUpdate: () => ({}), onEnd: () => ({}) }),
-      Tap: () => ({ onEnd: () => ({}) }),
+      Pan: () => {
+        const pan = {
+          enabled: () => pan,
+          activeOffsetY: () => pan,
+          failOffsetX: () => pan,
+          onBegin: () => pan,
+          onStart: () => pan,
+          onUpdate: (cb) => {
+            pan._onUpdate = cb;
+            return pan;
+          },
+          onEnd: (cb) => {
+            pan._onEnd = cb;
+            return pan;
+          },
+          onFinalize: () => pan,
+        };
+        return pan;
+      },
+      Tap: () => {
+        const tap = {
+          enabled: () => tap,
+          onEnd: (cb) => {
+            tap._onEnd = cb;
+            return tap;
+          },
+        };
+        return tap;
+      },
     },
     gestureHandlerRootHOC: (Component) => Component,
     enableExperimentalWebImplementation: jest.fn(),
+  };
+});
+
+jest.mock('react-native-reanimated', () => {
+  const React = require('react');
+  const { View, Text, ScrollView, Image } = require('react-native');
+  const makeLayoutAnim = () => {
+    const anim = {
+      duration: () => anim,
+      delay: () => anim,
+      easing: () => anim,
+      springify: () => anim,
+      damping: () => anim,
+      stiffness: () => anim,
+      reduceMotion: () => anim,
+    };
+    return anim;
+  };
+  const Animated = {
+    View,
+    Text,
+    ScrollView,
+    Image,
+    createAnimatedComponent: (Component) => Component,
+  };
+  return {
+    __esModule: true,
+    default: Animated,
+    Animated,
+    createAnimatedComponent: (Component) => Component,
+    useSharedValue: (init) => {
+      const ref = React.useRef(null);
+      if (ref.current === null) {
+        const box = {
+          value: init,
+          get() {
+            return box.value;
+          },
+          set(next) {
+            box.value = typeof next === 'function' ? next(box.value) : next;
+          },
+        };
+        ref.current = box;
+      }
+      return ref.current;
+    },
+    useAnimatedStyle: (updater) => updater(),
+    useDerivedValue: (updater) => ({ value: updater() }),
+    useAnimatedReaction: jest.fn(),
+    useAnimatedRef: () => ({ current: null }),
+    useReducedMotion: () => false,
+    withTiming: jest.fn((toValue, _config, cb) => {
+      if (typeof cb === 'function') cb(true);
+      return toValue;
+    }),
+    withSpring: jest.fn((toValue, _config, cb) => {
+      if (typeof cb === 'function') cb(true);
+      return toValue;
+    }),
+    withSequence: jest.fn((...values) => values[values.length - 1]),
+    withDelay: jest.fn((_delay, val) => val),
+    withRepeat: jest.fn((val) => val),
+    cancelAnimation: jest.fn(),
+    runOnJS:
+      (fn) =>
+      (...args) =>
+        fn(...args),
+    Easing: {
+      bezier: jest.fn(() => jest.fn()),
+      linear: jest.fn(),
+      ease: jest.fn(),
+      inOut: jest.fn((x) => x),
+      out: jest.fn((x) => x),
+      in: jest.fn((x) => x),
+    },
+    ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
+    Extrapolation: { CLAMP: 'clamp', EXTEND: 'extend', IDENTITY: 'identity' },
+    interpolate: (val, _input, output) => output[0],
+    LinearTransition: makeLayoutAnim(),
+    FadeIn: makeLayoutAnim(),
+    FadeOut: makeLayoutAnim(),
+    SlideInDown: makeLayoutAnim(),
+    SlideOutDown: makeLayoutAnim(),
   };
 });
 
