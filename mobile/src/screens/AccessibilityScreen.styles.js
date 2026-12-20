@@ -1,29 +1,38 @@
 import { StyleSheet } from 'react-native';
 
-export const createAccessibilityStyles = (theme) =>
-  StyleSheet.create({
+export const createAccessibilityStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const sunkenColor = theme.colors.sunken || theme.colors.surfaceAlt;
+  const hairlineColor = theme.colors.hairline || theme.colors.border;
+
+  return StyleSheet.create({
     scrollContent: {
-      gap: theme.spacing.md,
-      paddingBottom: theme.spacing.xxl,
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.section,
+      gap: theme.spacing.lg,
+    },
+    header: {
+      gap: theme.spacing.xs,
     },
     headline: {
-      ...theme.typography.headline,
+      ...theme.typography.title,
       color: theme.colors.text,
     },
     subtitle: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+      ...theme.typography.callout,
+      color: mutedColor,
     },
     card: {
       backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
+      borderColor: hairlineColor,
       borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.md,
-      gap: theme.spacing.sm,
+      borderRadius: theme.radii.default,
+      padding: theme.spacing.base,
+      gap: theme.spacing.md,
     },
     cardTitle: {
-      ...theme.typography.subtitle,
+      ...theme.typography.headline,
       color: theme.colors.text,
     },
     scaleRow: {
@@ -33,7 +42,7 @@ export const createAccessibilityStyles = (theme) =>
       gap: theme.spacing.sm,
     },
     scaleValue: {
-      ...theme.typography.title,
+      ...theme.typography.monoLg,
       color: theme.colors.primary,
     },
     presetsRow: {
@@ -46,47 +55,37 @@ export const createAccessibilityStyles = (theme) =>
       minWidth: 58,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: theme.spacing.sm,
-      borderRadius: theme.radii.pill,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
+      paddingHorizontal: theme.spacing.md,
+      borderRadius: theme.radii.full,
+      backgroundColor: sunkenColor,
     },
     presetActive: {
       backgroundColor: theme.colors.primarySoft,
-      borderColor: theme.colors.primary,
     },
     presetText: {
-      ...theme.typography.caption,
+      ...theme.typography.footnote,
       color: theme.colors.text,
     },
     presetTextActive: {
-      color: theme.colors.primary,
+      ...theme.typography.sectionLabel,
+      color: theme.colors.onPrimarySoft || theme.colors.primary,
     },
     previewBox: {
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.md,
-      padding: theme.spacing.md,
+      backgroundColor: sunkenColor,
+      borderRadius: theme.radii.default,
+      padding: theme.spacing.base,
       gap: theme.spacing.xs,
     },
     previewText: {
       ...theme.typography.body,
       color: theme.colors.text,
     },
-    toggleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: theme.spacing.md,
+    caption: {
+      ...theme.typography.footnote,
+      color: mutedColor,
     },
-    toggleText: {
-      flex: 1,
+    footerMeta: {
       gap: theme.spacing.xs,
     },
-    caption: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
-    },
   });
+};

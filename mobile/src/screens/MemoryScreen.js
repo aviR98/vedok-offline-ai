@@ -2,6 +2,11 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, Pressable, ScrollView, Switch, Text, TextInput, View } from 'react-native';
 import { Plus, Trash2 } from 'lucide-react-native';
 
+import { AppButton } from '../components/AppButton';
+import { GroupedList } from '../components/GroupedList';
+import { Icon } from '../components/Icon';
+import { ListRow } from '../components/ListRow';
+import { ScreenContainer } from '../components/ScreenContainer';
 import { useApp } from '../context/AppContext';
 import {
   clearUserMemory,
@@ -12,8 +17,6 @@ import {
 } from '../storage/sqlite';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
-import { AppButton } from '../components/AppButton';
-import { ScreenContainer } from '../components/ScreenContainer';
 import { createMemoryStyles } from './MemoryScreen.styles';
 
 const CATEGORIES = ['preference', 'profile', 'instruction'];
@@ -22,6 +25,9 @@ export function MemoryScreen() {
   const { memoryEnabled, updateMemoryEnabled } = useApp();
   const theme = useTheme();
   const styles = useMemo(() => createMemoryStyles(theme), [theme]);
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const sunkenColor = theme.colors.sunken || theme.colors.surfaceAlt;
+  const onPrimaryColor = theme.colors.onPrimary || theme.colors.textInverse;
 
   const [entries, setEntries] = useState([]);
   const [draft, setDraft] = useState('');
@@ -87,28 +93,28 @@ export function MemoryScreen() {
   };
 
   return (
-    <ScreenContainer padded>
+    <ScreenContainer>
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <Text style={styles.headline}>On-Device Memory</Text>
-        <Text style={styles.subtitle}>
-          Short preferences and instructions kept strictly inside local SQLite. You control every
-          line.
-        </Text>
-
-        <View style={styles.toggleRow}>
-          <View style={styles.toggleText}>
-            <Text style={styles.cardTitle}>Use Saved Instructions in Chat</Text>
-            <Text style={styles.caption}>Disabled automatically during Incognito sessions.</Text>
-          </View>
-          <Switch
-            testID="memory-master-switch"
-            value={memoryEnabled}
-            onValueChange={updateMemoryEnabled}
-            accessibilityLabel="Use saved instructions in chat"
-            trackColor={{ false: theme.colors.borderStrong, true: theme.colors.primary }}
-            thumbColor={theme.colors.surface}
-          />
+        <View style={styles.header}>
+          <Text style={styles.headline}>On-Device Memory</Text>
+          <Text style={styles.subtitle}>
+            Short preferences and instructions kept strictly inside local SQLite. You control every
+            line.
+          </Text>
         </View>
+
+        <GroupedList>
+          <ListRow
+            title="Use Saved Instructions in Chat"
+            subtitle="Disabled automatically during Incognito sessions."
+            switchProps={{
+              testID: 'memory-master-switch',
+              value: memoryEnabled,
+              onValueChange: updateMemoryEnabled,
+              accessibilityLabel: 'Use saved instructions in chat',
+            }}
+          />
+        </GroupedList>
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Add Note or Preference</Text>
@@ -117,7 +123,7 @@ export function MemoryScreen() {
             value={draft}
             onChangeText={setDraft}
             placeholder="e.g. Answer in bullet points with metric units"
-            placeholderTextColor={theme.colors.textSecondary}
+            placeholderTextColor={mutedColor}
             style={styles.input}
           />
           <View style={styles.catRow}>
@@ -140,40 +146,48 @@ export function MemoryScreen() {
             testID="memory-add-btn"
             title="Save Instruction"
             disabled={!draft.trim()}
-            icon={<Plus size={18} color={theme.colors.textInverse} />}
+            icon={<Icon icon={Plus} size="md" color={onPrimaryColor} />}
             onPress={handleAdd}
           />
         </View>
 
-        {entries.map((item) => (
-          <View key={item.id} testID={`memory-row-${item.id}`} style={styles.memoryRow}>
-            <View style={styles.memoryTextWrap}>
-              <Text style={styles.caption}>{item.category}</Text>
-              <Text style={styles.memoryText}>{item.content}</Text>
-            </View>
-            <Switch
-              value={Boolean(item.enabled)}
-              onValueChange={() => handleToggle(item)}
-              accessibilityLabel={`Enable memory ${item.content}`}
-              trackColor={{ false: theme.colors.borderStrong, true: theme.colors.primary }}
-              thumbColor={theme.colors.surface}
-            />
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Delete saved instruction"
-              onPress={() => handleDelete(item.id)}
-              style={styles.delBtn}
-            >
-              <Trash2 size={18} color={theme.colors.danger} />
-            </Pressable>
-          </View>
-        ))}
-
         {entries.length > 0 ? (
-          <AppButton title="Clear All Memories" variant="danger" onPress={handleClearAll} />
+          <GroupedList label="Saved instructions">
+            {entries.map((item) => (
+              <ListRow
+                key={item.id}
+                testID={`memory-row-${item.id}`}
+                title={item.content}
+                subtitle={item.category}
+                trailing={
+                  <View style={styles.rowTrailing}>
+                    <Switch
+                      value={Boolean(item.enabled)}
+                      onValueChange={() => handleToggle(item)}
+                      accessibilityLabel={`Enable memory ${item.content}`}
+                      trackColor={{ false: sunkenColor, true: theme.colors.primary }}
+                      thumbColor={onPrimaryColor}
+                    />
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel="Delete saved instruction"
+                      onPress={() => handleDelete(item.id)}
+                      style={({ pressed }) => [styles.delBtn, pressed && styles.delBtnPressed]}
+                    >
+                      <Icon icon={Trash2} size="md" color={theme.colors.danger} />
+                    </Pressable>
+                  </View>
+                }
+              />
+            ))}
+          </GroupedList>
         ) : (
           <Text style={styles.caption}>No saved instructions yet.</Text>
         )}
+
+        {entries.length > 0 ? (
+          <AppButton title="Clear All Memories" variant="danger" onPress={handleClearAll} />
+        ) : null}
       </ScrollView>
     </ScreenContainer>
   );

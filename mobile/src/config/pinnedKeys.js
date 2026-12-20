@@ -1,20 +1,25 @@
 // Pinned Ed25519 public keys synced from backend/app/data/public_keys.json.
-// DEV/MVP key only — add a second offline release key during rotation (dual-key overlap).
 
-export const DEFAULT_KEY_ID = 'vedok-ed25519-2026-01';
+export const DEFAULT_KEY_ID = 'vedok-ed25519-prod-2026-01';
 export const NEXT_KEY_ID = null;
 
 export const PINNED_PUBLIC_KEYS = Object.freeze({
+  'vedok-ed25519-prod-2026-01': 'jSokVv3YpQTYAqHSXXfYTUuLKFMeXjbXp/HjBEfzIBI=',
   'vedok-ed25519-2026-01': 'DrOK78rrKv+zXAvXOIcwF7TNt+n9d+IsL1LhqT9rLO8=',
 });
 
-export const REVOKED_KEY_IDS = Object.freeze([]);
+export const REVOKED_KEY_IDS = Object.freeze(['vedok-ed25519-2026-01']);
 
 export const KEY_METADATA = Object.freeze({
+  'vedok-ed25519-prod-2026-01': Object.freeze({
+    status: 'active',
+    not_before: '2026-12-01T00:00:00Z',
+    not_after: '2028-12-31T23:59:59Z',
+  }),
   'vedok-ed25519-2026-01': Object.freeze({
-    status: 'dev',
+    status: 'revoked',
     not_before: '2026-01-01T00:00:00Z',
-    not_after: '2027-12-31T23:59:59Z',
+    not_after: '2026-12-20T00:00:00Z',
   }),
 });
 

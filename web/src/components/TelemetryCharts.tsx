@@ -44,7 +44,7 @@ export function ChartTooltip({ active, payload, metric }: CustomTooltipProps) {
   const datum = payload[0].payload;
 
   return (
-    <div className="rounded-lg border border-border bg-surface px-3 py-2 text-xs shadow-md">
+    <div className="rounded-lg border border-border bg-elevated px-3 py-2 text-xs">
       <p className="font-semibold text-ink">{datum.fullLabel}</p>
       {metric === 'tps' && datum.tps !== null && (
         <>
@@ -57,7 +57,7 @@ export function ChartTooltip({ active, payload, metric }: CustomTooltipProps) {
         </>
       )}
       {metric === 'ttft' && datum.ttft !== null && (
-        <p className="mt-1 font-mono text-accent">Median TTFT: {datum.ttft} ms</p>
+        <p className="mt-1 font-mono text-warn">Median TTFT: {datum.ttft} ms</p>
       )}
       {metric === 'peakRam' && datum.peakRam !== null && (
         <p className="mt-1 font-mono text-ink">Median Peak RAM: {datum.peakRam} MiB</p>
@@ -96,7 +96,7 @@ export function TelemetryCharts({
     <div className="grid gap-6 lg:grid-cols-2">
       {tpsData.length > 0 && (
         <div className="rounded-xl border border-border bg-surface p-4">
-          <h3 className="text-sm font-bold text-ink">Median Throughput (Tokens / sec)</h3>
+          <h3 className="text-sm font-semibold text-ink">Median Throughput (Tokens / sec)</h3>
           <p className="mt-0.5 text-xs text-ink-muted">
             Higher is faster. Hover or tap bars for P25–P75 range and sample count.
           </p>
@@ -143,7 +143,7 @@ export function TelemetryCharts({
 
       {ttftData.length > 0 && (
         <div className="rounded-xl border border-border bg-surface p-4">
-          <h3 className="text-sm font-bold text-ink">Median Time to First Token (ms)</h3>
+          <h3 className="text-sm font-semibold text-ink">Median Time to First Token (ms)</h3>
           <p className="mt-0.5 text-xs text-ink-muted">
             Lower means faster initial response. Hover or tap bars for sample count.
           </p>
@@ -179,7 +179,7 @@ export function TelemetryCharts({
                 <Bar
                   dataKey="ttft"
                   name="Median TTFT (ms)"
-                  fill="var(--color-accent)"
+                  fill="var(--color-warn)"
                   radius={[4, 4, 0, 0]}
                 />
               </BarChart>
@@ -190,7 +190,7 @@ export function TelemetryCharts({
 
       {ramData.length > 0 && (
         <div className="rounded-xl border border-border bg-surface p-4 lg:col-span-2">
-          <h3 className="text-sm font-bold text-ink">Median Peak RAM (MiB)</h3>
+          <h3 className="text-sm font-semibold text-ink">Median Peak RAM (MiB)</h3>
           <p className="mt-0.5 text-xs text-ink-muted">
             Observed process peak memory during on-device generation. Hover or tap bars for sample
             count.

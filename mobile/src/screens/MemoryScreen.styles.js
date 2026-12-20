@@ -1,58 +1,53 @@
 import { StyleSheet } from 'react-native';
 
-export const createMemoryStyles = (theme) =>
-  StyleSheet.create({
+export const createMemoryStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const sunkenColor = theme.colors.sunken || theme.colors.surfaceAlt;
+  const hairlineColor = theme.colors.hairline || theme.colors.border;
+  const controlBorderColor = theme.colors.controlBorder || theme.colors.borderStrong;
+
+  return StyleSheet.create({
     scrollContent: {
-      gap: theme.spacing.md,
-      paddingBottom: theme.spacing.xxl,
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.section,
+      gap: theme.spacing.lg,
+    },
+    header: {
+      gap: theme.spacing.xs,
     },
     headline: {
-      ...theme.typography.headline,
+      ...theme.typography.title,
       color: theme.colors.text,
     },
     subtitle: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
-    },
-    toggleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.md,
-      gap: theme.spacing.md,
-    },
-    toggleText: {
-      flex: 1,
-      gap: theme.spacing.xs,
+      ...theme.typography.callout,
+      color: mutedColor,
     },
     card: {
       backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
+      borderColor: hairlineColor,
       borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.md,
-      gap: theme.spacing.sm,
+      borderRadius: theme.radii.default,
+      padding: theme.spacing.base,
+      gap: theme.spacing.md,
     },
     cardTitle: {
-      ...theme.typography.subtitle,
+      ...theme.typography.headline,
       color: theme.colors.text,
     },
     caption: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+      ...theme.typography.footnote,
+      color: mutedColor,
     },
     input: {
       ...theme.typography.body,
       color: theme.colors.text,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
+      backgroundColor: theme.colors.surface,
+      borderColor: controlBorderColor,
       borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.md,
-      paddingHorizontal: theme.spacing.md,
+      borderRadius: theme.radii.default,
+      paddingHorizontal: theme.spacing.base,
       paddingVertical: theme.spacing.sm,
       minHeight: theme.minTouchTarget,
     },
@@ -64,47 +59,35 @@ export const createMemoryStyles = (theme) =>
     chip: {
       minHeight: theme.minTouchTarget,
       justifyContent: 'center',
-      paddingHorizontal: theme.spacing.md,
-      borderRadius: theme.radii.pill,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
+      paddingHorizontal: theme.spacing.base,
+      borderRadius: theme.radii.full,
+      backgroundColor: sunkenColor,
     },
     chipActive: {
       backgroundColor: theme.colors.primarySoft,
-      borderColor: theme.colors.primary,
     },
     chipText: {
-      ...theme.typography.caption,
+      ...theme.typography.footnote,
       color: theme.colors.text,
     },
     chipTextActive: {
-      color: theme.colors.primary,
+      ...theme.typography.sectionLabel,
+      color: theme.colors.onPrimarySoft || theme.colors.primary,
     },
-    memoryRow: {
+    rowTrailing: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: theme.spacing.sm,
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.md,
-      padding: theme.spacing.md,
-    },
-    memoryTextWrap: {
-      flex: 1,
-      gap: theme.spacing.xs,
-    },
-    memoryText: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.text,
     },
     delBtn: {
       minWidth: theme.minTouchTarget,
       minHeight: theme.minTouchTarget,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: theme.radii.sm,
+      borderRadius: theme.radii.badge,
+    },
+    delBtnPressed: {
       backgroundColor: theme.colors.dangerSoft,
     },
   });
+};

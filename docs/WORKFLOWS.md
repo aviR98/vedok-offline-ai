@@ -24,6 +24,9 @@ Tool: `backend/scripts/sign_manifest.py` (run from `backend/` with `.venv` activ
 python -m scripts.sign_manifest keygen --out-dir /secure/offline/dir --key-id vedok-ed25519-YYYY-NN
 
 # 2. Sign unsigned payload JSON -> detached Ed25519 + RFC 8785 envelope
+# Note: verified Hugging Face model coordinates are staged in app/data/manifest.hf.payload.json.
+# When signing for release, copy/sign it into manifest.payload.json + manifest.json AND sync
+# web/src/lib/fallbackData.ts (FALLBACK_MANIFEST_PAYLOAD) so CI catalog parity passes.
 python -m scripts.sign_manifest sign \
   --input app/data/manifest.payload.json \
   --key /secure/offline/dir/signing.pem \

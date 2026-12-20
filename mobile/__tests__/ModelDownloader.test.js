@@ -1,4 +1,10 @@
-import { ModelDownloader } from '../src/services/ModelDownloader';
+import {
+  getModelSourceLabel,
+  getPersistedModelSourceLabel,
+  MODEL_SOURCE_LABELS,
+  ModelDownloader,
+} from '../src/services/ModelDownloader';
+import { sha256File } from '../modules/vedok-file-utils';
 
 const VALID_HASH = 'a'.repeat(64);
 const BASE_MODEL = {
@@ -221,9 +227,149 @@ describe('ModelDownloader', () => {
     expect(deps.moveFileAtomic).toHaveBeenCalled();
     expect(deps.excludeFromBackup).toHaveBeenCalledWith(res.localUri);
     expect(deps.saveModel).toHaveBeenCalledWith(
-      { ...BASE_MODEL, status: 'active', min_app_version: '1.0.0' },
+      {
+        ...BASE_MODEL,
+        status: 'active',
+        min_app_version: '1.0.0',
+        source_label: MODEL_SOURCE_LABELS.VERIFIED_CATALOG,
+      },
       res.localUri,
       { setActive: true },
     );
+    expect(getPersistedModelSourceLabel(BASE_MODEL.id)).toBe('Verified catalog');
+    expect(getModelSourceLabel({ id: BASE_MODEL.id })).toBe('Verified catalog');
+  });
+
+  it('supports HF 302 redirect URLs and HTTP 206 Range resume without wiping .tmp', async () => {
+    const hfModel = {
+      ...BASE_MODEL,
+      id: 'gemma-3-1b-it-q4_k_m',
+      download_url:
+        'https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/f9c28bcd85737ffc5aef028638d3341d49869c27/gemma-3-1b-it-Q4_K_M.gguf',
+    };
+    const seenResumeArgs = [];
+    let resolveFirstAttempt;
+    const mockResumable = {
+      downloadAsync: jest.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveFirstAttempt = resolve;
+          }),
+      ),
+      pauseAsync: jest.fn(async () => ({ resumeData: '524288' })),
+      resumeAsync: jest.fn(async () => ({
+        uri: 'file:///mock-documents/models/gemma-3-1b-it-q4_k_m.tmp',
+        status: 206,
+        headers: { 'content-range': 'bytes 524288-1023/1024' },
+      })),
+    };
+
+    const deps = makeDeps({
+      downloadToFile: undefined,
+      sha256: jest.fn(async () => `  ${VALID_HASH.toUpperCase()}  `),
+      createResumable: jest.fn((url, _tmp, _opts, _cb, resumeData) => {
+        seenResumeArgs.push({ url, resumeData });
+        return mockResumable;
+      }),
+    });
+    const dl = new ModelDownloader(deps);
+
+    const firstPromise = dl.downloadModel(hfModel);
+    await new Promise((r) => setTimeout(r, 0));
+    await dl.pauseDownload(hfModel.id);
+    resolveFirstAttempt({
+      uri: 'file:///mock-documents/models/gemma-3-1b-it-q4_k_m.tmp',
+      status: 200,
+    });
+    const paused = await firstPromise;
+    expect(paused.paused).toBe(true);
+
+    deps.deleteIfExists.mockClear();
+    const resumed = await dl.resumeDownload(hfModel.id);
+    expect(seenResumeArgs).toEqual([
+      { url: hfModel.download_url, resumeData: null },
+      { url: hfModel.download_url, resumeData: '524288' },
+    ]);
+    expect(deps.deleteIfExists).not.toHaveBeenCalled();
+    expect(resumed.sha256).toBe(VALID_HASH);
+    expect(deps.saveModel).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: hfModel.id,
+        source_label: 'Verified catalog',
+      }),
+      resumed.localUri,
+      { setActive: true },
+    );
+  });
+
+  it('cleans up .tmp on HTTP >= 400 failure and on verify/cancel', async () => {
+    const httpErrResumable = {
+      downloadAsync: jest.fn(async () => ({
+        uri: 'file:///mock-documents/models/demo-1b-q4.tmp',
+        status: 404,
+      })),
+    };
+    const deps = makeDeps({
+      downloadToFile: undefined,
+      createResumable: jest.fn(() => httpErrResumable),
+    });
+    const dl = new ModelDownloader(deps);
+
+    await expect(dl.downloadModel(BASE_MODEL)).rejects.toThrow(/404/);
+    expect(deps.deleteIfExists).toHaveBeenCalledTimes(2);
+    expect(deps.queue.store.get(BASE_MODEL.id)).toMatchObject({
+      status: 'failed',
+      resume_data: null,
+      bytes_written: 0,
+    });
+    expect(deps.moveFileAtomic).not.toHaveBeenCalled();
+
+    // Cancel active download also cleans .tmp
+    let resolveActive;
+    const activeResumable = {
+      downloadAsync: jest.fn(
+        () =>
+          new Promise((resolve) => {
+            resolveActive = resolve;
+          }),
+      ),
+      cancelAsync: jest.fn(async () => {}),
+    };
+    const cancelDeps = makeDeps({
+      downloadToFile: undefined,
+      createResumable: jest.fn(() => activeResumable),
+    });
+    const cancelDl = new ModelDownloader(cancelDeps);
+    const pending = cancelDl.downloadModel(BASE_MODEL);
+    await new Promise((r) => setTimeout(r, 0));
+    cancelDeps.deleteIfExists.mockClear();
+
+    await cancelDl.cancelDownload(BASE_MODEL.id);
+    resolveActive(undefined);
+    const cancelRes = await pending;
+    expect(cancelRes.canceled).toBe(true);
+    expect(cancelDeps.deleteIfExists).toHaveBeenCalledWith(
+      expect.stringMatching(/demo-1b-q4\.tmp$/),
+    );
+    expect(cancelDeps.queue.store.get(BASE_MODEL.id).status).toBe('canceled');
+  });
+
+  it('invokes streamed native sha256File wrapper contract cleanly', async () => {
+    await expect(sha256File('')).rejects.toThrow(/non-empty/i);
+    await expect(sha256File('file:///mock-documents/models/demo.tmp')).rejects.toThrow(
+      /VedokFileUtils/,
+    );
+    let isolatedResult = null;
+    const mockNativeHash = jest.fn(async () => VALID_HASH);
+    await jest.isolateModulesAsync(async () => {
+      const core = require('expo-modules-core');
+      core.requireOptionalNativeModule.mockReturnValueOnce({
+        sha256File: mockNativeHash,
+      });
+      const freshUtils = require('../modules/vedok-file-utils');
+      isolatedResult = await freshUtils.sha256File('file:///mock-documents/models/demo.tmp');
+    });
+    expect(isolatedResult).toBe(VALID_HASH);
+    expect(mockNativeHash).toHaveBeenCalledWith('file:///mock-documents/models/demo.tmp');
   });
 });

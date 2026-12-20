@@ -1,14 +1,31 @@
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme, useWindowDimensions } from 'react-native';
+import { isLoaded, loadAsync } from 'expo-font';
 
+import { useReduceMotion } from '../hooks/useReduceMotion';
 import { PALETTES } from './colors';
-import { buildTypography, FONT_SCALE_ELDER, FONT_SCALE_STANDARD } from './typography';
 import { getLayoutMetrics } from './metrics';
+import { buildMotion } from './motion';
+import {
+  buildTypography,
+  FONT_ASSETS,
+  FONT_FAMILIES,
+  FONT_SCALE_ELDER,
+  FONT_SCALE_STANDARD,
+} from './typography';
 
 export const MIN_FONT_SCALE = 0.9;
 export const MAX_FONT_SCALE = 1.6;
 
 const ThemeContext = createContext(null);
+
+function areBundledFontsLoaded() {
+  try {
+    return Object.keys(FONT_ASSETS).every((family) => isLoaded(family));
+  } catch {
+    return false;
+  }
+}
 
 export function clampFontScale(scale) {
   if (scale === null || scale === undefined || scale === '') return null;
@@ -47,6 +64,9 @@ export function buildThemeValue({
   setFontScaleOverride = () => {},
   highContrastEnabled = false,
   setHighContrastEnabled = () => {},
+  reduceMotion = false,
+  fontsLoaded = true,
+  fontError = null,
 }) {
   const colors = PALETTES[themeMode] || PALETTES.light;
   const isElder = activeProfileId === 'elder' || themeMode === 'elderHighContrast';
@@ -55,12 +75,18 @@ export function buildThemeValue({
     clampedOverride !== null ? clampedOverride : isElder ? FONT_SCALE_ELDER : FONT_SCALE_STANDARD;
   const typography = buildTypography(fontScale);
   const metrics = getLayoutMetrics(width, height);
+  const motion = buildMotion({ isElder, reduceMotion });
 
   return {
     mode: themeMode,
     isDark: themeMode === 'dark',
     isHighContrast: themeMode === 'elderHighContrast',
     isElder,
+    reduceMotion: Boolean(reduceMotion),
+    fontsLoaded: Boolean(fontsLoaded),
+    fontError: fontError ?? null,
+    fontMap: FONT_ASSETS,
+    fontFamilies: FONT_FAMILIES,
     fontScale,
     fontScaleOverride: clampedOverride,
     setFontScaleOverride,
@@ -70,6 +96,8 @@ export function buildThemeValue({
     colors,
     typography,
     metrics,
+    motion,
+    icon: metrics.icon,
     spacing: metrics.spacing,
     radii: metrics.radii,
     themePreference,
@@ -86,6 +114,31 @@ export function ThemeProvider({
 }) {
   const systemScheme = useColorScheme();
   const { width, height } = useWindowDimensions();
+  const reduceMotion = useReduceMotion();
+  const [fontsLoaded, setFontsLoaded] = useState(() => areBundledFontsLoaded());
+  const [fontError, setFontError] = useState(null);
+
+  useEffect(() => {
+    if (areBundledFontsLoaded()) {
+      return undefined;
+    }
+    let active = true;
+    try {
+      Promise.resolve(loadAsync(FONT_ASSETS))
+        .then(() => {
+          if (active) setFontsLoaded(true);
+        })
+        .catch((err) => {
+          if (active) setFontError(err);
+        });
+    } catch {
+      // expo-font relies on expo-modules-core Platform.OS which is absent in Jest's minimal mock.
+    }
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const [themePreference, setThemePreferenceState] = useState(initialPreference);
   const [prevInitialPref, setPrevInitialPref] = useState(initialPreference);
   if (prevInitialPref !== initialPreference) {
@@ -145,6 +198,9 @@ export function ThemeProvider({
         setFontScaleOverride,
         highContrastEnabled,
         setHighContrastEnabled,
+        reduceMotion,
+        fontsLoaded,
+        fontError,
       }),
     [
       themeMode,
@@ -157,6 +213,9 @@ export function ThemeProvider({
       setFontScaleOverride,
       highContrastEnabled,
       setHighContrastEnabled,
+      reduceMotion,
+      fontsLoaded,
+      fontError,
     ],
   );
 

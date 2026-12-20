@@ -1,12 +1,14 @@
 import React, { useMemo } from 'react';
-import { Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 
+import { AppButton } from '../components/AppButton';
+import { GroupedList } from '../components/GroupedList';
+import { ListRow } from '../components/ListRow';
+import { ScreenContainer } from '../components/ScreenContainer';
 import { useApp } from '../context/AppContext';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { MAX_FONT_SCALE, MIN_FONT_SCALE, useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
-import { AppButton } from '../components/AppButton';
-import { ScreenContainer } from '../components/ScreenContainer';
 import { createAccessibilityStyles } from './AccessibilityScreen.styles';
 
 const PRESETS = [0.9, 1.0, 1.15, 1.35, 1.6];
@@ -30,13 +32,15 @@ export function AccessibilityScreen() {
   };
 
   return (
-    <ScreenContainer padded>
+    <ScreenContainer>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Text style={styles.headline}>Accessibility & Reading</Text>
-        <Text style={styles.subtitle}>
-          Adjust text scale independently of your Family Profile, enable high contrast, and inspect
-          motion preferences.
-        </Text>
+        <View style={styles.header}>
+          <Text style={styles.headline}>Accessibility & Reading</Text>
+          <Text style={styles.subtitle}>
+            Adjust text scale independently of your Family Profile, enable high contrast, and
+            inspect motion preferences.
+          </Text>
+        </View>
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Reading Text Size</Text>
@@ -92,28 +96,30 @@ export function AccessibilityScreen() {
           </View>
         </View>
 
-        <View style={styles.card}>
-          <View style={styles.toggleRow}>
-            <View style={styles.toggleText}>
-              <Text style={styles.cardTitle}>High Contrast Mode</Text>
+        <GroupedList
+          label="Contrast & motion"
+          footer={
+            <View style={styles.footerMeta}>
               <Text style={styles.caption}>
-                Uses WCAG AAA contrast borders and 56dp minimum touch targets.
+                System Reduce Motion: {reduceMotion ? 'Enabled (animations minimized)' : 'Off'}
+              </Text>
+              <Text style={styles.caption}>
+                Active touch target floor: {theme.minTouchTarget}dp
               </Text>
             </View>
-            <Switch
-              testID="a11y-high-contrast-switch"
-              value={highContrastPref}
-              onValueChange={updateHighContrastPref}
-              accessibilityLabel="High contrast mode"
-              trackColor={{ false: theme.colors.borderStrong, true: theme.colors.primary }}
-              thumbColor={theme.colors.surface}
-            />
-          </View>
-          <Text style={styles.caption}>
-            System Reduce Motion: {reduceMotion ? 'Enabled (animations minimized)' : 'Off'}
-          </Text>
-          <Text style={styles.caption}>Active touch target floor: {theme.minTouchTarget}dp</Text>
-        </View>
+          }
+        >
+          <ListRow
+            title="High Contrast Mode"
+            subtitle="Uses WCAG AAA contrast borders and 56dp minimum touch targets."
+            switchProps={{
+              testID: 'a11y-high-contrast-switch',
+              value: highContrastPref,
+              onValueChange: updateHighContrastPref,
+              accessibilityLabel: 'High contrast mode',
+            }}
+          />
+        </GroupedList>
       </ScrollView>
     </ScreenContainer>
   );

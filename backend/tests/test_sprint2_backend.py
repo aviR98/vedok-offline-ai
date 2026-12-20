@@ -507,7 +507,7 @@ def test_b14_app_version_endpoint_defaults_and_manifest_override(
     assert body["force_update_url"] is None
     assert body["manifest_version"] == "2026.12.1"
     assert body["packs_version"] == "2026.12.1"
-    assert body["key_ids"] == ["vedok-ed25519-2026-01"]
+    assert body["key_ids"] == ["vedok-ed25519-prod-2026-01"]
 
     manifest = _manifest_payload(
         [_model("m1")],

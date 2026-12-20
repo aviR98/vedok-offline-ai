@@ -1,8 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ArrowLeft, Search, X } from 'lucide-react-native';
+import { ArrowLeft, BookOpen, Search, WifiOff, X } from 'lucide-react-native';
 
+import { AppButton } from '../components/AppButton';
+import { DisclaimerBanner } from '../components/DisclaimerBanner';
+import { GroupedList } from '../components/GroupedList';
+import { Icon } from '../components/Icon';
+import { ListRow } from '../components/ListRow';
+import { ScreenContainer } from '../components/ScreenContainer';
 import { useApp } from '../context/AppContext';
 import {
   FIRST_AID_DISCLAIMER,
@@ -11,9 +17,6 @@ import {
 } from '../services/PackSearchService';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
-import { AppButton } from '../components/AppButton';
-import { DisclaimerBanner } from '../components/DisclaimerBanner';
-import { ScreenContainer } from '../components/ScreenContainer';
 import { createPackReaderStyles } from './PackReaderScreen.styles';
 
 const PAGE_SIZE = 30;
@@ -26,6 +29,7 @@ export function PackReaderScreen() {
   const { installedPacks, firstAidAck, acknowledgeFirstAid } = useApp();
   const theme = useTheme();
   const styles = useMemo(() => createPackReaderStyles(theme), [theme]);
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
 
   const pack = useMemo(
     () => installedPacks.find((p) => p.id === packId) || installedPacks[0] || null,
@@ -84,13 +88,14 @@ export function PackReaderScreen() {
 
   if (!pack) {
     return (
-      <ScreenContainer padded>
+      <ScreenContainer>
         <View style={styles.emptyWrap}>
+          <Icon icon={BookOpen} size="xl" color={mutedColor} />
           <Text style={styles.emptyTitle}>No Life Pack Installed</Text>
           <Text style={styles.emptyBody}>
-            Download an offline Life Pack from Models & Packs to browse articles without AI.
+            Download an offline Life Pack from Library to browse articles without AI.
           </Text>
-          <AppButton title="Go to Models & Packs" onPress={() => router.push('/models')} />
+          <AppButton title="Go to Library" onPress={() => router.push('/(tabs)/library')} />
         </View>
       </ScreenContainer>
     );
@@ -100,7 +105,7 @@ export function PackReaderScreen() {
 
   if (activeEntry) {
     return (
-      <ScreenContainer padded>
+      <ScreenContainer>
         <ScrollView
           contentContainerStyle={styles.articleContainer}
           showsVerticalScrollIndicator={false}
@@ -109,7 +114,7 @@ export function PackReaderScreen() {
             testID="pack-reader-back-btn"
             title="Back to Articles"
             variant="secondary"
-            icon={<ArrowLeft size={16} color={theme.colors.text} />}
+            icon={<Icon icon={ArrowLeft} size="sm" color={theme.colors.text} />}
             onPress={() => setActiveEntry(null)}
           />
           {showDisclaimer ? (
@@ -136,82 +141,90 @@ export function PackReaderScreen() {
   }
 
   return (
-    <ScreenContainer padded>
-      <View style={styles.headerRow}>
-        <Text numberOfLines={1} style={styles.packLabel}>
-          {pack.title || pack.id}
-        </Text>
-        <Text style={styles.badge}>Offline · Zero LLM</Text>
-      </View>
-
-      {showDisclaimer ? (
-        <DisclaimerBanner
-          text={FIRST_AID_DISCLAIMER}
-          acknowledged={firstAidAck}
-          onAcknowledge={acknowledgeFirstAid}
-        />
-      ) : null}
-
-      <View style={styles.searchBar}>
-        <Search size={18} color={theme.colors.textSecondary} />
-        <TextInput
-          testID="pack-reader-search"
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Filter articles offline…"
-          placeholderTextColor={theme.colors.textSecondary}
-          accessibilityLabel="Search inside Life Pack"
-          style={styles.input}
-        />
-        {query ? (
-          <Pressable
-            testID="pack-reader-clear"
-            accessibilityRole="button"
-            accessibilityLabel="Clear filter"
-            onPress={() => setQuery('')}
-            style={styles.clearBtn}
-          >
-            <X size={18} color={theme.colors.textSecondary} />
-          </Pressable>
-        ) : null}
-      </View>
-
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        {entries.length === 0 && !loading ? (
-          <View testID="pack-reader-empty" style={styles.emptyWrap}>
-            <Text style={styles.emptyTitle}>No articles found</Text>
-            <Text style={styles.emptyBody}>Try clearing your filter keyword.</Text>
+    <ScreenContainer>
+      <View style={styles.container}>
+        <View style={styles.headerRow}>
+          <Text numberOfLines={1} style={styles.packLabel}>
+            {pack.title || pack.id}
+          </Text>
+          <View style={styles.offlineTag}>
+            <Icon icon={WifiOff} size="sm" color={mutedColor} />
+            <Text style={styles.badge}>On this phone</Text>
           </View>
-        ) : null}
-        {entries.map((item) => (
-          <Pressable
-            key={item.id}
-            testID={`pack-reader-item-${item.id}`}
-            accessibilityRole="button"
-            onPress={() => {
-              triggerHaptic('selection');
-              setActiveEntry(item);
-            }}
-            style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-          >
-            <Text numberOfLines={2} style={styles.cardTitle}>
-              {item.title}
-            </Text>
-            <Text numberOfLines={2} style={styles.cardSnippet}>
-              {item.snippet}
-            </Text>
-          </Pressable>
-        ))}
-        {hasMore ? (
-          <AppButton
-            testID="pack-reader-load-more"
-            title="Load More Articles"
-            variant="secondary"
-            loading={loading}
-            onPress={() => loadList(query, entries.length, true)}
+        </View>
+
+        {showDisclaimer ? (
+          <DisclaimerBanner
+            text={FIRST_AID_DISCLAIMER}
+            acknowledged={firstAidAck}
+            onAcknowledge={acknowledgeFirstAid}
           />
         ) : null}
-      </ScrollView>
+
+        <View style={styles.searchBar}>
+          <Icon icon={Search} size="md" color={mutedColor} />
+          <TextInput
+            testID="pack-reader-search"
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Filter articles offline…"
+            placeholderTextColor={mutedColor}
+            accessibilityLabel="Search inside Life Pack"
+            style={styles.input}
+          />
+          {query ? (
+            <Pressable
+              testID="pack-reader-clear"
+              accessibilityRole="button"
+              accessibilityLabel="Clear filter"
+              onPress={() => setQuery('')}
+              style={styles.clearBtn}
+            >
+              <Icon icon={X} size="md" color={mutedColor} />
+            </Pressable>
+          ) : null}
+        </View>
+
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
+          {entries.length === 0 && !loading ? (
+            <View testID="pack-reader-empty" style={styles.emptyWrap}>
+              <Icon icon={BookOpen} size="xl" color={mutedColor} />
+              <Text style={styles.emptyTitle}>No articles found</Text>
+              <Text style={styles.emptyBody}>Try clearing your filter keyword.</Text>
+            </View>
+          ) : (
+            <GroupedList>
+              {entries.map((item) => (
+                <ListRow
+                  key={item.id}
+                  testID={`pack-reader-item-${item.id}`}
+                  title={item.title}
+                  titleNumberOfLines={2}
+                  subtitle={item.snippet}
+                  subtitleNumberOfLines={2}
+                  chevron
+                  onPress={() => {
+                    triggerHaptic('selection');
+                    setActiveEntry(item);
+                  }}
+                />
+              ))}
+            </GroupedList>
+          )}
+          {hasMore ? (
+            <AppButton
+              testID="pack-reader-load-more"
+              title="Load More Articles"
+              variant="secondary"
+              loading={loading}
+              onPress={() => loadList(query, entries.length, true)}
+            />
+          ) : null}
+        </ScrollView>
+      </View>
     </ScreenContainer>
   );
 }

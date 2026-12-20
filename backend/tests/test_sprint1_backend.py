@@ -294,6 +294,7 @@ def test_sync_hf_manifest_updates_metadata_and_refuses_write_without_key(
             download_url=f"https://huggingface.co/{source.repo_id}/resolve/{commit}/{source.filename}",
         )
 
+    monkeypatch.delenv("MODEL_CDN_BASE_URL", raising=False)
     updated = sync_hf_manifest.sync_manifest_payload(
         payload,
         sync_hf_manifest.DEFAULT_HF_SOURCES,
@@ -302,19 +303,112 @@ def test_sync_hf_manifest_updates_metadata_and_refuses_write_without_key(
     model = updated["models"][0]
     assert model["sha256"] == digest
     assert model["size_bytes"] == 807_694_464
+    assert model["estimated_ram_mb"] == 1400
     assert f"/resolve/{commit}/" in model["download_url"]
 
+    monkeypatch.setenv("MODEL_CDN_BASE_URL", "https://models.vedok.app/v1/")
+    cdn_updated = sync_hf_manifest.sync_manifest_payload(
+        payload,
+        sync_hf_manifest.DEFAULT_HF_SOURCES,
+        fetcher=fake_fetch,
+    )
+    cdn_model = cdn_updated["models"][0]
+    assert cdn_model["sha256"] == digest
+    assert cdn_model["size_bytes"] == 807_694_464
+    assert cdn_model["estimated_ram_mb"] == 1400
+    assert (
+        cdn_model["download_url"] == "https://models.vedok.app/v1/llama-3.2-1b-instruct-q4_k_m.gguf"
+    )
+
+    monkeypatch.setenv("MODEL_CDN_BASE_URL", "http://insecure.vedok.app/v1")
+    with pytest.raises(ValueError, match="https://"):
+        sync_hf_manifest.sync_manifest_payload(
+            payload,
+            sync_hf_manifest.DEFAULT_HF_SOURCES,
+            fetcher=fake_fetch,
+        )
+
+    monkeypatch.delenv("MODEL_CDN_BASE_URL", raising=False)
     payload_path = tmp_path / "manifest.payload.json"
     output_path = tmp_path / "manifest.json"
     payload_path.write_text(json.dumps(payload), encoding="utf-8")
     monkeypatch.delenv("VEDOK_MANIFEST_SIGNING_SEED_B64", raising=False)
     monkeypatch.setattr(sync_hf_manifest, "fetch_hf_artifact", fake_fetch)
 
+    dry_rc = sync_hf_manifest.main(
+        ["--payload", str(payload_path), "--output", str(output_path), "--dry-run"]
+    )
+    assert dry_rc == 0
+    assert not output_path.exists()
+
     rc = sync_hf_manifest.main(
         ["--payload", str(payload_path), "--output", str(output_path), "--write", "--key-id", "k-1"]
     )
     assert rc == 2
     assert not output_path.exists()
+
+
+def test_sync_hf_manifest_dry_run_respects_model_cdn_base_url(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    commit = "b" * 40
+    digest = hashlib.sha256(b"cdn-gguf").hexdigest()
+    payload = {
+        "manifest_version": "2026.12.1",
+        "issued_at": "2026-12-19T00:00:00Z",
+        "expires_at": "2027-12-31T00:00:00Z",
+        "models": [
+            {
+                "id": "gemma-3-1b-it-q4_k_m",
+                "name": "Gemma 3 1B IT",
+                "family": "gemma-3",
+                "quant": "Q4_K_M",
+                "kv_cache_quant": "q8_0",
+                "context_length": 4096,
+                "size_bytes": 100,
+                "estimated_ram_mb": 1450,
+                "sha256": "0" * 63 + "2",
+                "download_url": "https://models.vedok.app/v1/old.gguf",
+                "platforms": ["ios", "android"],
+                "license": "Gemma-Terms",
+                "min_app_version": "1.0.0",
+            }
+        ],
+    }
+
+    def fake_fetch(source: sync_hf_manifest.HfModelSource) -> sync_hf_manifest.HfArtifactMetadata:
+        return sync_hf_manifest.HfArtifactMetadata(
+            repo_id=source.repo_id,
+            filename=source.filename,
+            commit_sha=commit,
+            sha256=digest,
+            size_bytes=806_058_240,
+            download_url=f"https://huggingface.co/{source.repo_id}/resolve/{commit}/{source.filename}",
+        )
+
+    payload_path = tmp_path / "manifest.payload.json"
+    payload_path.write_text(json.dumps(payload), encoding="utf-8")
+    monkeypatch.setattr(sync_hf_manifest, "fetch_hf_artifact", fake_fetch)
+
+    monkeypatch.delenv("MODEL_CDN_BASE_URL", raising=False)
+    assert sync_hf_manifest.main(["--payload", str(payload_path), "--dry-run"]) == 0
+    hf_out = json.loads(capsys.readouterr().out)["models"][0]
+    assert hf_out["download_url"] == (
+        f"https://huggingface.co/ggml-org/gemma-3-1b-it-GGUF/resolve/{commit}/gemma-3-1b-it-Q4_K_M.gguf"
+    )
+    assert hf_out["sha256"] == digest
+    assert hf_out["size_bytes"] == 806_058_240
+    assert hf_out["estimated_ram_mb"] == 1450
+
+    monkeypatch.setenv("MODEL_CDN_BASE_URL", "https://cdn.vedok.app/models")
+    assert sync_hf_manifest.main(["--payload", str(payload_path), "--dry-run"]) == 0
+    cdn_out = json.loads(capsys.readouterr().out)["models"][0]
+    assert cdn_out["download_url"] == "https://cdn.vedok.app/models/gemma-3-1b-it-q4_k_m.gguf"
+    assert cdn_out["sha256"] == digest
+    assert cdn_out["size_bytes"] == 806_058_240
+    assert cdn_out["estimated_ram_mb"] == 1450
 
 
 def test_build_packs_is_deterministic_and_fts5_queryable_readonly(tmp_path: Path) -> None:
@@ -415,13 +509,33 @@ def test_env_override_merges_keyring_instead_of_replacing() -> None:
     assert keyring.key_metadata["vedok-ed25519-2026-02"].status == "active"
 
 
-def test_production_fails_startup_with_active_dev_key() -> None:
+def test_production_fails_startup_with_active_dev_key(tmp_path: Path) -> None:
+    _, dev_pub = generate_keypair()
+    dev_keyring = tmp_path / "dev_public_keys.json"
+    dev_keyring.write_text(
+        json.dumps(
+            {
+                "default_key_id": "vedok-ed25519-dev-test",
+                "revoked_key_ids": [],
+                "keys": {"vedok-ed25519-dev-test": dev_pub},
+                "key_metadata": {
+                    "vedok-ed25519-dev-test": {
+                        "status": "dev",
+                        "not_before": "2026-01-01T00:00:00Z",
+                        "not_after": "2027-12-31T23:59:59Z",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
     with pytest.raises(CatalogError, match="dev signing key"):
         create_app(
             Settings(
                 env="production",
                 rate_limit_secret="s" * 40,
                 allowed_origins="https://vedok.app",
+                public_keys_path=dev_keyring,
             )
         )
 

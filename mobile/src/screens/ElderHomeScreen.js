@@ -9,6 +9,9 @@ import { listThreads } from '../storage/sqlite';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
 import { AppButton } from '../components/AppButton';
+import { GroupedList } from '../components/GroupedList';
+import { Icon } from '../components/Icon';
+import { ListRow } from '../components/ListRow';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { createElderHomeStyles } from './ElderHomeScreen.styles';
 
@@ -76,12 +79,12 @@ export function ElderHomeScreen() {
     if (id === 'scam') {
       router.push('/scam-check');
     } else if (id === 'voice') {
-      router.push({ pathname: '/chat', params: { openVoice: '1' } });
+      router.push({ pathname: '/(tabs)/chat', params: { openVoice: '1' } });
     } else if (id === 'first-aid') {
       router.push({ pathname: '/packs/reader', params: { packId: FIRST_AID_PACK_ID } });
     } else if (id === 'explain') {
       router.push({
-        pathname: '/chat',
+        pathname: '/(tabs)/chat',
         params: {
           prefill: 'Please explain this in simple, large-print friendly steps:\n\n',
         },
@@ -98,12 +101,11 @@ export function ElderHomeScreen() {
           <Text testID="elder-home-headline" style={styles.headline}>
             How can Vedok help?
           </Text>
-          <Text style={styles.subtitle}>Large print · High contrast · Works offline</Text>
+          <Text style={styles.subtitle}>Large print · High contrast · On this phone</Text>
         </View>
 
         <View testID="elder-home-tiles" style={styles.grid}>
           {TILES.map((tile) => {
-            const TileIcon = tile.Icon;
             const iconColor =
               tile.tone === 'danger'
                 ? theme.colors.danger
@@ -124,8 +126,14 @@ export function ElderHomeScreen() {
                   pressed && styles.tilePressed,
                 ]}
               >
-                <View style={styles.tileIcon}>
-                  <TileIcon size={28} color={iconColor} />
+                <View
+                  style={[
+                    styles.tileIcon,
+                    tile.tone === 'accent' && styles.tileIconAccent,
+                    tile.tone === 'danger' && styles.tileIconDanger,
+                  ]}
+                >
+                  <Icon icon={tile.Icon} size={28} color={iconColor} />
                 </View>
                 <View style={styles.tileText}>
                   <Text style={styles.tileTitle}>{tile.title}</Text>
@@ -137,38 +145,39 @@ export function ElderHomeScreen() {
         </View>
 
         {recentThreads.length > 0 ? (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Continue Reading</Text>
+          <GroupedList label="Continue reading">
             {recentThreads.map((t) => (
-              <Pressable
+              <ListRow
                 key={t.id}
                 testID={`elder-recent-${t.id}`}
-                accessibilityRole="button"
-                onPress={() => router.push({ pathname: '/chat', params: { threadId: t.id } })}
-                style={styles.recentRow}
-              >
-                <History size={20} color={theme.colors.primary} />
-                <Text numberOfLines={1} style={styles.recentTitle}>
-                  {t.title || 'Saved conversation'}
-                </Text>
-              </Pressable>
+                icon={History}
+                iconColor={theme.colors.primary}
+                title={t.title || 'Saved conversation'}
+                titleNumberOfLines={1}
+                chevron
+                onPress={() =>
+                  router.push({ pathname: '/(tabs)/chat', params: { threadId: t.id } })
+                }
+              />
             ))}
-          </View>
+          </GroupedList>
         ) : null}
 
-        <AppButton
-          testID="elder-open-chat-btn"
-          title="Open Full Chat"
-          variant="secondary"
-          onPress={() => router.push('/chat')}
-        />
-        <AppButton
-          testID="elder-switch-profile-btn"
-          title="Profiles & Settings"
-          variant="ghost"
-          icon={<Users size={20} color={theme.colors.text} />}
-          onPress={() => router.push('/profiles')}
-        />
+        <View style={styles.footerActions}>
+          <AppButton
+            testID="elder-open-chat-btn"
+            title="Open Full Chat"
+            variant="secondary"
+            onPress={() => router.push('/(tabs)/chat')}
+          />
+          <AppButton
+            testID="elder-switch-profile-btn"
+            title="Profiles & Settings"
+            variant="ghost"
+            icon={<Icon icon={Users} size="md" color={theme.colors.primary} />}
+            onPress={() => router.push('/profiles')}
+          />
+        </View>
       </ScrollView>
     </ScreenContainer>
   );

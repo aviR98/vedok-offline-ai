@@ -2,274 +2,260 @@ import { StyleSheet } from 'react-native';
 
 function buildFillWidths() {
   const map = {};
-  for (let pct = 0; pct <= 100; pct += 5) {
+  for (let pct = 0; pct <= 100; pct += 1) {
     map[`fill${pct}`] = { width: `${pct}%` };
   }
   return map;
 }
 
-export const createOnboardingStyles = (theme) =>
-  StyleSheet.create({
-    scrollContent: {
-      gap: theme.spacing.lg,
-      paddingBottom: theme.spacing.xxl,
-    },
-    header: {
-      gap: theme.spacing.sm,
-    },
-    display: {
-      ...theme.typography.display,
-      color: theme.colors.text,
-    },
-    body: {
-      ...theme.typography.body,
-      color: theme.colors.textSecondary,
-    },
-    carouselCard: {
-      width: '100%',
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.lg,
-      gap: theme.spacing.sm,
-    },
-    carouselTopRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: theme.spacing.sm,
-    },
-    carouselIconWrap: {
-      width: theme.minTouchTarget,
-      height: theme.minTouchTarget,
-      borderRadius: theme.radii.md,
-      backgroundColor: theme.colors.primarySoft,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    carouselStepText: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
-    },
-    carouselTitle: {
-      ...theme.typography.title,
-      color: theme.colors.text,
-    },
-    carouselBody: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
-    },
-    carouselControls: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingTop: theme.spacing.xs,
-    },
-    dotsRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
-    },
-    dot: {
-      width: 8,
-      height: 8,
-      borderRadius: theme.radii.pill,
-      backgroundColor: theme.colors.borderStrong,
-    },
-    dotActive: {
-      width: 20,
-      backgroundColor: theme.colors.primary,
-    },
-    carouselNavRow: {
-      flexDirection: 'row',
-      gap: theme.spacing.xs,
-    },
-    carouselNavBtn: {
-      minWidth: theme.minTouchTarget,
-      minHeight: theme.minTouchTarget,
-      borderRadius: theme.radii.md,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      backgroundColor: theme.colors.surfaceAlt,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    carouselNavDisabled: {
-      opacity: 0.4,
-    },
-    ramBanner: {
-      backgroundColor: theme.colors.primarySoft,
-      borderRadius: theme.radii.md,
-      padding: theme.spacing.md,
-    },
-    ramText: {
-      ...theme.typography.label,
-      color: theme.colors.primary,
-    },
-    sectionHeader: {
-      gap: theme.spacing.xs,
-    },
-    sectionTitle: {
-      ...theme.typography.subtitle,
-      color: theme.colors.text,
-    },
-    sectionSubtitle: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
-    },
-    profileList: {
-      gap: theme.spacing.sm,
-    },
-    profileCard: {
-      minHeight: theme.minTouchTarget,
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.md,
-      padding: theme.spacing.md,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: theme.spacing.sm,
-    },
-    profileCardActive: {
-      borderColor: theme.colors.primary,
-      backgroundColor: theme.colors.primarySoft,
-    },
-    profileCardPressed: {
-      opacity: 0.85,
-    },
-    profileInfo: {
+export const createOnboardingStyles = (theme) => {
+  const onBackground = theme.colors.onBackground || theme.colors.text;
+  const onSurface = theme.colors.onSurface || theme.colors.text;
+  const onPrimary = theme.colors.onPrimary || theme.colors.textInverse;
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const hairlineColor = theme.colors.hairline || theme.colors.border;
+  const controlBorderColor = theme.colors.controlBorder || theme.colors.borderStrong;
+  const sunkenColor = theme.colors.sunken || theme.colors.surfaceAlt;
+  const wordmarkSize = Math.round(20 * theme.typography.scale * 10) / 10;
+  const wordmarkLineHeight = Math.round(26 * theme.typography.scale);
+
+  return StyleSheet.create({
+    root: {
       flex: 1,
-      gap: theme.spacing.xs,
     },
-    profileLabel: {
-      ...theme.typography.label,
-      color: theme.colors.text,
+    scroll: {
+      flex: 1,
     },
-    profileLabelActive: {
-      color: theme.colors.primary,
+    scrollContent: {
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.xl,
+      paddingBottom: theme.spacing.lg,
     },
-    profileDesc: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+    brandHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+      marginBottom: theme.spacing.xl,
     },
-    staleBanner: {
-      backgroundColor: theme.colors.warningSoft,
-      borderRadius: theme.radii.md,
-      padding: theme.spacing.md,
-      gap: theme.spacing.xs,
+    brandWordmark: {
+      fontFamily: theme.typography.families.sansSemiBold,
+      fontSize: wordmarkSize,
+      lineHeight: wordmarkLineHeight,
+      color: onBackground,
+      letterSpacing: -0.2,
     },
-    staleText: {
-      ...theme.typography.label,
-      color: theme.colors.warning,
-    },
-    staleCaption: {
-      ...theme.typography.caption,
-      color: theme.colors.text,
-    },
-    invalidBanner: {
-      backgroundColor: theme.colors.dangerSoft,
-      borderRadius: theme.radii.md,
-      padding: theme.spacing.md,
-      gap: theme.spacing.xs,
-    },
-    invalidText: {
-      ...theme.typography.label,
-      color: theme.colors.danger,
-    },
-    card: {
-      width: '100%',
+    langPickerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing.sm,
+      minHeight: theme.minTouchTarget,
       backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.borderStrong,
+      borderColor: theme.isHighContrast ? controlBorderColor : hairlineColor,
       borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.lg,
+      borderRadius: theme.radii.default,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.xs,
+      marginBottom: theme.spacing.section,
+    },
+    langPickerPressed: {
+      backgroundColor: sunkenColor,
+    },
+    langPickerLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
       gap: theme.spacing.sm,
     },
-    promptCard: {
-      width: '100%',
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.lg,
+    langPickerLabel: {
+      ...theme.typography.footnote,
+      color: mutedColor,
+    },
+    langPickerRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      flexShrink: 1,
+    },
+    langPickerValue: {
+      ...theme.typography.footnote,
+      fontFamily: theme.typography.families.sansSemiBold,
+      color: onSurface,
+    },
+    titleBlock: {
       gap: theme.spacing.md,
     },
-    cardHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: theme.spacing.sm,
+    heroTitle: {
+      ...theme.typography.largeTitle,
+      color: onBackground,
     },
-    cardTitle: {
-      ...theme.typography.subtitle,
-      color: theme.colors.text,
+    heroBody: {
+      ...theme.typography.body,
+      color: mutedColor,
+    },
+    memoryRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: theme.spacing.sm,
+      paddingTop: theme.spacing.xs,
+    },
+    memoryIconWrap: {
+      paddingTop: 3,
+    },
+    memoryText: {
+      ...theme.typography.callout,
+      color: mutedColor,
       flex: 1,
     },
-    badge: {
-      backgroundColor: theme.colors.primarySoft,
-      borderRadius: theme.radii.pill,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing.xs,
+    sectionBlock: {
+      marginTop: theme.spacing.section,
     },
-    badgeText: {
-      ...theme.typography.caption,
+    modelRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: theme.spacing.md,
+      padding: theme.spacing.gutter,
+      backgroundColor: theme.colors.surface,
+      minHeight: theme.minTouchTarget,
+    },
+    modelRowSelected: {
+      backgroundColor: theme.colors.primarySoft,
+    },
+    modelRowPressed: {
+      backgroundColor: sunkenColor,
+    },
+    radioOuter: {
+      marginTop: 2,
+      width: 20,
+      height: 20,
+      borderRadius: theme.radii.full,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      borderColor: controlBorderColor,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    radioOuterSelected: {
+      backgroundColor: theme.colors.primary,
+      borderColor: theme.colors.primary,
+    },
+    radioInner: {
+      width: 8,
+      height: 8,
+      borderRadius: theme.radii.full,
+      backgroundColor: onPrimary,
+    },
+    modelContent: {
+      flex: 1,
+      gap: theme.spacing.xs,
+    },
+    modelTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: theme.spacing.sm,
+    },
+    modelTitle: {
+      ...theme.typography.headline,
+      color: onSurface,
+    },
+    recommendedBadge: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.radii.badge,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: 2,
+      borderWidth: theme.isHighContrast ? theme.metrics.borderWidth.hairline : 0,
+      borderColor: theme.colors.primary,
+    },
+    recommendedBadgeUnselected: {
+      backgroundColor: theme.colors.primarySoft,
+    },
+    recommendedBadgeText: {
+      ...theme.typography.footnote,
+      fontFamily: theme.typography.families.sansSemiBold,
       color: theme.colors.primary,
     },
-    cardBody: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+    modelName: {
+      ...theme.typography.callout,
+      color: mutedColor,
     },
-    cardMeta: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+    modelDesc: {
+      ...theme.typography.callout,
+      color: onSurface,
+    },
+    modelMeta: {
+      ...theme.typography.mono,
+      color: mutedColor,
+      paddingTop: theme.spacing.xs,
+    },
+    progressWrap: {
+      gap: theme.spacing.xs,
+      paddingTop: theme.spacing.xs,
     },
     progressTrack: {
-      height: theme.spacing.sm,
-      overflow: 'hidden',
+      height: 4,
       width: '100%',
-      backgroundColor: theme.colors.surfaceAlt,
-      borderRadius: theme.radii.pill,
+      backgroundColor: sunkenColor,
+      borderRadius: theme.radii.full,
+      overflow: 'hidden',
     },
     progressFill: {
       height: '100%',
       backgroundColor: theme.colors.primary,
-      borderRadius: theme.radii.pill,
+      borderRadius: theme.radii.full,
     },
-    choicesGroup: {
+    stateBlock: {
+      marginTop: theme.spacing.section,
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.radii.default,
+      padding: theme.spacing.xl,
+      alignItems: 'center',
       gap: theme.spacing.md,
+      borderWidth: theme.isHighContrast ? theme.metrics.borderWidth.hairline : 0,
+      borderColor: hairlineColor,
     },
-    toggleRow: {
+    offlineTitle: {
+      ...theme.typography.title,
+      color: onSurface,
+      textAlign: 'center',
+    },
+    offlineBody: {
+      ...theme.typography.callout,
+      color: mutedColor,
+      textAlign: 'center',
+    },
+    footer: {
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.base,
+      paddingBottom: theme.spacing.lg,
+      backgroundColor: theme.colors.background,
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+    },
+    fullWidthBtn: {
+      width: '100%',
+      minHeight: theme.isElder ? theme.metrics.touchTargets.elder : 52,
+    },
+    tertiaryBtn: {
+      minHeight: theme.minTouchTarget,
+    },
+    sigRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'space-between',
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.md,
-      padding: theme.spacing.md,
-      gap: theme.spacing.md,
-    },
-    toggleText: {
-      flex: 1,
+      justifyContent: 'center',
       gap: theme.spacing.xs,
     },
-    toggleLabel: {
-      ...theme.typography.label,
-      color: theme.colors.text,
+    sigText: {
+      ...theme.typography.footnote,
+      color: mutedColor,
+      textAlign: 'center',
+      flexShrink: 1,
     },
-    toggleCaption: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+    rtlRow: {
+      flexDirection: 'row-reverse',
     },
-    errorText: {
-      ...theme.typography.label,
-      color: theme.colors.danger,
-    },
-    footerActions: {
-      gap: theme.spacing.sm,
+    rtlText: {
+      writingDirection: 'rtl',
+      textAlign: 'right',
     },
     ...buildFillWidths(),
   });
+};

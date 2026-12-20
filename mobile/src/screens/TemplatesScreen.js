@@ -3,10 +3,11 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { ArrowRight } from 'lucide-react-native';
 
+import { Icon } from '../components/Icon';
+import { ScreenContainer } from '../components/ScreenContainer';
 import { PROMPT_TEMPLATES, TEMPLATE_CATEGORIES } from '../config/promptTemplates';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
-import { ScreenContainer } from '../components/ScreenContainer';
 import { createTemplatesStyles } from './TemplatesScreen.styles';
 
 export function TemplatesScreen() {
@@ -36,12 +37,14 @@ export function TemplatesScreen() {
   };
 
   return (
-    <ScreenContainer padded>
+    <ScreenContainer>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Text style={styles.headline}>Templates & Workflows</Text>
-        <Text style={styles.subtitle}>
-          Start fast offline tasks with one tap. Templates open directly in your chat composer.
-        </Text>
+        <View style={styles.header}>
+          <Text style={styles.headline}>Templates & Workflows</Text>
+          <Text style={styles.subtitle}>
+            Start fast offline tasks with one tap. Templates open directly in your chat composer.
+          </Text>
+        </View>
 
         <ScrollView
           horizontal
@@ -69,28 +72,30 @@ export function TemplatesScreen() {
           })}
         </ScrollView>
 
-        {visibleTemplates.map((tpl) => (
-          <Pressable
-            key={tpl.id}
-            testID={`template-card-${tpl.id}`}
-            accessibilityRole="button"
-            onPress={() => handleUseTemplate(tpl)}
-            style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-          >
-            <Text style={styles.cardTitle}>{tpl.title}</Text>
-            <Text style={styles.cardSummary}>{tpl.summary}</Text>
-            <View style={styles.metaRow}>
-              <Text style={styles.badge}>
-                {tpl.incognito
-                  ? 'Opens in Incognito'
-                  : tpl.packId
-                    ? `Uses ${tpl.packId}`
-                    : 'Offline prompt'}
-              </Text>
-              <ArrowRight size={18} color={theme.colors.primary} />
-            </View>
-          </Pressable>
-        ))}
+        <View style={styles.listWrap}>
+          {visibleTemplates.map((tpl) => (
+            <Pressable
+              key={tpl.id}
+              testID={`template-card-${tpl.id}`}
+              accessibilityRole="button"
+              onPress={() => handleUseTemplate(tpl)}
+              style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
+            >
+              <Text style={styles.cardTitle}>{tpl.title}</Text>
+              <Text style={styles.cardSummary}>{tpl.summary}</Text>
+              <View style={styles.metaRow}>
+                <Text style={styles.badge}>
+                  {tpl.incognito
+                    ? 'Opens in Incognito'
+                    : tpl.packId
+                      ? `Uses ${tpl.packId}`
+                      : 'Offline prompt'}
+                </Text>
+                <Icon icon={ArrowRight} size="md" color={theme.colors.primary} />
+              </View>
+            </Pressable>
+          ))}
+        </View>
       </ScrollView>
     </ScreenContainer>
   );

@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
 import * as Network from 'expo-network';
-import { HardDrive, Signal, Wifi, WifiOff } from 'lucide-react-native';
+import { HardDrive, Signal, TriangleAlert, Wifi, WifiOff } from 'lucide-react-native';
 
 import { useTheme } from '../theme/ThemeProvider';
-import { formatBytes } from '../utils/formatters';
 import { evaluateDiskGuard } from '../utils/deviceGuard';
+import { formatBytes } from '../utils/formatters';
 import { AppButton } from './AppButton';
 import { AppSheet } from './AppSheet';
+import { GroupedList } from './GroupedList';
+import { Icon } from './Icon';
+import { ListRow } from './ListRow';
 import { createNetworkDiskGateStyles } from './NetworkDiskGateSheet.styles';
 
 function getNetworkLabel(networkState) {
@@ -79,6 +82,8 @@ export function NetworkDiskGateSheet({
 
   const NetworkIcon = isOffline ? WifiOff : isCellular ? Signal : Wifi;
   const itemName = entry?.name || entry?.title || 'Download';
+  const warnColor = theme.colors.onWarningSoft || theme.colors.warning;
+  const dangerColor = theme.colors.onDangerSoft || theme.colors.danger;
 
   return (
     <AppSheet
@@ -117,81 +122,95 @@ export function NetworkDiskGateSheet({
         </View>
       }
     >
-      <View style={styles.summaryBox}>
-        <View style={styles.row}>
-          <View style={styles.rowLeft}>
-            <NetworkIcon size={18} color={isOffline ? theme.colors.danger : theme.colors.primary} />
-            <Text style={styles.rowLabel}>Network</Text>
-          </View>
-          <Text testID="network-gate-type" style={styles.rowValue}>
-            {checking ? 'Checking…' : getNetworkLabel(networkState)}
-          </Text>
-        </View>
+      <View style={styles.container}>
+        <GroupedList>
+          <ListRow
+            icon={NetworkIcon}
+            iconColor={isOffline ? theme.colors.danger : theme.colors.primary}
+            title="Network"
+            value={
+              <Text testID="network-gate-type" style={styles.noticeBody}>
+                {checking ? 'Checking…' : getNetworkLabel(networkState)}
+              </Text>
+            }
+          />
+          <ListRow
+            icon={HardDrive}
+            title="Download size"
+            value={formatBytes(entry?.size_bytes || 0)}
+            valueMono
+          />
+          {diskCheck.requiredBytes > 0 ? (
+            <ListRow
+              title="Safe space needed"
+              subtitle="Includes 1.25× + 256 MiB verification buffer"
+              value={formatBytes(diskCheck.requiredBytes)}
+              valueMono
+            />
+          ) : null}
+          {freeDiskBytes != null ? (
+            <ListRow title="Free space on phone" value={formatBytes(freeDiskBytes)} valueMono />
+          ) : null}
+        </GroupedList>
 
-        <View style={styles.row}>
-          <View style={styles.rowLeft}>
-            <HardDrive size={18} color={theme.colors.textSecondary} />
-            <Text style={styles.rowLabel}>Download size</Text>
-          </View>
-          <Text style={styles.rowValue}>{formatBytes(entry?.size_bytes || 0)}</Text>
-        </View>
-
-        {diskCheck.requiredBytes > 0 ? (
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Safe space needed (1.25× + 256 MiB)</Text>
-            <Text style={styles.rowValue}>{formatBytes(diskCheck.requiredBytes)}</Text>
+        {isOffline ? (
+          <View style={[styles.noticeBox, styles.blockBox]}>
+            <Icon icon={TriangleAlert} size="md" color={dangerColor} />
+            <View style={styles.noticeContent}>
+              <Text style={styles.blockTitle}>Offline right now</Text>
+              <Text style={styles.noticeBody}>
+                Reconnect to Wi-Fi or mobile data to start or resume this download.
+              </Text>
+            </View>
           </View>
         ) : null}
 
-        {freeDiskBytes != null ? (
-          <View style={styles.row}>
-            <Text style={styles.rowLabel}>Free storage available</Text>
-            <Text style={styles.rowValue}>{formatBytes(freeDiskBytes)}</Text>
+        {!diskCheck.allowed ? (
+          <View style={[styles.noticeBox, styles.blockBox]}>
+            <Icon icon={TriangleAlert} size="md" color={dangerColor} />
+            <View style={styles.noticeContent}>
+              <Text style={styles.blockTitle}>Not enough storage space</Text>
+              <Text style={styles.noticeBody}>
+                {diskCheck.reason || 'Free up space in Storage before downloading.'}
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
+        {isRamBlock ? (
+          <View style={[styles.noticeBox, styles.blockBox]}>
+            <Icon icon={TriangleAlert} size="md" color={dangerColor} />
+            <View style={styles.noticeContent}>
+              <Text style={styles.blockTitle}>Memory limit exceeded</Text>
+              <Text style={styles.noticeBody}>{guard?.ram?.reason}</Text>
+            </View>
+          </View>
+        ) : null}
+
+        {isCellular && !isBlocked ? (
+          <View style={[styles.noticeBox, styles.warnBox]}>
+            <Icon icon={TriangleAlert} size="md" color={warnColor} />
+            <View style={styles.noticeContent}>
+              <Text style={styles.warnTitle}>Mobile data warning</Text>
+              <Text style={styles.noticeBody}>
+                Downloading {formatBytes(entry?.size_bytes || 0)} over cellular may use a large
+                portion of your data plan. Paused downloads stay saved so you can finish on Wi-Fi
+                later.
+              </Text>
+            </View>
+          </View>
+        ) : null}
+
+        {isRamWarn && !isRamBlock ? (
+          <View style={[styles.noticeBox, styles.warnBox]}>
+            <Icon icon={TriangleAlert} size="md" color={warnColor} />
+            <View style={styles.noticeContent}>
+              <Text style={styles.warnTitle}>High memory use</Text>
+              <Text style={styles.noticeBody}>{guard?.ram?.reason}</Text>
+            </View>
           </View>
         ) : null}
       </View>
-
-      {isOffline ? (
-        <View style={styles.blockBox}>
-          <Text style={styles.blockTitle}>Offline right now</Text>
-          <Text style={styles.blockBody}>
-            Reconnect to Wi-Fi or mobile data to start or resume this download.
-          </Text>
-        </View>
-      ) : null}
-
-      {!diskCheck.allowed ? (
-        <View style={styles.blockBox}>
-          <Text style={styles.blockTitle}>Not enough storage space</Text>
-          <Text style={styles.blockBody}>
-            {diskCheck.reason || 'Free up space in Storage Manager before downloading.'}
-          </Text>
-        </View>
-      ) : null}
-
-      {isRamBlock ? (
-        <View style={styles.blockBox}>
-          <Text style={styles.blockTitle}>Memory limit exceeded</Text>
-          <Text style={styles.blockBody}>{guard?.ram?.reason}</Text>
-        </View>
-      ) : null}
-
-      {isCellular && !isBlocked ? (
-        <View style={styles.warnBox}>
-          <Text style={styles.warnTitle}>Mobile data warning</Text>
-          <Text style={styles.warnBody}>
-            Downloading {formatBytes(entry?.size_bytes || 0)} over cellular may use a large portion
-            of your data plan. Paused downloads stay saved so you can finish on Wi-Fi later.
-          </Text>
-        </View>
-      ) : null}
-
-      {isRamWarn && !isRamBlock ? (
-        <View style={styles.warnBox}>
-          <Text style={styles.warnTitle}>High memory use</Text>
-          <Text style={styles.warnBody}>{guard?.ram?.reason}</Text>
-        </View>
-      ) : null}
     </AppSheet>
   );
 }

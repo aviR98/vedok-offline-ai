@@ -2,13 +2,14 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ClipboardPaste, ShieldAlert, Sparkles } from 'lucide-react-native';
+import { ClipboardPaste, ShieldAlert, ShieldCheck } from 'lucide-react-native';
 
+import { AppButton } from '../components/AppButton';
+import { Icon } from '../components/Icon';
+import { ScreenContainer } from '../components/ScreenContainer';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
 import { analyzeScamHeuristic } from '../utils/scamHeuristic';
-import { AppButton } from '../components/AppButton';
-import { ScreenContainer } from '../components/ScreenContainer';
 import { createScamCheckStyles } from './ScamCheckScreen.styles';
 
 export function ScamCheckScreen() {
@@ -18,6 +19,8 @@ export function ScamCheckScreen() {
 
   const theme = useTheme();
   const styles = useMemo(() => createScamCheckStyles(theme), [theme]);
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const onPrimaryColor = theme.colors.onPrimary || theme.colors.textInverse;
   const [text, setText] = useState(incomingText ? String(incomingText) : '');
 
   const analysis = useMemo(() => analyzeScamHeuristic(text), [text]);
@@ -51,13 +54,15 @@ export function ScamCheckScreen() {
         : styles.resultLow;
 
   return (
-    <ScreenContainer padded>
+    <ScreenContainer>
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <Text style={styles.headline}>Scam Check Intake</Text>
-        <Text style={styles.subtitle}>
-          Paste or share a suspicious SMS, WhatsApp text, or email. Instant check runs 100% offline
-          before anything touches chat history.
-        </Text>
+        <View style={styles.header}>
+          <Text style={styles.headline}>Scam Check Intake</Text>
+          <Text style={styles.subtitle}>
+            Paste or share a suspicious SMS, WhatsApp text, or email. Instant check runs 100%
+            offline before anything touches chat history.
+          </Text>
+        </View>
 
         <TextInput
           testID="scam-check-input"
@@ -65,7 +70,7 @@ export function ScamCheckScreen() {
           onChangeText={setText}
           multiline
           placeholder="Paste suspicious message here…"
-          placeholderTextColor={theme.colors.textSecondary}
+          placeholderTextColor={mutedColor}
           accessibilityLabel="Suspicious message input"
           style={styles.input}
         />
@@ -74,7 +79,7 @@ export function ScamCheckScreen() {
           testID="scam-paste-btn"
           title="Paste from Clipboard"
           variant="secondary"
-          icon={<ClipboardPaste size={18} color={theme.colors.text} />}
+          icon={<Icon icon={ClipboardPaste} size="md" color={theme.colors.text} />}
           onPress={handlePaste}
         />
 
@@ -95,14 +100,14 @@ export function ScamCheckScreen() {
             testID="scam-deep-check-btn"
             title="Ask AI Deep Check (Incognito)"
             disabled={!text.trim()}
-            icon={<Sparkles size={18} color={theme.colors.textInverse} />}
+            icon={<Icon icon={ShieldCheck} size="md" color={onPrimaryColor} />}
             onPress={handleDeepCheck}
           />
           <AppButton
             testID="scam-clear-btn"
             title="Clear Text"
             variant="ghost"
-            icon={<ShieldAlert size={16} color={theme.colors.text} />}
+            icon={<Icon icon={ShieldAlert} size="sm" color={theme.colors.primary} />}
             onPress={() => setText('')}
           />
         </View>

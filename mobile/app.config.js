@@ -12,7 +12,7 @@ module.exports = {
     splash: {
       image: './assets/splash-icon.png',
       resizeMode: 'contain',
-      backgroundColor: '#0F6A4F',
+      backgroundColor: '#F6F5F1',
     },
     ios: {
       supportsTablet: true,
@@ -32,7 +32,7 @@ module.exports = {
       allowBackup: false,
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',
-        backgroundColor: '#0F6A4F',
+        backgroundColor: '#F6F5F1',
       },
     },
     plugins: [
@@ -43,10 +43,10 @@ module.exports = {
           image: './assets/splash-icon.png',
           imageWidth: 160,
           resizeMode: 'contain',
-          backgroundColor: '#0F6A4F',
+          backgroundColor: '#F6F5F1',
           dark: {
             image: './assets/splash-icon.png',
-            backgroundColor: '#0E1311',
+            backgroundColor: '#121211',
           },
         },
       ],
@@ -65,6 +65,9 @@ module.exports = {
       'expo-secure-store',
       'expo-sqlite',
       'expo-sharing',
+      'expo-image-picker',
+      'expo-ocr-kit',
+      'expo-speech-recognition',
       './plugins/withNoBackup',
     ],
     experiments: {

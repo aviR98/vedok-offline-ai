@@ -9,10 +9,13 @@
       "summary": "Offline read-only reference for CPR, bleeding control, burns, choking, triage basics, and disaster readiness.",
       "category": "emergency",
       "recommended_model_id": "qwen2.5-1.5b-instruct-q4_k_m",
-      "size_bytes": 18432000,
-      "sha256": "1000000000000000000000000000000000000000000000000000000000000001",
-      "download_url": "https://packs.vedok.app/v1/first-aid-emergency.sqlite",
-      "platforms": ["ios", "android"],
+      "size_bytes": 36864,
+      "sha256": "85419bb965b34905ee0090a2f87ddae184953f0c6b7bdcccd6dcb8ddb2e420d0",
+      "download_url": "https://github.com/aviR98/vedok-offline-ai/releases/download/packs-v2026.12.1/first-aid-emergency.sqlite",
+      "platforms": [
+        "ios",
+        "android"
+      ],
       "license": "CC-BY-SA-4.0"
     },
     {
@@ -21,10 +24,13 @@
       "summary": "Offline read-only formula sheets and worked quick references for algebra, calculus, physics, chemistry, and statistics.",
       "category": "education",
       "recommended_model_id": "qwen2.5-1.5b-instruct-q4_k_m",
-      "size_bytes": 12288000,
-      "sha256": "1000000000000000000000000000000000000000000000000000000000000002",
-      "download_url": "https://packs.vedok.app/v1/student-formulas.sqlite",
-      "platforms": ["ios", "android"],
+      "size_bytes": 36864,
+      "sha256": "a4d43fefd51f271868907693bf80844559e0c4fdc213df069e59e2049287cbb3",
+      "download_url": "https://github.com/aviR98/vedok-offline-ai/releases/download/packs-v2026.12.1/student-formulas.sqlite",
+      "platforms": [
+        "ios",
+        "android"
+      ],
       "license": "CC-BY-4.0"
     },
     {
@@ -33,10 +39,13 @@
       "summary": "Everyday practical checklists covering water purification, home repair, travel phrasebooks, and offline troubleshooting.",
       "category": "productivity",
       "recommended_model_id": "llama-3.2-1b-instruct-q4_k_m",
-      "size_bytes": 9437184,
-      "sha256": "1000000000000000000000000000000000000000000000000000000000000003",
-      "download_url": "https://packs.vedok.app/v1/offline-basics.sqlite",
-      "platforms": ["ios", "android"],
+      "size_bytes": 36864,
+      "sha256": "3ff3b13fe3cd9c64d8bfb34a7d4d33a77cb336a85f728a18b86bf6186541786a",
+      "download_url": "https://github.com/aviR98/vedok-offline-ai/releases/download/packs-v2026.12.1/offline-basics.sqlite",
+      "platforms": [
+        "ios",
+        "android"
+      ],
       "license": "MIT"
     }
   ]

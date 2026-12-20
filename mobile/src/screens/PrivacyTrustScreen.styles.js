@@ -1,89 +1,88 @@
 import { StyleSheet } from 'react-native';
 
-export const createPrivacyTrustStyles = (theme) =>
-  StyleSheet.create({
+export const createPrivacyTrustStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const hairlineColor = theme.colors.hairline || theme.colors.border;
+
+  return StyleSheet.create({
     scrollContent: {
-      gap: theme.spacing.md,
-      paddingBottom: theme.spacing.xxl,
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.base,
+      paddingBottom: theme.spacing.xxxl,
+      gap: theme.spacing.section,
     },
-    headline: {
+    summarySection: {
+      gap: theme.spacing.sm,
+    },
+    summaryBadgeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+    },
+    summaryLabel: {
+      ...theme.typography.sectionLabel,
+      color: theme.colors.primary,
+    },
+    summaryBody: {
+      ...theme.typography.callout,
+      color: theme.colors.text,
+    },
+    pinHintRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+    },
+    pinHintText: {
+      ...theme.typography.footnote,
+      color: mutedColor,
+    },
+    sheetBody: {
+      gap: theme.spacing.md,
+    },
+    sheetParagraph: {
+      ...theme.typography.body,
+      color: theme.colors.text,
+    },
+    sheetMeta: {
+      ...theme.typography.mono,
+      color: mutedColor,
+    },
+    inspectorSection: {
+      gap: theme.spacing.sm,
+      paddingTop: theme.spacing.sm,
+      borderTopWidth: theme.metrics.borderWidth.hairline,
+      borderTopColor: hairlineColor,
+    },
+    inspectorHeading: {
+      ...theme.typography.sectionLabel,
+      color: mutedColor,
+    },
+    keyItem: {
+      backgroundColor: theme.colors.sunken || theme.colors.surfaceAlt,
+      borderRadius: theme.radii.sm,
+      padding: theme.spacing.sm,
+      gap: theme.spacing.xs,
+    },
+    keyTitle: {
       ...theme.typography.headline,
       color: theme.colors.text,
     },
-    subtitle: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+    jsonBox: {
+      backgroundColor: theme.colors.codeBackground || theme.colors.sunken,
+      borderRadius: theme.radii.sm,
+      padding: theme.spacing.sm,
+      maxHeight: 200,
     },
-    card: {
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.md,
+    jsonText: {
+      ...theme.typography.mono,
+      color: theme.colors.codeText || theme.colors.text,
+    },
+    inspectorActions: {
+      flexDirection: 'row',
       gap: theme.spacing.sm,
     },
-    rowBetween: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: theme.spacing.sm,
-    },
-    titleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
+    flexBtn: {
       flex: 1,
     },
-    cardTitle: {
-      ...theme.typography.subtitle,
-      color: theme.colors.text,
-    },
-    body: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
-    },
-    caption: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
-    },
-    badgeOk: {
-      backgroundColor: theme.colors.successSoft,
-      borderRadius: theme.radii.pill,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing.xs,
-    },
-    badgeOkText: {
-      ...theme.typography.caption,
-      color: theme.colors.success,
-    },
-    badgeWarn: {
-      backgroundColor: theme.colors.warningSoft,
-      borderRadius: theme.radii.pill,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing.xs,
-    },
-    badgeWarnText: {
-      ...theme.typography.caption,
-      color: theme.colors.warning,
-    },
-    keyBox: {
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.sm,
-      padding: theme.spacing.sm,
-      gap: theme.spacing.xs,
-    },
-    mono: {
-      ...theme.typography.mono,
-      color: theme.colors.codeText,
-    },
-    jsonBox: {
-      backgroundColor: theme.colors.codeBackground,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.sm,
-      padding: theme.spacing.sm,
-      maxHeight: 240,
-    },
   });
+};

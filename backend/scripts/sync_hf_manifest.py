@@ -44,6 +44,7 @@ DEFAULT_HF_SOURCES: dict[str, HfModelSource] = {
         filename="Llama-3.2-1B-Instruct-Q4_K_M.gguf",
     ),
     "gemma-3-1b-it-q4_k_m": HfModelSource(
+        # Verified ungated on HF API (chosen over bartowski/google_gemma-3-1b-it-GGUF).
         repo_id="ggml-org/gemma-3-1b-it-GGUF",
         filename="gemma-3-1b-it-Q4_K_M.gguf",
     ),
@@ -162,17 +163,31 @@ def load_sources(path: Path | None) -> dict[str, HfModelSource]:
     return sources
 
 
+def _resolve_cdn_base_url(cdn_base_url: str | None) -> str | None:
+    """Return normalized https:// CDN base URL from arg or MODEL_CDN_BASE_URL, or None."""
+    raw = os.environ.get("MODEL_CDN_BASE_URL", "") if cdn_base_url is None else cdn_base_url
+    cleaned = raw.strip().rstrip("/")
+    if not cleaned:
+        return None
+    if not cleaned.startswith("https://") or any(ch.isspace() for ch in cleaned):
+        raise ValueError("MODEL_CDN_BASE_URL must be a valid https:// base URL without whitespace.")
+    return cleaned
+
+
 def sync_manifest_payload(
     payload: dict[str, Any],
     sources: dict[str, HfModelSource],
     *,
-    fetcher: Any = fetch_hf_artifact,
+    fetcher: Any | None = None,
+    cdn_base_url: str | None = None,
 ) -> dict[str, Any]:
     """Return a validated manifest payload updated with exact live HF LFS metadata."""
     models = payload.get("models")
     if not isinstance(models, list) or not models:
         raise ValueError("manifest.payload.json must contain a non-empty 'models' list.")
 
+    active_fetcher = fetch_hf_artifact if fetcher is None else fetcher
+    resolved_cdn = _resolve_cdn_base_url(cdn_base_url)
     updated_models: list[dict[str, Any]] = []
     for entry in models:
         if not isinstance(entry, dict):
@@ -180,13 +195,14 @@ def sync_manifest_payload(
         model_id = entry.get("id")
         if not isinstance(model_id, str) or model_id not in sources:
             raise ValueError(f"No Hugging Face source configured for model_id {model_id!r}.")
-        meta: HfArtifactMetadata = fetcher(sources[model_id])
+        meta: HfArtifactMetadata = active_fetcher(sources[model_id])
+        download_url = f"{resolved_cdn}/{model_id}.gguf" if resolved_cdn else meta.download_url
         updated_models.append(
             {
                 **entry,
                 "size_bytes": meta.size_bytes,
                 "sha256": meta.sha256,
-                "download_url": meta.download_url,
+                "download_url": download_url,
             }
         )
 
@@ -228,7 +244,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--key", help="Path to Ed25519 PKCS#8 PEM signing key (required with --write)"
     )
     parser.add_argument("--key-id", help="Signing key_id (required with --write)")
-    parser.add_argument(
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Print updated payload JSON to stdout without modifying files (default)",
+    )
+    mode.add_argument(
         "--write",
         action="store_true",
         help="Atomically write updated manifest.payload.json and re-signed manifest.json",

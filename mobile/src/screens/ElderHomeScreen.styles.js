@@ -1,21 +1,24 @@
 import { StyleSheet } from 'react-native';
 
-export const createElderHomeStyles = (theme) =>
-  StyleSheet.create({
+export const createElderHomeStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const sunkenColor = theme.colors.sunken || theme.colors.surfaceAlt;
+
+  return StyleSheet.create({
     scrollContent: {
-      gap: theme.spacing.lg,
+      gap: theme.spacing.section,
       paddingBottom: theme.spacing.xxl,
     },
     header: {
       gap: theme.spacing.xs,
     },
     headline: {
-      ...theme.typography.headline,
+      ...theme.typography.largeTitle,
       color: theme.colors.text,
     },
     subtitle: {
-      ...theme.typography.body,
-      color: theme.colors.textSecondary,
+      ...theme.typography.callout,
+      color: mutedColor,
     },
     grid: {
       gap: theme.spacing.md,
@@ -26,10 +29,10 @@ export const createElderHomeStyles = (theme) =>
       minHeight: 84,
       backgroundColor: theme.colors.surface,
       borderColor: theme.colors.borderStrong,
-      borderWidth: theme.metrics.borderWidth.emphasis,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.lg,
-      gap: theme.spacing.md,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      borderRadius: theme.radii.default,
+      padding: theme.spacing.base,
+      gap: theme.spacing.base,
     },
     tileAccent: {
       backgroundColor: theme.colors.primarySoft,
@@ -40,17 +43,21 @@ export const createElderHomeStyles = (theme) =>
       borderColor: theme.colors.danger,
     },
     tilePressed: {
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: sunkenColor,
     },
     tileIcon: {
       width: 56,
       height: 56,
-      borderRadius: theme.radii.md,
-      backgroundColor: theme.colors.surface,
+      borderRadius: theme.radii.default,
+      backgroundColor: sunkenColor,
       alignItems: 'center',
       justifyContent: 'center',
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
+    },
+    tileIconAccent: {
+      backgroundColor: theme.colors.surface,
+    },
+    tileIconDanger: {
+      backgroundColor: theme.colors.surface,
     },
     tileText: {
       flex: 1,
@@ -61,31 +68,11 @@ export const createElderHomeStyles = (theme) =>
       color: theme.colors.text,
     },
     tileSub: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+      ...theme.typography.callout,
+      color: mutedColor,
     },
-    section: {
-      gap: theme.spacing.sm,
-    },
-    sectionTitle: {
-      ...theme.typography.subtitle,
-      color: theme.colors.text,
-    },
-    recentRow: {
-      minHeight: theme.metrics.touchTargets.elder,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.sm,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
-      borderRadius: theme.radii.md,
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-    },
-    recentTitle: {
-      ...theme.typography.body,
-      color: theme.colors.text,
-      flex: 1,
+    footerActions: {
+      gap: theme.spacing.md,
     },
   });
+};

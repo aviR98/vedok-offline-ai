@@ -8,6 +8,9 @@ import { packSearchService } from '../services/PackSearchService';
 import { searchThreadsAndMessages } from '../storage/sqlite';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
+import { GroupedList } from '../components/GroupedList';
+import { Icon } from '../components/Icon';
+import { ListRow } from '../components/ListRow';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { createSearchStyles } from './SearchScreen.styles';
 
@@ -18,6 +21,7 @@ export function SearchScreen() {
   const { activeProfile, installedPacks } = useApp();
   const theme = useTheme();
   const styles = useMemo(() => createSearchStyles(theme), [theme]);
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
 
   const [query, setQuery] = useState('');
   const [searching, setSearching] = useState(false);
@@ -63,13 +67,13 @@ export function SearchScreen() {
   return (
     <ScreenContainer padded>
       <View style={styles.searchBar}>
-        <Search size={18} color={theme.colors.textSecondary} />
+        <Icon icon={Search} size="md" color={mutedColor} />
         <TextInput
           testID="global-search-input"
           value={query}
           onChangeText={setQuery}
           placeholder="Search threads, messages & life packs…"
-          placeholderTextColor={theme.colors.textSecondary}
+          placeholderTextColor={mutedColor}
           returnKeyType="search"
           autoCorrect={false}
           accessibilityLabel="Global offline search"
@@ -81,14 +85,14 @@ export function SearchScreen() {
             accessibilityRole="button"
             accessibilityLabel="Clear search"
             onPress={() => setQuery('')}
-            style={styles.clearBtn}
+            style={({ pressed }) => [styles.clearBtn, pressed && styles.clearBtnPressed]}
           >
-            <X size={18} color={theme.colors.textSecondary} />
+            <Icon icon={X} size="md" color={mutedColor} />
           </Pressable>
         ) : null}
       </View>
 
-      {searching ? <Text style={styles.statusText}>Searching local SQLite indexes…</Text> : null}
+      {searching ? <Text style={styles.statusText}>Searching on this phone…</Text> : null}
 
       <ScrollView
         contentContainerStyle={styles.scrollContent}
@@ -97,76 +101,86 @@ export function SearchScreen() {
       >
         {!query.trim() ? (
           <View style={styles.emptyWrap}>
-            <Text style={styles.emptyTitle}>Search Everything Offline</Text>
+            <Icon icon={Search} size="xl" color={mutedColor} />
+            <Text style={styles.emptyTitle}>Search everything offline</Text>
             <Text style={styles.emptyBody}>
               Find past conversations, messages, and Life Pack articles with zero internet access.
             </Text>
           </View>
         ) : totalHits === 0 && !searching ? (
           <View testID="global-search-empty" style={styles.emptyWrap}>
+            <Icon icon={Search} size="xl" color={mutedColor} />
             <Text style={styles.emptyTitle}>No matches found</Text>
             <Text style={styles.emptyBody}>Try a shorter keyword or check installed packs.</Text>
           </View>
         ) : null}
 
         {results.threads.length > 0 ? (
-          <View testID="search-section-threads" style={styles.section}>
-            <Text style={styles.sectionTitle}>Conversations ({results.threads.length})</Text>
+          <GroupedList
+            testID="search-section-threads"
+            label={`Conversations (${results.threads.length})`}
+          >
             {results.threads.map((thread) => (
-              <Pressable
+              <ListRow
                 key={thread.id}
                 testID={`search-thread-${thread.id}`}
-                accessibilityRole="button"
+                icon={MessageSquare}
+                iconColor={theme.colors.primary}
+                title={thread.title || 'Untitled chat'}
+                titleNumberOfLines={1}
+                chevron
                 onPress={() => {
                   triggerHaptic('selection');
-                  router.navigate({ pathname: '/chat', params: { threadId: thread.id } });
+                  router.navigate({ pathname: '/(tabs)/chat', params: { threadId: thread.id } });
                 }}
-                style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-              >
-                <View style={styles.cardHeader}>
-                  <MessageSquare size={16} color={theme.colors.primary} />
-                  <Text numberOfLines={1} style={styles.cardTitle}>
-                    {thread.title || 'Untitled chat'}
-                  </Text>
-                </View>
-              </Pressable>
+              />
             ))}
-          </View>
+          </GroupedList>
         ) : null}
 
         {results.messages.length > 0 ? (
-          <View testID="search-section-messages" style={styles.section}>
-            <Text style={styles.sectionTitle}>Messages ({results.messages.length})</Text>
+          <GroupedList
+            testID="search-section-messages"
+            label={`Messages (${results.messages.length})`}
+          >
             {results.messages.map((msg) => (
-              <Pressable
+              <ListRow
                 key={msg.id}
                 testID={`search-message-${msg.id}`}
-                accessibilityRole="button"
+                title={`${msg.thread_title || 'Conversation'} · ${msg.role === 'user' ? 'You' : 'Vedok'}`}
+                titleNumberOfLines={1}
+                subtitle={msg.content}
+                subtitleNumberOfLines={2}
+                chevron
                 onPress={() => {
                   triggerHaptic('selection');
-                  router.navigate({ pathname: '/chat', params: { threadId: msg.thread_id } });
+                  router.navigate({
+                    pathname: '/(tabs)/chat',
+                    params: { threadId: msg.thread_id },
+                  });
                 }}
-                style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-              >
-                <Text numberOfLines={1} style={styles.cardMeta}>
-                  {msg.thread_title || 'Conversation'} · {msg.role === 'user' ? 'You' : 'Vedok'}
-                </Text>
-                <Text numberOfLines={2} style={styles.cardSnippet}>
-                  {msg.content}
-                </Text>
-              </Pressable>
+              />
             ))}
-          </View>
+          </GroupedList>
         ) : null}
 
         {results.packs.length > 0 ? (
-          <View testID="search-section-packs" style={styles.section}>
-            <Text style={styles.sectionTitle}>Life Pack Articles ({results.packs.length})</Text>
+          <GroupedList
+            testID="search-section-packs"
+            label={`Life Pack articles (${results.packs.length})`}
+          >
             {results.packs.map((hit) => (
-              <Pressable
+              <ListRow
                 key={`${hit.packId}-${hit.id}`}
                 testID={`search-pack-${hit.packId}-${hit.id}`}
-                accessibilityRole="button"
+                icon={BookOpen}
+                iconColor={theme.colors.primary}
+                title={hit.title}
+                titleNumberOfLines={1}
+                meta={hit.packTitle || hit.packId}
+                subtitle={hit.snippet}
+                subtitleNumberOfLines={2}
+                chevron
                 onPress={() => {
                   triggerHaptic('selection');
                   router.push({
@@ -174,23 +188,9 @@ export function SearchScreen() {
                     params: { packId: hit.packId, entryId: hit.id },
                   });
                 }}
-                style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-              >
-                <View style={styles.cardHeader}>
-                  <BookOpen size={16} color={theme.colors.accent} />
-                  <Text numberOfLines={1} style={styles.cardTitle}>
-                    {hit.title}
-                  </Text>
-                </View>
-                <Text numberOfLines={1} style={styles.cardMeta}>
-                  {hit.packTitle || hit.packId}
-                </Text>
-                <Text numberOfLines={2} style={styles.cardSnippet}>
-                  {hit.snippet}
-                </Text>
-              </Pressable>
+              />
             ))}
-          </View>
+          </GroupedList>
         ) : null}
       </ScrollView>
     </ScreenContainer>

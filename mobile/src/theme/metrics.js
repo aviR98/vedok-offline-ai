@@ -10,9 +10,13 @@ export const SPACING = Object.freeze({
   xs: 4,
   sm: 8,
   md: 12,
+  base: 16,
   lg: 16,
+  gutter: 20,
   xl: 24,
   xxl: 32,
+  section: 32,
+  xxxl: 48,
 });
 
 export const RADII = Object.freeze({
@@ -21,12 +25,27 @@ export const RADII = Object.freeze({
   lg: 16,
   xl: 24,
   pill: 999,
+  badge: 8,
+  default: 12,
+  bubble: 18,
+  sheet: 20,
+  full: 9999,
+});
+
+export const ICON = Object.freeze({
+  sm: 16,
+  md: 20,
+  lg: 24,
+  xl: 32,
+  stroke: 1.75,
 });
 
 export const TOUCH_TARGETS = Object.freeze({
   standard: 44,
   elder: 56,
 });
+
+export const ROW_MIN_HEIGHT = 52;
 
 function getWindow() {
   const { width, height } = Dimensions.get('window');
@@ -68,7 +87,9 @@ export function getLayoutMetrics(widthOverride, heightOverride) {
     maxContentWidth,
     spacing: SPACING,
     radii: RADII,
+    icon: ICON,
     touchTargets: TOUCH_TARGETS,
+    rowMinHeight: ROW_MIN_HEIGHT,
     borderWidth: Object.freeze({
       hairline: 1,
       emphasis: 2,

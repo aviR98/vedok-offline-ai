@@ -1,11 +1,21 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronDown, ChevronUp, Gauge, ShieldCheck } from 'lucide-react-native';
+import {
+  BookOpen,
+  ChevronDown,
+  ChevronUp,
+  Gauge,
+  LifeBuoy,
+  Mail,
+  ShieldCheck,
+} from 'lucide-react-native';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
-import { AppButton } from '../components/AppButton';
+import { GroupedList } from '../components/GroupedList';
+import { Icon } from '../components/Icon';
+import { ListRow } from '../components/ListRow';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { createAboutStyles } from './AboutScreen.styles';
 
@@ -48,68 +58,104 @@ export function AboutScreen() {
   const router = useRouter();
   const theme = useTheme();
   const styles = useMemo(() => createAboutStyles(theme), [theme]);
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
   const [openFaqId, setOpenFaqId] = useState(FAQ_ITEMS[0].id);
 
   return (
-    <ScreenContainer padded>
+    <ScreenContainer>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Text style={styles.headline}>About Vedok</Text>
-        <Text style={styles.subtitle}>
-          Vedok Offline AI v1.0.0 — Private, verified, family-ready AI that runs locally without
-          accounts or cloud tracking.
-        </Text>
+        <View style={styles.headerSection}>
+          <View style={styles.brandRow}>
+            <Icon icon={BookOpen} size="sm" color={theme.colors.primary} />
+            <Text style={styles.brandLabel}>Vedok 1.0.0 · Runs fully offline</Text>
+          </View>
+          <Text style={styles.headline}>About Vedok</Text>
+          <Text style={styles.subtitle}>
+            Private, verified, family-ready AI that runs locally on your phone without accounts or
+            cloud tracking.
+          </Text>
+        </View>
 
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Offline FAQ</Text>
+        <GroupedList label="Offline FAQ">
           {FAQ_ITEMS.map((item) => {
             const expanded = openFaqId === item.id;
             return (
-              <View key={item.id}>
-                <Pressable
+              <View key={item.id} style={styles.faqItemWrap}>
+                <ListRow
                   testID={`faq-toggle-${item.id}`}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded }}
+                  title={item.q}
+                  trailing={
+                    <Icon icon={expanded ? ChevronUp : ChevronDown} size="md" color={mutedColor} />
+                  }
                   onPress={() => {
                     triggerHaptic('selection');
                     setOpenFaqId(expanded ? null : item.id);
                   }}
-                  style={styles.faqRow}
-                >
-                  <Text style={styles.faqQ}>{item.q}</Text>
-                  {expanded ? (
-                    <ChevronUp size={18} color={theme.colors.textSecondary} />
-                  ) : (
-                    <ChevronDown size={18} color={theme.colors.textSecondary} />
-                  )}
-                </Pressable>
-                {expanded ? <Text style={styles.faqA}>{item.a}</Text> : null}
+                />
+                {expanded ? <Text style={styles.faqAnswer}>{item.a}</Text> : null}
               </View>
             );
           })}
-        </View>
+        </GroupedList>
 
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Open-Source Licenses</Text>
+        <GroupedList label="Compliance & support">
+          <ListRow
+            testID="about-legal-row"
+            icon={ShieldCheck}
+            title="Legal & Privacy"
+            chevron
+            onPress={() => {
+              triggerHaptic('selection');
+              router.push('/privacy-trust');
+            }}
+          />
+          <ListRow
+            testID="about-limits-row"
+            icon={Gauge}
+            title="Limits & Capabilities"
+            chevron
+            onPress={() => {
+              triggerHaptic('selection');
+              router.push('/limits-capabilities');
+            }}
+          />
+          <ListRow
+            testID="about-developer-row"
+            icon={Mail}
+            title="Developer Message"
+            chevron
+            onPress={() => {
+              triggerHaptic('selection');
+              router.push('/developer-message');
+            }}
+          />
+          <ListRow
+            testID="about-support-row"
+            icon={LifeBuoy}
+            title="Support Request"
+            chevron
+            onPress={() => {
+              triggerHaptic('selection');
+              router.push('/support-request');
+            }}
+          />
+          <ListRow
+            testID="about-health-row"
+            icon={Gauge}
+            title="Device Health & Speed Test"
+            chevron
+            onPress={() => {
+              triggerHaptic('selection');
+              router.push('/device-health');
+            }}
+          />
+        </GroupedList>
+
+        <GroupedList label="Open-source licenses">
           {OSS_LICENSES.map((pkg) => (
-            <View key={pkg.name} style={styles.licenseRow}>
-              <Text style={styles.licenseName}>{pkg.name}</Text>
-              <Text style={styles.licenseType}>{pkg.license}</Text>
-            </View>
+            <ListRow key={pkg.name} title={pkg.name} value={pkg.license} valueMono />
           ))}
-        </View>
-
-        <AppButton
-          title="Privacy, Trust & Security Center"
-          variant="secondary"
-          icon={<ShieldCheck size={18} color={theme.colors.text} />}
-          onPress={() => router.push('/privacy-trust')}
-        />
-        <AppButton
-          title="Device Health & Speed Test"
-          variant="ghost"
-          icon={<Gauge size={18} color={theme.colors.text} />}
-          onPress={() => router.push('/device-health')}
-        />
+        </GroupedList>
       </ScrollView>
     </ScreenContainer>
   );

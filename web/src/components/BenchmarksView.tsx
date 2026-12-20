@@ -3,6 +3,7 @@
 import dynamic from 'next/dynamic';
 import { useCallback, useEffect, useState } from 'react';
 import { Activity, CloudOff, Database, RotateCw, ShieldCheck } from 'lucide-react';
+import { CatalogSourcesPanel } from '@/components/CatalogSourcesPanel';
 import { fetchModelManifest, fetchTelemetrySummary } from '@/lib/api';
 import { EMPTY_TELEMETRY_SUMMARY, FALLBACK_MANIFEST } from '@/lib/fallbackData';
 import { formatBytes } from '@/lib/ramGuard';
@@ -115,10 +116,13 @@ export function BenchmarksView() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-              <Database className="h-4 w-4" aria-hidden="true" />
-              <span>Signed Model Registry</span>
+              <Database className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Signed model registry</span>
             </div>
-            <h2 id="registry-heading" className="mt-1 text-2xl font-bold tracking-tight text-ink">
+            <h2
+              id="registry-heading"
+              className="mt-1 text-2xl font-semibold tracking-tight text-ink"
+            >
               Verified Model Specs
             </h2>
             <p className="mt-1 text-sm text-ink-muted">
@@ -130,13 +134,13 @@ export function BenchmarksView() {
             </p>
           </div>
           <span
-            className="inline-flex items-center gap-1.5 self-start rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-ink-muted"
+            className="inline-flex items-center gap-1.5 self-start rounded-full border border-border bg-surface px-3 py-1 text-xs font-normal text-ink-muted"
             role="status"
             aria-live="polite"
           >
             {manifestSource === 'live' ? (
               <>
-                <ShieldCheck className="h-3.5 w-3.5 text-ok" aria-hidden="true" />
+                <ShieldCheck className="h-4 w-4 text-ok" strokeWidth={1.75} aria-hidden="true" />
                 Live signed catalog
               </>
             ) : manifestSource === 'loading' ? (
@@ -149,7 +153,7 @@ export function BenchmarksView() {
               </>
             ) : (
               <>
-                <CloudOff className="h-3.5 w-3.5 text-warn" aria-hidden="true" />
+                <CloudOff className="h-4 w-4 text-warn" strokeWidth={1.75} aria-hidden="true" />
                 Unverified static snapshot (API offline)
               </>
             )}
@@ -159,10 +163,14 @@ export function BenchmarksView() {
         {manifestSource === 'fallback' && (
           <div
             data-testid="manifest-offline-banner"
-            className="mt-4 flex flex-col gap-3 rounded-xl border border-warn/40 bg-warn-soft/50 px-4 py-3 text-xs text-ink sm:flex-row sm:items-center sm:justify-between"
+            className="mt-4 flex flex-col gap-3 rounded-xl border border-warn/40 bg-warn-soft px-4 py-3 text-xs text-ink sm:flex-row sm:items-center sm:justify-between"
           >
             <div className="flex items-start gap-2">
-              <CloudOff className="mt-0.5 h-4 w-4 shrink-0 text-warn" aria-hidden="true" />
+              <CloudOff
+                className="mt-0.5 h-4 w-4 shrink-0 text-warn"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
               <p>
                 Showing unverified static fallback model specs
                 {manifestError ? ` (${manifestError})` : ''}. Live signatures cannot be confirmed
@@ -172,9 +180,9 @@ export function BenchmarksView() {
             <button
               type="button"
               onClick={handleRetry}
-              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-border-strong focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-sunken focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
             >
-              <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+              <RotateCw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
               Retry manifest
             </button>
           </div>
@@ -182,7 +190,7 @@ export function BenchmarksView() {
 
         <div className="mt-5 overflow-x-auto rounded-xl border border-border bg-surface">
           <table className="min-w-full divide-y divide-border text-left text-sm">
-            <thead className="bg-surface-alt text-xs font-semibold uppercase tracking-wide text-ink-muted">
+            <thead className="bg-sunken text-xs font-semibold text-ink-muted">
               <tr>
                 <th scope="col" className="px-4 py-3">
                   Model
@@ -249,14 +257,19 @@ export function BenchmarksView() {
         </div>
       </section>
 
+      <CatalogSourcesPanel manifest={manifest} source={manifestSource} error={manifestError} />
+
       <section aria-labelledby="telemetry-heading">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <div className="flex items-center gap-2 text-sm font-semibold text-primary">
-              <Activity className="h-4 w-4" aria-hidden="true" />
-              <span>Opt-In Anonymous Diagnostics</span>
+              <Activity className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+              <span>Opt-in anonymous diagnostics</span>
             </div>
-            <h2 id="telemetry-heading" className="mt-1 text-2xl font-bold tracking-tight text-ink">
+            <h2
+              id="telemetry-heading"
+              className="mt-1 text-2xl font-semibold tracking-tight text-ink"
+            >
               Aggregated Device Performance
             </h2>
             <p className="mt-1 text-sm text-ink-muted">
@@ -272,7 +285,7 @@ export function BenchmarksView() {
                 aria-label="Filter telemetry by platform"
                 value={platform}
                 onChange={(e) => setPlatform(e.target.value as 'all' | Platform)}
-                className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm font-medium text-ink"
+                className="rounded-lg border border-border-strong bg-surface px-2.5 py-1.5 text-sm font-normal text-ink"
               >
                 <option value="all">All</option>
                 <option value="android">Android</option>
@@ -286,7 +299,7 @@ export function BenchmarksView() {
                 aria-label="Filter telemetry by model"
                 value={modelId}
                 onChange={(e) => setModelId(e.target.value)}
-                className="rounded-lg border border-border bg-surface px-2.5 py-1.5 text-sm font-medium text-ink"
+                className="rounded-lg border border-border-strong bg-surface px-2.5 py-1.5 text-sm font-normal text-ink"
               >
                 <option value="all">All models</option>
                 {manifest.payload.models.map((m) => (
@@ -299,34 +312,28 @@ export function BenchmarksView() {
           </div>
         </div>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-border bg-surface p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-              Total Samples
-            </p>
+        <div className="mt-5 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
+          <div className="bg-surface p-4">
+            <p className="text-xs font-semibold text-ink-muted">Total samples</p>
             <p
-              className="mt-1 font-mono text-2xl font-bold text-ink"
+              className="mt-1 font-mono text-2xl font-semibold text-ink"
               data-testid="kpi-total-samples"
             >
               {isTelemetryLive ? telemetry.total_samples : '—'}
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-surface p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-              Published Buckets
-            </p>
+          <div className="bg-surface p-4">
+            <p className="text-xs font-semibold text-ink-muted">Published buckets</p>
             <p
-              className="mt-1 font-mono text-2xl font-bold text-ink"
+              className="mt-1 font-mono text-2xl font-semibold text-ink"
               data-testid="kpi-published-buckets"
             >
               {isTelemetryLive ? eligibleBuckets.length : '—'}
             </p>
           </div>
-          <div className="rounded-xl border border-border bg-surface p-4">
-            <p className="text-xs font-medium uppercase tracking-wide text-ink-muted">
-              Privacy Threshold
-            </p>
-            <p className="mt-1 font-mono text-2xl font-bold text-primary">
+          <div className="bg-surface p-4">
+            <p className="text-xs font-semibold text-ink-muted">Privacy threshold</p>
+            <p className="mt-1 font-mono text-2xl font-semibold text-primary">
               &ge; {minThreshold} samples
             </p>
           </div>
@@ -345,8 +352,12 @@ export function BenchmarksView() {
               data-testid="telemetry-offline-state"
               className="rounded-xl border border-dashed border-warn/60 bg-surface p-8 text-center"
             >
-              <CloudOff className="mx-auto h-8 w-8 text-warn" aria-hidden="true" />
-              <h3 className="mt-3 text-base font-bold text-ink">Telemetry API unavailable</h3>
+              <CloudOff
+                className="mx-auto h-8 w-8 text-warn"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <h3 className="mt-3 text-base font-semibold text-ink">Telemetry API unavailable</h3>
               <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-ink-muted">
                 The telemetry API is currently unreachable
                 {telemetryError ? ` (${telemetryError})` : ''}.{' '}
@@ -360,9 +371,9 @@ export function BenchmarksView() {
               <button
                 type="button"
                 onClick={handleRetry}
-                className="mt-4 inline-flex items-center gap-2 rounded-lg border border-border bg-surface-alt px-4 py-2 text-xs font-semibold text-ink transition-colors hover:border-border-strong"
+                className="mt-4 inline-flex items-center gap-2 rounded-lg border border-border-strong bg-sunken px-4 py-2 text-xs font-semibold text-ink transition-colors hover:bg-surface"
               >
-                <RotateCw className="h-3.5 w-3.5" aria-hidden="true" />
+                <RotateCw className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 Retry connection
               </button>
             </div>
@@ -371,8 +382,12 @@ export function BenchmarksView() {
               data-testid="telemetry-empty-state"
               className="rounded-xl border border-dashed border-border-strong bg-surface p-8 text-center"
             >
-              <Activity className="mx-auto h-8 w-8 text-ink-muted" aria-hidden="true" />
-              <h3 className="mt-3 text-base font-bold text-ink">
+              <Activity
+                className="mx-auto h-8 w-8 text-ink-muted"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
+              <h3 className="mt-3 text-base font-semibold text-ink">
                 Not enough anonymous samples yet
               </h3>
               <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-ink-muted">
@@ -390,7 +405,7 @@ export function BenchmarksView() {
                   id={SUMMARY_TABLE_ID}
                   className="min-w-full divide-y divide-border text-left text-sm"
                 >
-                  <thead className="bg-surface-alt text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                  <thead className="bg-sunken text-xs font-semibold text-ink-muted">
                     <tr>
                       <th scope="col" className="px-4 py-3">
                         Model / Quant

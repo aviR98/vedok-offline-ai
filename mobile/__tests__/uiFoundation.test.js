@@ -164,7 +164,7 @@ describe('FDE-M14 and FDE-M07 UI foundation', () => {
     spy.mockRestore();
   });
 
-  it('renders branded warmup screen with model name and Offline & Private badge', () => {
+  it('renders branded warmup screen with model name and On this phone status', () => {
     let tree;
     act(() => {
       tree = renderer.create(wrapTheme(React.createElement(IndexGate)));
@@ -177,7 +177,7 @@ describe('FDE-M14 and FDE-M07 UI foundation', () => {
       .map((n) => n.props.children)
       .flat()
       .join(' ');
-    expect(allTexts).toContain('Vedok Offline AI');
-    expect(allTexts).toContain('Offline & Private');
+    expect(allTexts).toContain('Vedok');
+    expect(allTexts).toContain('On this phone');
   });
 });

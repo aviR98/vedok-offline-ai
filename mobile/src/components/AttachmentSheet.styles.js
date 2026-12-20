@@ -1,67 +1,124 @@
 import { StyleSheet } from 'react-native';
 
-export const createAttachmentSheetStyles = (theme) =>
-  StyleSheet.create({
-    introText: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+export const createAttachmentSheetStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const sunkenColor = theme.colors.sunken || theme.colors.surfaceAlt;
+  const hairlineColor = theme.colors.hairline || theme.colors.border;
+  const controlBorder = theme.colors.controlBorder || theme.colors.borderStrong;
+
+  return StyleSheet.create({
+    sectionBlock: {
+      gap: theme.spacing.sm,
     },
-    optionCard: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.md,
-      minHeight: theme.minTouchTarget,
-      padding: theme.spacing.md,
-      borderRadius: theme.radii.lg,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
+    sectionLabel: {
+      ...theme.typography.sectionLabel,
+      color: mutedColor,
+      paddingHorizontal: theme.spacing.xs,
     },
-    optionCardPressed: {
-      backgroundColor: theme.colors.border,
-    },
-    optionIconWrap: {
+    leadingBoxPrimary: {
       width: 40,
       height: 40,
-      borderRadius: theme.radii.md,
+      borderRadius: theme.radii.default,
       backgroundColor: theme.colors.primarySoft,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    optionTextCol: {
+    leadingBoxSunken: {
+      width: 40,
+      height: 40,
+      borderRadius: theme.radii.default,
+      backgroundColor: sunkenColor,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    pasteBox: {
+      backgroundColor: theme.colors.surface,
+      borderRadius: theme.radii.default,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      borderColor: hairlineColor,
+      padding: theme.spacing.md,
+      gap: theme.spacing.sm,
+    },
+    pasteInput: {
+      minHeight: 88,
+      maxHeight: 160,
+      borderRadius: theme.radii.badge,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      borderColor: controlBorder,
+      backgroundColor: sunkenColor,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
+      ...theme.typography.callout,
+      color: theme.colors.text,
+      textAlignVertical: 'top',
+    },
+    pasteActions: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      gap: theme.spacing.sm,
+    },
+    modeGrid: {
+      flexDirection: 'row',
+      gap: theme.spacing.sm,
+    },
+    modeCard: {
       flex: 1,
+      minHeight: 68,
+      borderRadius: theme.radii.default,
+      backgroundColor: theme.colors.surface,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      borderColor: hairlineColor,
+      paddingHorizontal: theme.spacing.md,
+      paddingVertical: theme.spacing.md,
       gap: theme.spacing.xs,
     },
-    optionTitle: {
-      ...theme.typography.bodyMedium,
+    modeCardSelected: {
+      backgroundColor: theme.colors.primarySoft,
+      borderColor: theme.colors.primary,
+    },
+    modeCardPressed: {
+      backgroundColor: sunkenColor,
+    },
+    modeHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+    },
+    modeTitle: {
+      ...theme.typography.headline,
+      fontSize: theme.typography.callout.fontSize,
+      lineHeight: theme.typography.callout.lineHeight,
       color: theme.colors.text,
     },
-    optionSubtitle: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+    modeTitleSelected: {
+      color: theme.colors.onPrimarySoft || theme.colors.primary,
+    },
+    modeSubtitle: {
+      ...theme.typography.footnote,
+      color: mutedColor,
     },
     noticeCard: {
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: theme.spacing.sm,
       padding: theme.spacing.md,
-      borderRadius: theme.radii.md,
+      borderRadius: theme.radii.default,
       backgroundColor: theme.colors.warningSoft,
       borderColor: theme.colors.warning,
       borderWidth: theme.metrics.borderWidth.hairline,
     },
     noticeText: {
       flex: 1,
-      ...theme.typography.caption,
-      color: theme.colors.warning,
+      ...theme.typography.footnote,
+      color: theme.colors.onWarningSoft || theme.colors.warning,
     },
     errorText: {
-      ...theme.typography.caption,
+      ...theme.typography.footnote,
       color: theme.colors.danger,
     },
     previewCard: {
       padding: theme.spacing.md,
-      borderRadius: theme.radii.lg,
+      borderRadius: theme.radii.default,
       backgroundColor: theme.colors.surface,
       borderColor: theme.colors.primary,
       borderWidth: theme.metrics.borderWidth.hairline,
@@ -80,28 +137,44 @@ export const createAttachmentSheetStyles = (theme) =>
       flex: 1,
     },
     previewName: {
-      ...theme.typography.bodyMedium,
+      ...theme.typography.headline,
+      fontSize: theme.typography.callout.fontSize,
       color: theme.colors.text,
       flexShrink: 1,
     },
     previewMeta: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+      ...theme.typography.mono,
+      color: mutedColor,
+    },
+    previewNotice: {
+      ...theme.typography.footnote,
+      color: mutedColor,
     },
     previewExcerpt: {
-      ...theme.typography.caption,
+      ...theme.typography.footnote,
       color: theme.colors.codeText,
       backgroundColor: theme.colors.codeBackground,
       padding: theme.spacing.sm,
-      borderRadius: theme.radii.sm,
+      borderRadius: theme.radii.badge,
     },
     clearBtn: {
       minWidth: theme.minTouchTarget,
       minHeight: theme.minTouchTarget,
       alignItems: 'center',
       justifyContent: 'center',
-      borderRadius: theme.radii.pill,
-      backgroundColor: theme.colors.surfaceAlt,
+      borderRadius: theme.radii.full,
+      backgroundColor: sunkenColor,
+    },
+    privacyFooter: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      paddingTop: theme.spacing.xs,
+    },
+    privacyText: {
+      ...theme.typography.footnote,
+      color: mutedColor,
+      flex: 1,
     },
     footerRow: {
       flexDirection: 'row',
@@ -111,3 +184,4 @@ export const createAttachmentSheetStyles = (theme) =>
       flex: 1,
     },
   });
+};

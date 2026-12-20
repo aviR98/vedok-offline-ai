@@ -10,7 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
-import { AlertTriangle, Copy, Cpu, RefreshCw, ShieldCheck, Sliders } from 'lucide-react-native';
+import { Copy, Cpu, RefreshCw, ShieldCheck, Sliders, TriangleAlert } from 'lucide-react-native';
 
 import { buildThemeValue } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
@@ -71,6 +71,7 @@ export function RecoveryScreen({
   }, [themeOverride, systemScheme, width, height]);
 
   const styles = useMemo(() => createRecoveryStyles(theme), [theme]);
+  const onPrimaryColor = theme.colors.onPrimary || theme.colors.textInverse;
   const [busyAction, setBusyAction] = useState(null);
   const [statusMessage, setStatusMessage] = useState(null);
   const [actionError, setActionError] = useState(null);
@@ -85,7 +86,7 @@ export function RecoveryScreen({
       triggerHaptic('success');
       if (successText) setStatusMessage(successText);
     } catch (err) {
-      triggerHaptic('error');
+      triggerHaptic('warning');
       setActionError(err?.message || 'Action could not be completed.');
     } finally {
       setBusyAction(null);
@@ -111,7 +112,11 @@ export function RecoveryScreen({
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View testID="recovery-screen" style={styles.heroCard}>
           <View style={styles.iconWrap}>
-            <AlertTriangle size={24} color={theme.colors.danger} />
+            <TriangleAlert
+              size={theme.icon.lg}
+              strokeWidth={theme.icon.stroke}
+              color={theme.colors.danger}
+            />
           </View>
           <View style={styles.badge}>
             <Text style={styles.badgeText}>{classifyBannerLabel(error)}</Text>
@@ -157,7 +162,7 @@ export function RecoveryScreen({
                 busyAction && styles.btnDisabled,
               ]}
             >
-              <Cpu size={18} color={theme.colors.textInverse} />
+              <Cpu size={theme.icon.md} strokeWidth={theme.icon.stroke} color={onPrimaryColor} />
               <Text style={styles.primaryLabel}>Switch to Smaller Model</Text>
             </Pressable>
           ) : null}
@@ -182,7 +187,11 @@ export function RecoveryScreen({
                 busyAction && styles.btnDisabled,
               ]}
             >
-              <Sliders size={18} color={theme.colors.text} />
+              <Sliders
+                size={theme.icon.md}
+                strokeWidth={theme.icon.stroke}
+                color={theme.colors.text}
+              />
               <Text style={styles.secondaryLabel}>Lower Context 2048</Text>
             </Pressable>
           ) : null}
@@ -201,7 +210,11 @@ export function RecoveryScreen({
                 busyAction && styles.btnDisabled,
               ]}
             >
-              <ShieldCheck size={18} color={theme.colors.text} />
+              <ShieldCheck
+                size={theme.icon.md}
+                strokeWidth={theme.icon.stroke}
+                color={theme.colors.text}
+              />
               <Text style={styles.secondaryLabel}>Verify SHA-256</Text>
             </Pressable>
           ) : null}
@@ -219,7 +232,7 @@ export function RecoveryScreen({
               busyAction && styles.btnDisabled,
             ]}
           >
-            <Copy size={18} color={theme.colors.text} />
+            <Copy size={theme.icon.md} strokeWidth={theme.icon.stroke} color={theme.colors.text} />
             <Text style={styles.secondaryLabel}>Copy Sanitized Report</Text>
           </Pressable>
 
@@ -237,7 +250,11 @@ export function RecoveryScreen({
                 busyAction && styles.btnDisabled,
               ]}
             >
-              <RefreshCw size={18} color={theme.colors.text} />
+              <RefreshCw
+                size={theme.icon.md}
+                strokeWidth={theme.icon.stroke}
+                color={theme.colors.text}
+              />
               <Text style={styles.secondaryLabel}>Try Again</Text>
             </Pressable>
           ) : null}

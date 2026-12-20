@@ -79,17 +79,22 @@ test('home page RAM checker queries live manifest and renders ok/warn/block stat
   expect(pageErrors).toEqual([]);
 });
 
-test('benchmarks page renders live telemetry summary empty state without errors', async ({
+test('benchmarks page renders live telemetry summary empty state and catalog sources without errors', async ({
   page,
 }) => {
   const { consoleErrors, pageErrors } = trackRuntimeErrors(page);
 
+  const manifestResponsePromise = page.waitForResponse(
+    (res) => res.url().startsWith(`${API_BASE_URL}/v1/models/manifest`) && res.status() === 200,
+  );
   const summaryResponsePromise = page.waitForResponse(
     (res) => res.url().startsWith(`${API_BASE_URL}/v1/telemetry/summary`) && res.status() === 200,
   );
 
   await page.goto('/benchmarks');
 
+  const manifestResponse = await manifestResponsePromise;
+  const manifestBody = await manifestResponse.json();
   const summaryResponse = await summaryResponsePromise;
   const summaryBody = await summaryResponse.json();
   expect(summaryBody.schema_version).toBe('1');
@@ -97,6 +102,17 @@ test('benchmarks page renders live telemetry summary empty state without errors'
 
   await expect(page.getByRole('heading', { name: 'Verified Model Specs' })).toBeVisible();
   await expect(page.getByText('Live signed catalog')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Read-Only Model Source Registry' }),
+  ).toBeVisible();
+  await expect(page.getByTestId('catalog-sources-status')).toContainText('Live manifest sources');
+
+  const firstModel = manifestBody.payload.models[0];
+  const firstSourceCard = page.getByTestId(`catalog-source-${firstModel.id}`);
+  await expect(firstSourceCard).toContainText(firstModel.download_url);
+  await expect(firstSourceCard).toContainText(firstModel.sha256);
+  await expect(firstSourceCard).toContainText(manifestBody.key_id);
+
   await expect(page.getByTestId('telemetry-empty-state')).toBeVisible();
   await expect(page.getByTestId('telemetry-empty-state')).toContainText(
     `Current sample count: ${summaryBody.total_samples}.`,

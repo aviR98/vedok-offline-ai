@@ -1,15 +1,14 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Drawer } from 'expo-router/drawer';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ArrowLeft, Menu } from 'lucide-react-native';
+import { ArrowLeft } from 'lucide-react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AppLockOverlay } from '../src/components/AppLockOverlay';
 import { ErrorBoundary } from '../src/components/ErrorBoundary';
-import { ThreadDrawer } from '../src/components/ThreadDrawer';
+import { Icon } from '../src/components/Icon';
 import { AppProvider, useApp } from '../src/context/AppContext';
 import { inferenceService } from '../src/services/InferenceService';
 import { ThemeProvider, useTheme } from '../src/theme/ThemeProvider';
@@ -23,7 +22,7 @@ function HeaderBackButton({ navigation }) {
     if (navigation?.canGoBack?.()) {
       navigation.goBack();
     } else {
-      router.replace('/chat');
+      router.replace('/(tabs)/chat');
     }
   }, [navigation, router]);
 
@@ -35,217 +34,225 @@ function HeaderBackButton({ navigation }) {
       onPress={handlePress}
       style={({ pressed }) => [styles.btn, pressed && styles.btnPressed]}
     >
-      <ArrowLeft size={theme.isElder ? 24 : 22} color={theme.colors.text} />
+      <Icon icon={ArrowLeft} size={theme.isElder ? 24 : 22} color={theme.colors.text} />
     </Pressable>
   );
 }
 
-function HeaderDrawerButton({ navigation }) {
+function ThemedStack() {
   const theme = useTheme();
-  const styles = useMemo(() => createHeaderStyles(theme), [theme]);
-
-  return (
-    <Pressable
-      testID="chat-nav-drawer"
-      accessibilityRole="button"
-      accessibilityLabel="Open conversation history"
-      onPress={() => navigation?.toggleDrawer?.()}
-      style={({ pressed }) => [styles.btn, pressed && styles.btnPressed]}
-    >
-      <Menu size={theme.isElder ? 24 : 22} color={theme.colors.text} />
-    </Pressable>
-  );
-}
-
-function ThemedDrawer() {
-  const { colors, isDark } = useTheme();
-  const styles = useMemo(() => createLayoutStyles(), []);
+  const { colors, isDark } = theme;
+  const stackAnimation = theme.motion.reduceMotion ? 'fade' : 'default';
 
   const baseScreenOptions = useMemo(
     () => ({
       headerStyle: { backgroundColor: colors.surface },
       headerTintColor: colors.text,
-      sceneStyle: { backgroundColor: colors.background },
+      contentStyle: { backgroundColor: colors.background },
       headerShadowVisible: false,
-      drawerType: 'front',
-      drawerStyle: { backgroundColor: colors.surface, width: 310 },
-      drawerItemStyle: styles.hiddenItem,
+      animation: stackAnimation,
     }),
-    [colors.background, colors.surface, colors.text, styles.hiddenItem],
+    [colors.background, colors.surface, colors.text, stackAnimation],
   );
-
-  const renderDrawerContent = useCallback((props) => <ThreadDrawer {...props} />, []);
 
   const renderBack = useCallback(
     ({ navigation }) => <HeaderBackButton navigation={navigation} />,
     [],
   );
 
-  const renderMenu = useCallback(
-    ({ navigation }) => <HeaderDrawerButton navigation={navigation} />,
-    [],
-  );
-
   return (
     <>
       <StatusBar style={isDark ? 'light' : 'dark'} />
-      <Drawer screenOptions={baseScreenOptions} drawerContent={renderDrawerContent}>
-        <Drawer.Screen
-          name="index"
-          options={{ headerShown: false, swipeEnabled: false, drawerLabel: () => null }}
+      <Stack screenOptions={baseScreenOptions}>
+        <Stack.Screen name="index" options={{ headerShown: false, animation: 'none' }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen
+          name="onboarding"
+          options={{ title: 'Setup', headerShown: false, gestureEnabled: false }}
         />
-        <Drawer.Screen
-          name="chat"
-          options={({ navigation }) => ({
-            title: 'Vedok',
-            headerLeft: () => renderMenu({ navigation }),
-          })}
-        />
-        <Drawer.Screen
+        <Stack.Screen name="chat" options={{ headerShown: false, animation: 'none' }} />
+        <Stack.Screen name="models" options={{ headerShown: false, animation: 'none' }} />
+        <Stack.Screen name="settings" options={{ headerShown: false, animation: 'none' }} />
+        <Stack.Screen
           name="search"
           options={({ navigation }) => ({
             title: 'Offline Search',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
-          name="onboarding"
-          options={{ title: 'Setup', headerShown: false, swipeEnabled: false }}
-        />
-        <Drawer.Screen
-          name="models"
-          options={({ navigation }) => ({
-            title: 'Models & Packs',
-            headerLeft: () => renderBack({ navigation }),
-          })}
-        />
-        <Drawer.Screen
+        <Stack.Screen
           name="models/[id]"
           options={({ navigation }) => ({
             title: 'Model Details',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
+          name="models/import"
+          options={({ navigation }) => ({
+            title: 'Import Model',
+            headerLeft: () => renderBack({ navigation }),
+          })}
+        />
+        <Stack.Screen
           name="packs/[id]"
           options={({ navigation }) => ({
             title: 'Life Pack',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name="packs/reader"
           options={({ navigation }) => ({
             title: 'Offline Reader',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name="storage"
           options={({ navigation }) => ({
-            title: 'Storage & Integrity',
+            title: 'Storage',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name="downloads"
           options={({ navigation }) => ({
             title: 'Downloads & Queue',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name="profiles"
           options={({ navigation }) => ({
             title: 'Family Profiles',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
-          name="settings"
-          options={({ navigation }) => ({
-            title: 'Settings',
-            headerLeft: () => renderBack({ navigation }),
-          })}
-        />
-        <Drawer.Screen
+        <Stack.Screen
           name="diagnostics"
           options={({ navigation }) => ({
             title: 'Diagnostics',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name="elder"
           options={({ navigation }) => ({
             title: 'Elder Home',
-            headerLeft: () => renderMenu({ navigation }),
+            headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name="privacy-trust"
           options={({ navigation }) => ({
             title: 'Privacy & Trust',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name="device-health"
           options={({ navigation }) => ({
             title: 'Device Health',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name="about"
           options={({ navigation }) => ({
             title: 'About & FAQ',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name="templates"
           options={({ navigation }) => ({
             title: 'Templates',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name="scam-check"
           options={({ navigation }) => ({
             title: 'Scam Check',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name="personas"
           options={({ navigation }) => ({
             title: 'Personas',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name="backup"
           options={({ navigation }) => ({
             title: 'Export & Backup',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name="memory"
           options={({ navigation }) => ({
             title: 'On-Device Memory',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-        <Drawer.Screen
+        <Stack.Screen
           name="accessibility"
           options={({ navigation }) => ({
             title: 'Accessibility',
             headerLeft: () => renderBack({ navigation }),
           })}
         />
-      </Drawer>
+        <Stack.Screen
+          name="languages"
+          options={({ navigation }) => ({
+            title: 'Languages',
+            headerLeft: () => renderBack({ navigation }),
+          })}
+        />
+        <Stack.Screen
+          name="limits-capabilities"
+          options={({ navigation }) => ({
+            title: 'Limits & Capabilities',
+            headerLeft: () => renderBack({ navigation }),
+          })}
+        />
+        <Stack.Screen
+          name="developer-message"
+          options={({ navigation }) => ({
+            title: 'Developer Message',
+            headerLeft: () => renderBack({ navigation }),
+          })}
+        />
+        <Stack.Screen
+          name="support-request"
+          options={({ navigation }) => ({
+            title: 'Support Request',
+            headerLeft: () => renderBack({ navigation }),
+          })}
+        />
+        <Stack.Screen name="tools" options={{ headerShown: false }} />
+        <Stack.Screen name="scan-ocr" options={{ headerShown: false }} />
+        <Stack.Screen name="voice-input" options={{ headerShown: false }} />
+        <Stack.Screen name="syllabus-tracker" options={{ headerShown: false }} />
+        <Stack.Screen name="exam-prep" options={{ headerShown: false }} />
+        <Stack.Screen name="exam-mock-quiz" options={{ headerShown: false }} />
+        <Stack.Screen name="exam-results" options={{ headerShown: false }} />
+        <Stack.Screen name="flashcards" options={{ headerShown: false }} />
+        <Stack.Screen name="bedtime-stories" options={{ headerShown: false }} />
+        <Stack.Screen name="story-reader" options={{ headerShown: false }} />
+        <Stack.Screen name="attendance-import" options={{ headerShown: false }} />
+        <Stack.Screen name="attendance-tracker" options={{ headerShown: false }} />
+        <Stack.Screen name="form-generator" options={{ headerShown: false }} />
+        <Stack.Screen name="form-preview" options={{ headerShown: false }} />
+        <Stack.Screen name="profession-tools" options={{ headerShown: false }} />
+        <Stack.Screen name="farmer-companion" options={{ headerShown: false }} />
+        <Stack.Screen name="elder-medicine" options={{ headerShown: false }} />
+        <Stack.Screen name="shopkeeper-sheet" options={{ headerShown: false }} />
+      </Stack>
     </>
   );
 }
@@ -263,7 +270,7 @@ function RecoveryBoundary({ children }) {
   const handleSwitchSmaller = useCallback(async () => {
     const res = await switchToSmallerModel?.();
     if (!res?.switched) {
-      router.replace('/models');
+      router.replace('/(tabs)/library');
     }
   }, [router, switchToSmallerModel]);
 
@@ -336,7 +343,7 @@ export default function RootLayout() {
           <AppProvider onThemePreferenceLoaded={setSyncedPref}>
             <RecoveryBoundary>
               <ThemeBridge>
-                <ThemedDrawer />
+                <ThemedStack />
               </ThemeBridge>
             </RecoveryBoundary>
           </AppProvider>
@@ -351,9 +358,6 @@ const createLayoutStyles = () =>
     root: {
       flex: 1,
     },
-    hiddenItem: {
-      display: 'none',
-    },
   });
 
 const createHeaderStyles = (theme) =>
@@ -364,9 +368,9 @@ const createHeaderStyles = (theme) =>
       alignItems: 'center',
       justifyContent: 'center',
       marginHorizontal: theme.spacing.xs,
-      borderRadius: theme.radii.sm,
+      borderRadius: theme.radii.full,
     },
     btnPressed: {
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: theme.colors.sunken || theme.colors.surfaceAlt,
     },
   });

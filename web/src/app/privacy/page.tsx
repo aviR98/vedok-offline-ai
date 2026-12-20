@@ -45,12 +45,12 @@ const DATA_SAFETY_ROWS = [
 
 export default function PrivacyPage() {
   return (
-    <article className="mx-auto max-w-4xl px-4 py-12 sm:px-6 lg:px-8">
+    <article className="mx-auto max-w-4xl px-5 py-12 sm:px-6 lg:px-8">
       <header className="border-b border-border pb-8">
         <p className="text-sm font-semibold text-primary">
           Google Play Data Safety &amp; Apple App Store Privacy
         </p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
           Vedok Offline AI Privacy Policy
         </h1>
         <p className="mt-3 text-sm text-ink-muted">
@@ -62,17 +62,25 @@ export default function PrivacyPage() {
           login, zero cloud chat storage, zero advertising SDKs, and zero third-party analytics.
         </p>
 
-        <div className="mt-6 grid gap-3 sm:grid-cols-3">
-          <div className="flex items-center gap-2.5 rounded-xl border border-border bg-surface p-3 text-xs font-semibold text-ink">
-            <Lock className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+        <div className="mt-6 grid gap-px overflow-hidden rounded-xl border border-border bg-border sm:grid-cols-3">
+          <div className="flex items-center gap-2.5 bg-surface p-3 text-xs font-semibold text-ink">
+            <Lock className="h-4 w-4 shrink-0 text-primary" strokeWidth={1.75} aria-hidden="true" />
             <span>Zero Login Required</span>
           </div>
-          <div className="flex items-center gap-2.5 rounded-xl border border-border bg-surface p-3 text-xs font-semibold text-ink">
-            <HardDrive className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <div className="flex items-center gap-2.5 bg-surface p-3 text-xs font-semibold text-ink">
+            <HardDrive
+              className="h-4 w-4 shrink-0 text-primary"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>100% Local Chats</span>
           </div>
-          <div className="flex items-center gap-2.5 rounded-xl border border-border bg-surface p-3 text-xs font-semibold text-ink">
-            <ShieldCheck className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <div className="flex items-center gap-2.5 bg-surface p-3 text-xs font-semibold text-ink">
+            <ShieldCheck
+              className="h-4 w-4 shrink-0 text-primary"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>OS Backup Excluded</span>
           </div>
         </div>
@@ -80,7 +88,7 @@ export default function PrivacyPage() {
 
       <div className="mt-10 space-y-10 text-sm leading-relaxed text-ink">
         <section id="data-safety" aria-labelledby="data-safety-heading">
-          <h2 id="data-safety-heading" className="text-xl font-bold text-ink">
+          <h2 id="data-safety-heading" className="text-xl font-semibold text-ink">
             1. Data Safety Summary
           </h2>
           <p className="mt-2 text-ink-muted">
@@ -89,7 +97,7 @@ export default function PrivacyPage() {
           </p>
           <div className="mt-4 overflow-x-auto rounded-xl border border-border bg-surface">
             <table className="min-w-full divide-y divide-border text-left text-xs sm:text-sm">
-              <thead className="bg-surface-alt font-semibold text-ink">
+              <thead className="bg-sunken font-semibold text-ink">
                 <tr>
                   <th scope="col" className="px-4 py-3">
                     Data Category
@@ -108,7 +116,7 @@ export default function PrivacyPage() {
               <tbody className="divide-y divide-border">
                 {DATA_SAFETY_ROWS.map((row) => (
                   <tr key={row.category}>
-                    <td className="px-4 py-3 font-medium text-ink">{row.category}</td>
+                    <td className="px-4 py-3 font-semibold text-ink">{row.category}</td>
                     <td className="px-4 py-3 font-semibold text-primary">{row.collected}</td>
                     <td className="px-4 py-3 text-ink-muted">{row.shared}</td>
                     <td className="px-4 py-3 text-ink-muted">{row.storage}</td>
@@ -120,7 +128,7 @@ export default function PrivacyPage() {
         </section>
 
         <section id="local-storage" aria-labelledby="local-storage-heading">
-          <h2 id="local-storage-heading" className="text-xl font-bold text-ink">
+          <h2 id="local-storage-heading" className="text-xl font-semibold text-ink">
             2. Local On-Device Storage &amp; Inference
           </h2>
           <p className="mt-2 text-ink-muted">
@@ -128,7 +136,7 @@ export default function PrivacyPage() {
             prompts, completions, and chat threads are stored exclusively inside local SQLite on
             your device and are never transmitted to Vedok servers. Downloaded Life Packs are opened
             strictly read-only (
-            <code className="rounded bg-surface-alt px-1.5 py-0.5 font-mono text-xs text-ink">
+            <code className="rounded bg-sunken px-1.5 py-0.5 font-mono text-xs text-ink">
               PRAGMA query_only = ON
             </code>
             ). Non-sensitive UI preferences remain on device in local key-value storage.
@@ -136,7 +144,7 @@ export default function PrivacyPage() {
         </section>
 
         <section id="backups" aria-labelledby="backups-heading">
-          <h2 id="backups-heading" className="text-xl font-bold text-ink">
+          <h2 id="backups-heading" className="text-xl font-semibold text-ink">
             3. OS Cloud Backup Exclusion
           </h2>
           <p className="mt-2 text-ink-muted">
@@ -144,10 +152,10 @@ export default function PrivacyPage() {
           </p>
           <ul className="mt-3 list-disc space-y-1.5 pl-5 text-ink-muted">
             <li>
-              <strong className="text-ink">Android:</strong> Cloud backups and device-transfer
-              extraction are disabled across root, file, database, shared preference, and external
-              domains via{' '}
-              <code className="rounded bg-surface-alt px-1.5 py-0.5 font-mono text-xs text-ink">
+              <strong className="font-semibold text-ink">Android:</strong> Cloud backups and
+              device-transfer extraction are disabled across root, file, database, shared
+              preference, and external domains via{' '}
+              <code className="rounded bg-sunken px-1.5 py-0.5 font-mono text-xs text-ink">
                 android:allowBackup=&quot;false&quot;
               </code>
               , <code className="font-mono text-xs text-ink">data_extraction_rules.xml</code>, and{' '}
@@ -155,9 +163,9 @@ export default function PrivacyPage() {
               traffic is disabled.
             </li>
             <li>
-              <strong className="text-ink">iOS:</strong> Downloaded models, Life Packs, and local
-              databases are explicitly marked with{' '}
-              <code className="rounded bg-surface-alt px-1.5 py-0.5 font-mono text-xs text-ink">
+              <strong className="font-semibold text-ink">iOS:</strong> Downloaded models, Life
+              Packs, and local databases are explicitly marked with{' '}
+              <code className="rounded bg-sunken px-1.5 py-0.5 font-mono text-xs text-ink">
                 NSURLIsExcludedFromBackupKey
               </code>
               , excluding them from iCloud and local unencrypted backups.
@@ -166,7 +174,7 @@ export default function PrivacyPage() {
         </section>
 
         <section id="telemetry" aria-labelledby="telemetry-heading">
-          <h2 id="telemetry-heading" className="text-xl font-bold text-ink">
+          <h2 id="telemetry-heading" className="text-xl font-semibold text-ink">
             4. Opt-In Anonymous Diagnostics
           </h2>
           <p className="mt-2 text-ink-muted">
@@ -177,7 +185,7 @@ export default function PrivacyPage() {
             <li>Model identifier, quantization format, platform, and optional OS major version</li>
             <li>
               Transient{' '}
-              <code className="rounded bg-surface-alt px-1.5 py-0.5 font-mono text-xs text-ink">
+              <code className="rounded bg-sunken px-1.5 py-0.5 font-mono text-xs text-ink">
                 device_ram_mb
               </code>{' '}
               sent in the request solely so the server assigns a coarse RAM bucket (&lt;4GB, 4-6GB,
@@ -195,22 +203,22 @@ export default function PrivacyPage() {
             (k-anonymity threshold).
           </p>
           <p className="mt-3 text-ink-muted">
-            <strong className="text-ink">Store label mapping:</strong> Apple App Store Privacy
-            Nutrition label &mdash; <em>Data Not Linked to You</em> &rarr;{' '}
+            <strong className="font-semibold text-ink">Store label mapping:</strong> Apple App Store
+            Privacy Nutrition label &mdash; <em>Data Not Linked to You</em> &rarr;{' '}
             <em>Diagnostics &rarr; Performance Data</em> (opt-in only). Google Play Data Safety
             &mdash; <em>App info and performance &rarr; Diagnostics</em> (optional, encrypted in
             transit via TLS, not shared with third parties).
           </p>
           <p className="mt-3 text-ink-muted">
-            <strong className="text-ink">Retention TTL:</strong> Aggregated benchmark buckets expire
-            automatically on a rolling retention window (up to 90 days in persistent deployments, or
-            sooner upon server reset in ephemeral deployments). Daily rate-limit salts rotate every
-            24 hours.
+            <strong className="font-semibold text-ink">Retention TTL:</strong> Aggregated benchmark
+            buckets expire automatically on a rolling retention window (up to 90 days in persistent
+            deployments, or sooner upon server reset in ephemeral deployments). Daily rate-limit
+            salts rotate every 24 hours.
           </p>
         </section>
 
         <section id="network" aria-labelledby="network-heading">
-          <h2 id="network-heading" className="text-xl font-bold text-ink">
+          <h2 id="network-heading" className="text-xl font-semibold text-ink">
             5. Network Requests, TLS &amp; Catalog Integrity
           </h2>
           <p className="mt-2 text-ink-muted">
@@ -225,7 +233,7 @@ export default function PrivacyPage() {
         </section>
 
         <section id="children" aria-labelledby="children-heading">
-          <h2 id="children-heading" className="text-xl font-bold text-ink">
+          <h2 id="children-heading" className="text-xl font-semibold text-ink">
             6. Family &amp; Children&apos;s Privacy (Kid Mode)
           </h2>
           <p className="mt-2 text-ink-muted">
@@ -238,7 +246,7 @@ export default function PrivacyPage() {
         </section>
 
         <section id="deletion" aria-labelledby="deletion-heading">
-          <h2 id="deletion-heading" className="text-xl font-bold text-ink">
+          <h2 id="deletion-heading" className="text-xl font-semibold text-ink">
             7. Data Deletion, Jurisdiction &amp; User Control
           </h2>
           <p className="mt-2 text-ink-muted">
@@ -249,10 +257,10 @@ export default function PrivacyPage() {
             when their retention TTL expires.
           </p>
           <p className="mt-3 text-ink-muted">
-            <strong className="text-ink">GDPR / CCPA &amp; jurisdiction:</strong> Because Vedok
-            processes zero personal data on its servers and stores chats exclusively on your device,
-            there is no sale or sharing of personal information under CCPA/CPRA, and GDPR
-            data-minimization principles are enforced by architecture across all jurisdictions.
+            <strong className="font-semibold text-ink">GDPR / CCPA &amp; jurisdiction:</strong>{' '}
+            Because Vedok processes zero personal data on its servers and stores chats exclusively
+            on your device, there is no sale or sharing of personal information under CCPA/CPRA, and
+            GDPR data-minimization principles are enforced by architecture across all jurisdictions.
           </p>
         </section>
 
@@ -261,14 +269,14 @@ export default function PrivacyPage() {
           aria-labelledby="contact-heading"
           className="rounded-xl border border-border bg-surface p-5"
         >
-          <h2 id="contact-heading" className="text-lg font-bold text-ink">
+          <h2 id="contact-heading" className="text-lg font-semibold text-ink">
             8. Legal Controller, Contact &amp; Updates
           </h2>
           <p className="mt-2 text-ink-muted">
-            <strong className="text-ink">Data controller:</strong> Vedok Offline AI Project
-            Maintainers (no personal data processed server-side). Questions about this policy,
-            jurisdiction requests, or Vedok&apos;s security architecture can be submitted via the
-            project repository issue tracker or{' '}
+            <strong className="font-semibold text-ink">Data controller:</strong> Vedok Offline AI
+            Project Maintainers (no personal data processed server-side). Questions about this
+            policy, jurisdiction requests, or Vedok&apos;s security architecture can be submitted
+            via the project repository issue tracker or{' '}
             <a
               href="mailto:privacy@vedok.app"
               className="font-semibold text-primary underline hover:text-primary-hover"

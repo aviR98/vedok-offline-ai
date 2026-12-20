@@ -1,12 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { AppButton } from '../components/AppButton';
+import { GroupedList } from '../components/GroupedList';
+import { ListRow } from '../components/ListRow';
+import { ScreenContainer } from '../components/ScreenContainer';
 import { DEFAULT_KEY_ID } from '../config/pinnedKeys';
 import { useApp } from '../context/AppContext';
-import { useTheme } from '../theme/ThemeProvider';
-import { ScreenContainer } from '../components/ScreenContainer';
-import { AppButton } from '../components/AppButton';
 import { telemetryService } from '../services/TelemetryService';
+import { useTheme } from '../theme/ThemeProvider';
 import { formatDurationMs, formatMb, formatTokPerSec } from '../utils/formatters';
 
 export function DiagnosticsScreen() {
@@ -48,7 +50,7 @@ export function DiagnosticsScreen() {
   };
 
   return (
-    <ScreenContainer padded>
+    <ScreenContainer>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
           <Text testID="diagnostics-title" style={styles.headline}>
@@ -60,14 +62,11 @@ export function DiagnosticsScreen() {
           </Text>
         </View>
 
-        <View testID="diagnostics-table" style={styles.table}>
-          {rows.map(([label, value], idx) => (
-            <View key={label} style={[styles.row, idx < rows.length - 1 && styles.rowBorder]}>
-              <Text style={styles.rowLabel}>{label}</Text>
-              <Text style={styles.rowValue}>{value}</Text>
-            </View>
+        <GroupedList testID="diagnostics-table">
+          {rows.map(([label, value]) => (
+            <ListRow key={label} title={label} value={value} valueMono />
           ))}
-        </View>
+        </GroupedList>
 
         <View style={styles.actions}>
           <AppButton
@@ -88,56 +87,33 @@ export function DiagnosticsScreen() {
   );
 }
 
-const createStyles = (theme) =>
-  StyleSheet.create({
+const createStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+
+  return StyleSheet.create({
     scrollContent: {
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.section,
       gap: theme.spacing.lg,
-      paddingBottom: theme.spacing.xxl,
     },
     header: {
       gap: theme.spacing.xs,
     },
     headline: {
-      ...theme.typography.headline,
+      ...theme.typography.title,
       color: theme.colors.text,
     },
     caption: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
-    },
-    table: {
-      width: '100%',
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      overflow: 'hidden',
-    },
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: theme.spacing.md,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
-    },
-    rowBorder: {
-      borderBottomColor: theme.colors.border,
-      borderBottomWidth: theme.metrics.borderWidth.hairline,
-    },
-    rowLabel: {
-      ...theme.typography.label,
-      color: theme.colors.textSecondary,
-    },
-    rowValue: {
-      ...theme.typography.mono,
-      color: theme.colors.text,
+      ...theme.typography.footnote,
+      color: mutedColor,
     },
     actions: {
       gap: theme.spacing.sm,
     },
     statusText: {
-      ...theme.typography.caption,
+      ...theme.typography.footnote,
       color: theme.colors.primary,
     },
   });
+};

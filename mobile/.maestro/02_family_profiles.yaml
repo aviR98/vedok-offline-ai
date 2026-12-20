@@ -5,47 +5,39 @@ appId: app.vedok.offlineai
 
 - extendedWaitUntil:
     visible:
-      id: 'onboarding-explore-chat-btn'
+      id: 'onboarding-browse-models-btn'
     timeout: 30000
 
 - tapOn:
-    id: 'onboarding-explore-chat-btn'
+    id: 'onboarding-browse-models-btn'
 - tapOn:
-    id: 'chat-nav-drawer'
-- assertVisible:
-    id: 'thread-drawer'
+    id: 'tab-chat'
 - tapOn:
-    id: 'drawer-nav-profiles'
+    id: 'chat-profile-btn'
 
-# Switch to Elder Mode and verify high-contrast indicator + scam checker action on Chat.
+# Switch to Elder Mode via ProfileSwitcherSheet and verify scam checker action on Chat.
+- assertVisible:
+    id: 'profile-switcher-sheet'
 - assertVisible:
     id: 'profile-card-elder'
-- assertVisible: '.*High contrast.*'
 - tapOn:
     id: 'profile-select-elder'
 - assertVisible:
-    id: 'profiles-notice'
-- assertVisible: 'Switched to Elder Mode.'
-
-- back
-- assertVisible: 'Elder · Offline'
+    id: 'chat-profile-initial'
+- assertVisible: 'E'
 - assertVisible:
     id: 'chat-quick-action-scam_check'
 - assertVisible: 'Check SMS / WhatsApp for Scam'
 
 # Switch to Kid Mode and verify PIN setup prompt appears.
 - tapOn:
-    id: 'chat-nav-drawer'
-- tapOn:
-    id: 'drawer-nav-profiles'
-- scrollUntilVisible:
-    element:
-      id: 'profile-select-kid'
-    direction: DOWN
+    id: 'chat-profile-btn'
+- assertVisible:
+    id: 'profile-switcher-sheet'
 - tapOn:
     id: 'profile-select-kid'
 - assertVisible:
     id: 'pin-modal-title'
 - assertVisible: 'Set Parent PIN'
 - assertVisible:
-    id: 'pin-modal-input'
+    id: 'pin-modal-keypad'
