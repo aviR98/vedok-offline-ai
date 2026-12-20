@@ -1,12 +1,62 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { BookOpen, CheckCircle2, FolderSearch } from 'lucide-react-native';
+import {
+  BookOpen,
+  ChevronRight,
+  HeartPulse,
+  MessageSquare,
+  Sigma,
+  Wrench,
+} from 'lucide-react-native';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { formatBytes } from '../utils/formatters';
 import { triggerHaptic } from '../utils/haptics';
-import { AppButton } from './AppButton';
 import { AppSheet } from './AppSheet';
+import { GroupedList } from './GroupedList';
+import { Icon } from './Icon';
+import { ListRow } from './ListRow';
+
+export function getPackIcon(packId, category) {
+  const id = String(packId || '').toLowerCase();
+  const cat = String(category || '').toLowerCase();
+  if (
+    id.includes('first-aid') ||
+    id === 'fa' ||
+    cat.includes('first') ||
+    cat.includes('medical') ||
+    cat.includes('emergency')
+  ) {
+    return HeartPulse;
+  }
+  if (
+    id.includes('formula') ||
+    id.includes('math') ||
+    cat.includes('formula') ||
+    cat.includes('math') ||
+    cat.includes('study')
+  ) {
+    return Sigma;
+  }
+  if (
+    id.includes('basic') ||
+    id.includes('tool') ||
+    cat.includes('practical') ||
+    cat.includes('basic')
+  ) {
+    return Wrench;
+  }
+  return BookOpen;
+}
+
+export function getPackShortTitle(pack) {
+  if (!pack?.title) return 'Pack';
+  const title = String(pack.title);
+  if (title.includes('&')) {
+    return title.split('&')[0].trim();
+  }
+  return title;
+}
 
 export function PackPickerSheet({
   visible,
@@ -19,6 +69,7 @@ export function PackPickerSheet({
 }) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
 
   const handlePick = (packId) => {
     triggerHaptic('selection');
@@ -29,84 +80,81 @@ export function PackPickerSheet({
   return (
     <AppSheet
       testID="pack-picker-sheet"
-      visible={visible}
+      visible={Boolean(visible)}
       title="Active Life Pack"
-      subtitle="Ground offline answers using a verified SQLite reference pack."
+      subtitle="Ground offline answers using a verified pack on this phone."
       onClose={onClose}
       footer={
-        <AppButton
-          testID="pack-picker-browse-btn"
-          title="Browse & Install Life Packs"
-          variant="secondary"
-          icon={<FolderSearch size={18} color={theme.colors.text} />}
-          onPress={() => {
-            onClose?.();
-            onBrowsePacks?.();
-          }}
-        />
+        onBrowsePacks ? (
+          <Pressable
+            testID="pack-picker-browse-btn"
+            accessibilityRole="button"
+            accessibilityLabel="Manage in Library"
+            onPress={() => {
+              triggerHaptic('light');
+              onClose?.();
+              onBrowsePacks?.();
+            }}
+            style={({ pressed }) => [styles.footerLink, pressed && styles.footerLinkPressed]}
+          >
+            <Text style={styles.footerLinkText}>Manage in Library</Text>
+            <Icon icon={ChevronRight} size="sm" color={theme.colors.primary} />
+          </Pressable>
+        ) : null
       }
     >
-      <Pressable
-        testID="pack-picker-none"
-        accessibilityRole="button"
-        accessibilityState={{ selected: !activePackId }}
-        onPress={() => handlePick(null)}
-        style={({ pressed }) => [
-          styles.row,
-          !activePackId && styles.rowActive,
-          pressed && styles.rowPressed,
-        ]}
-      >
-        <View style={styles.info}>
-          <Text style={styles.rowTitle}>No Life Pack</Text>
-          <Text style={styles.rowDesc}>Chat using the model weights alone.</Text>
-        </View>
-        {!activePackId ? <CheckCircle2 size={20} color={theme.colors.primary} /> : null}
-      </Pressable>
-
-      {installedPacks.map((pack) => {
-        const selected = activePackId === pack.id;
-        return (
-          <View key={pack.id} style={[styles.row, selected && styles.rowActive]}>
-            <Pressable
+      <GroupedList label="Active Life Pack">
+        {installedPacks.map((pack) => {
+          const selected = activePackId === pack.id;
+          const PackIcon = getPackIcon(pack.id, pack.category);
+          return (
+            <ListRow
+              key={pack.id}
               testID={`pack-picker-item-${pack.id}`}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
+              title={pack.title}
+              subtitle={pack.summary || 'Verified offline reference pack'}
+              meta={`${pack.category || 'general'} · ${formatBytes(pack.size_bytes || 0)}`}
+              icon={PackIcon}
+              iconColor={selected ? theme.colors.primary : theme.colors.text}
+              selected={selected}
               onPress={() => handlePick(pack.id)}
-              style={styles.info}
-            >
-              <Text style={styles.rowTitle}>{pack.title}</Text>
-              <Text numberOfLines={2} style={styles.rowDesc}>
-                {pack.summary || 'Verified offline reference pack'}
-              </Text>
-              <Text style={styles.rowMeta}>
-                {pack.category || 'general'} · {formatBytes(pack.size_bytes || 0)}
-              </Text>
-            </Pressable>
-            <View style={styles.rightActions}>
-              {selected ? <CheckCircle2 size={20} color={theme.colors.primary} /> : null}
-              <Pressable
-                testID={`pack-picker-read-${pack.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={`Open ${pack.title} reader`}
-                onPress={() => {
-                  triggerHaptic('light');
-                  onClose?.();
-                  onOpenReader?.(pack.id);
-                }}
-                style={({ pressed }) => [styles.readBtn, pressed && styles.rowPressed]}
-              >
-                <BookOpen size={18} color={theme.colors.primary} />
-              </Pressable>
-            </View>
-          </View>
-        );
-      })}
+              trailing={
+                onOpenReader ? (
+                  <Pressable
+                    testID={`pack-picker-read-${pack.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Open ${pack.title} reader`}
+                    onPress={() => {
+                      triggerHaptic('light');
+                      onClose?.();
+                      onOpenReader?.(pack.id);
+                    }}
+                    style={({ pressed }) => [styles.readBtn, pressed && styles.readBtnPressed]}
+                  >
+                    <Icon icon={BookOpen} size="md" color={theme.colors.primary} />
+                  </Pressable>
+                ) : null
+              }
+            />
+          );
+        })}
+
+        <ListRow
+          testID="pack-picker-none"
+          title="General chat (no pack)"
+          subtitle="Chat using the model weights alone."
+          icon={MessageSquare}
+          iconColor={!activePackId ? theme.colors.primary : mutedColor}
+          titleTone={!activePackId ? 'primary' : 'muted'}
+          selected={!activePackId}
+          onPress={() => handlePick(null)}
+        />
+      </GroupedList>
 
       {installedPacks.length === 0 ? (
         <View style={styles.emptyBox}>
-          <Text style={styles.rowDesc}>
-            No Life Packs installed yet. Download First Aid or other offline packs below.
+          <Text style={styles.emptyText}>
+            No Life Packs installed yet. Download First Aid or other offline packs in Library.
           </Text>
         </View>
       ) : null}
@@ -114,57 +162,45 @@ export function PackPickerSheet({
   );
 }
 
-const createStyles = (theme) =>
-  StyleSheet.create({
-    row: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.sm,
-      padding: theme.spacing.md,
-      borderRadius: theme.radii.md,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      backgroundColor: theme.colors.surface,
-      minHeight: theme.minTouchTarget,
-    },
-    rowActive: {
-      borderColor: theme.colors.primary,
-      backgroundColor: theme.colors.primarySoft,
-    },
-    rowPressed: {
-      backgroundColor: theme.colors.surfaceAlt,
-    },
-    info: {
-      flex: 1,
-      gap: theme.spacing.xs,
-    },
-    rowTitle: {
-      ...theme.typography.label,
-      color: theme.colors.text,
-    },
-    rowDesc: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
-    },
-    rowMeta: {
-      ...theme.typography.caption,
-      color: theme.colors.primary,
-    },
-    rightActions: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
-    },
+const createStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const sunkenColor = theme.colors.sunken || theme.colors.surfaceAlt;
+
+  return StyleSheet.create({
     readBtn: {
       minWidth: theme.minTouchTarget,
       minHeight: theme.minTouchTarget,
-      borderRadius: theme.radii.sm,
+      borderRadius: theme.radii.full,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: theme.colors.surfaceAlt,
+    },
+    readBtnPressed: {
+      backgroundColor: sunkenColor,
     },
     emptyBox: {
-      paddingVertical: theme.spacing.md,
+      paddingVertical: theme.spacing.sm,
       alignItems: 'center',
     },
+    emptyText: {
+      ...theme.typography.callout,
+      color: mutedColor,
+      textAlign: 'center',
+    },
+    footerLink: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: theme.spacing.xs,
+      minHeight: theme.minTouchTarget,
+      borderRadius: theme.radii.default,
+    },
+    footerLinkPressed: {
+      backgroundColor: sunkenColor,
+    },
+    footerLinkText: {
+      ...theme.typography.callout,
+      fontFamily: theme.typography.families.sansSemiBold,
+      color: theme.colors.primary,
+    },
   });
+};

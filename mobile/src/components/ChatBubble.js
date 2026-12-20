@@ -1,37 +1,66 @@
-import React, { memo, useEffect, useMemo, useState } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
-import { FastForward, MoreHorizontal } from 'lucide-react-native';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
+import Animated, {
+  Easing,
+  FadeIn,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
+import { Check, Copy, FastForward, Flag, MoreHorizontal, RefreshCw } from 'lucide-react-native';
 
-import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useTheme } from '../theme/ThemeProvider';
 import { extractUrls } from '../utils/formatters';
 import { triggerHaptic } from '../utils/haptics';
+import { createChatBubbleStyles } from './ChatBubble.styles';
+import { Icon } from './Icon';
 import { SafeMarkdown, confirmAndOpenUrl } from './SafeMarkdown';
 
-function ThinkingIndicator({ styles }) {
-  const reduceMotion = useReduceMotion();
-  const [pulse] = useState(() => new Animated.Value(1));
+const CARET_BLINK_MS = 530;
+const COPY_RESET_MS = 1800;
+
+function ThinkingIndicator({ styles, theme }) {
+  const pulse = useSharedValue(1);
 
   useEffect(() => {
-    if (reduceMotion) {
-      pulse.setValue(1);
+    if (theme.motion.reduceMotion) {
+      cancelAnimation(pulse);
+      pulse.set(1);
       return undefined;
     }
-    pulse.setValue(0.4);
-    const anim = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 550, useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0.35, duration: 550, useNativeDriver: true }),
-      ]),
+    pulse.set(0.4);
+    pulse.set(
+      withRepeat(
+        withSequence(
+          withTiming(1, {
+            duration: 550,
+            easing: Easing.bezier(...theme.motion.ease.standard),
+            reduceMotion: theme.motion.reduceMotionPolicy,
+          }),
+          withTiming(0.35, {
+            duration: 550,
+            easing: Easing.bezier(...theme.motion.ease.standard),
+            reduceMotion: theme.motion.reduceMotionPolicy,
+          }),
+        ),
+        -1,
+        false,
+      ),
     );
-    anim.start();
-    return () => anim.stop();
-  }, [pulse, reduceMotion]);
+    return () => cancelAnimation(pulse);
+  }, [
+    pulse,
+    theme.motion.ease.standard,
+    theme.motion.reduceMotion,
+    theme.motion.reduceMotionPolicy,
+  ]);
 
-  const dotStyle = useMemo(
-    () => [styles.thinkingDot, { opacity: pulse }],
-    [pulse, styles.thinkingDot],
-  );
+  const dotStyle = useAnimatedStyle(() => ({
+    opacity: pulse.get(),
+  }));
 
   return (
     <View
@@ -40,8 +69,48 @@ function ThinkingIndicator({ styles }) {
       accessibilityLiveRegion="polite"
       style={styles.thinkingRow}
     >
-      <Animated.View style={dotStyle} />
+      <Animated.View style={[styles.thinkingDot, dotStyle]} />
       <Text style={styles.thinkingText}>Thinking offline…</Text>
+    </View>
+  );
+}
+
+function StreamingCaret({ styles, theme }) {
+  const opacity = useSharedValue(1);
+
+  useEffect(() => {
+    if (theme.motion.reduceMotion) {
+      cancelAnimation(opacity);
+      opacity.set(1);
+      return undefined;
+    }
+    opacity.set(1);
+    opacity.set(
+      withRepeat(
+        withSequence(
+          withTiming(0.15, {
+            duration: CARET_BLINK_MS,
+            reduceMotion: theme.motion.reduceMotionPolicy,
+          }),
+          withTiming(1, {
+            duration: CARET_BLINK_MS,
+            reduceMotion: theme.motion.reduceMotionPolicy,
+          }),
+        ),
+        -1,
+        false,
+      ),
+    );
+    return () => cancelAnimation(opacity);
+  }, [opacity, theme.motion.reduceMotion, theme.motion.reduceMotionPolicy]);
+
+  const caretStyle = useAnimatedStyle(() => ({
+    opacity: opacity.get(),
+  }));
+
+  return (
+    <View style={styles.streamingCaretRow}>
+      <Animated.View testID="chat-streaming-caret" style={[styles.streamingCaret, caretStyle]} />
     </View>
   );
 }
@@ -59,15 +128,39 @@ function parseCitations(message) {
   return [];
 }
 
+function buildMetaLine({ citations, activePackTitle, tokensPerSec }) {
+  const parts = [];
+  if (citations.length > 0) {
+    const packName = citations[0]?.packTitle || activePackTitle || 'Life Pack';
+    parts.push(`From ${packName}`);
+    parts.push(`${citations.length} ${citations.length === 1 ? 'source' : 'sources'}`);
+  }
+  const tps = Number(tokensPerSec);
+  if (Number.isFinite(tps) && tps > 0) {
+    parts.push(`${Math.round(tps)} tok/s`);
+  }
+  if (parts.length === 0) {
+    return 'Offline · On this phone';
+  }
+  return parts.join(' · ');
+}
+
 export const ChatBubble = memo(function ChatBubble({
   message,
   isStreaming = false,
+  activePackTitle = null,
+  onCopy,
+  onRegenerate,
+  onReport,
   onOpenActions,
   onPressCitation,
+  onOpenSources,
   onContinue,
 }) {
   const theme = useTheme();
-  const styles = useMemo(() => createStyles(theme), [theme]);
+  const styles = useMemo(() => createChatBubbleStyles(theme), [theme]);
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+
   const isUser = message.role === 'user';
   const urls = useMemo(
     () => (isUser ? [] : extractUrls(message.content)),
@@ -75,7 +168,26 @@ export const ChatBubble = memo(function ChatBubble({
   );
   const citations = useMemo(() => (isUser ? [] : parseCitations(message)), [isUser, message]);
   const showThinking = !isUser && !message.content && isStreaming;
+  const showStreamingCaret = !isUser && Boolean(message.content) && isStreaming;
+  const isDone = !isUser && !isStreaming && !showThinking;
   const isTruncated = !isUser && Boolean(message.truncated) && !isStreaming;
+
+  const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleQuickCopy = useCallback(() => {
+    triggerHaptic('selection');
+    setCopied(true);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), COPY_RESET_MS);
+    onCopy?.(message);
+  }, [message, onCopy]);
 
   const handleLongPress = () => {
     if (!onOpenActions || showThinking) return;
@@ -93,12 +205,31 @@ export const ChatBubble = memo(function ChatBubble({
           onLongPress={handleLongPress}
           style={styles.bubbleUser}
         >
-          <Text style={styles.senderUser}>You</Text>
           <Text style={styles.userBody}>{message.content}</Text>
         </Pressable>
       </View>
     );
   }
+
+  const metaLine = buildMetaLine({
+    citations,
+    activePackTitle,
+    tokensPerSec: message.tokensPerSec ?? message.tokens_per_sec,
+  });
+
+  const handleSourcesPress = () => {
+    if (citations.length === 0) return;
+    triggerHaptic('selection');
+    if (onOpenSources) {
+      onOpenSources(citations);
+    } else if (onPressCitation) {
+      onPressCitation(citations[0], 0);
+    }
+  };
+
+  const metaEntering = theme.motion.reduceMotion
+    ? undefined
+    : FadeIn.duration(theme.motion.short.duration).reduceMotion(theme.motion.reduceMotionPolicy);
 
   return (
     <View testID={`chat-msg-${message.id}`} style={styles.rowAssistant}>
@@ -107,31 +238,16 @@ export const ChatBubble = memo(function ChatBubble({
         onLongPress={handleLongPress}
         style={styles.proseContainer}
       >
-        <View style={styles.assistantHeader}>
-          <Text style={styles.senderAssistant}>Vedok · Offline</Text>
-          {onOpenActions && !showThinking ? (
-            <Pressable
-              testID={`chat-msg-actions-${message.id}`}
-              accessibilityRole="button"
-              accessibilityLabel="Message actions"
-              onPress={() => {
-                triggerHaptic('light');
-                onOpenActions(message);
-              }}
-              style={styles.actionTrigger}
-            >
-              <MoreHorizontal size={18} color={theme.colors.textSecondary} />
-            </Pressable>
-          ) : null}
-        </View>
-
         {showThinking ? (
-          <ThinkingIndicator styles={styles} />
+          <ThinkingIndicator styles={styles} theme={theme} />
         ) : (
-          <SafeMarkdown content={message.content || 'No response text.'} isUser={false} />
+          <>
+            <SafeMarkdown content={message.content || 'No response text.'} isUser={false} />
+            {showStreamingCaret ? <StreamingCaret styles={styles} theme={theme} /> : null}
+          </>
         )}
 
-        {citations.length > 0 ? (
+        {citations.length > 0 && !showThinking ? (
           <View style={styles.citationList}>
             {citations.map((citation, idx) => (
               <Pressable
@@ -143,7 +259,10 @@ export const ChatBubble = memo(function ChatBubble({
                   triggerHaptic('selection');
                   onPressCitation?.(citation, idx);
                 }}
-                style={styles.citationChip}
+                style={({ pressed }) => [
+                  styles.citationChip,
+                  pressed && styles.citationChipPressed,
+                ]}
               >
                 <Text numberOfLines={1} style={styles.citationText}>
                   [{idx + 1}] {citation.title || 'Source'}
@@ -182,143 +301,92 @@ export const ChatBubble = memo(function ChatBubble({
             }}
             style={styles.continueChip}
           >
-            <FastForward size={16} color={theme.colors.primary} />
+            <Icon icon={FastForward} size="sm" color={theme.colors.primary} />
             <Text style={styles.continueText}>Response paused at limit · Continue</Text>
           </Pressable>
+        ) : null}
+
+        {isDone ? (
+          <Animated.View entering={metaEntering} style={styles.metaRow}>
+            <Pressable
+              testID={`chat-msg-meta-${message.id}`}
+              accessibilityRole={citations.length > 0 ? 'button' : 'text'}
+              accessibilityLabel={citations.length > 0 ? `View sources: ${metaLine}` : metaLine}
+              disabled={citations.length === 0}
+              onPress={handleSourcesPress}
+              style={styles.metaLink}
+            >
+              <Text
+                numberOfLines={1}
+                style={[styles.metaText, citations.length > 0 && styles.metaTextInteractive]}
+              >
+                {metaLine}
+              </Text>
+            </Pressable>
+
+            <View style={styles.actionsRow}>
+              <Pressable
+                testID={`chat-msg-copy-${message.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={copied ? 'Copied answer' : 'Copy answer'}
+                onPress={handleQuickCopy}
+                style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}
+              >
+                <Icon
+                  icon={copied ? Check : Copy}
+                  size="md"
+                  color={copied ? theme.colors.primary : mutedColor}
+                />
+              </Pressable>
+
+              {onRegenerate ? (
+                <Pressable
+                  testID={`chat-msg-regen-${message.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel="Regenerate answer"
+                  onPress={() => {
+                    triggerHaptic('light');
+                    onRegenerate(message);
+                  }}
+                  style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}
+                >
+                  <Icon icon={RefreshCw} size="md" color={mutedColor} />
+                </Pressable>
+              ) : null}
+
+              {onReport ? (
+                <Pressable
+                  testID={`chat-msg-report-${message.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel="Report answer"
+                  onPress={() => {
+                    triggerHaptic('light');
+                    onReport(message);
+                  }}
+                  style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}
+                >
+                  <Icon icon={Flag} size="md" color={mutedColor} />
+                </Pressable>
+              ) : null}
+
+              {onOpenActions ? (
+                <Pressable
+                  testID={`chat-msg-actions-${message.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel="Message actions"
+                  onPress={() => {
+                    triggerHaptic('light');
+                    onOpenActions(message);
+                  }}
+                  style={({ pressed }) => [styles.actionBtn, pressed && styles.actionBtnPressed]}
+                >
+                  <Icon icon={MoreHorizontal} size="md" color={mutedColor} />
+                </Pressable>
+              ) : null}
+            </View>
+          </Animated.View>
         ) : null}
       </Pressable>
     </View>
   );
 });
-
-const createStyles = (theme) => {
-  const maxProseWidth = theme.metrics.isTablet ? 640 : undefined;
-  return StyleSheet.create({
-    rowUser: {
-      flexDirection: 'row',
-      width: '100%',
-      justifyContent: 'flex-end',
-      paddingHorizontal: theme.spacing.md,
-      marginBottom: theme.spacing.md,
-    },
-    bubbleUser: {
-      maxWidth: theme.metrics.isTablet ? 520 : '84%',
-      backgroundColor: theme.colors.userBubble,
-      borderRadius: theme.radii.lg,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
-    },
-    senderUser: {
-      ...theme.typography.caption,
-      color: theme.colors.userBubbleText,
-      opacity: 0.85,
-      marginBottom: theme.spacing.xs,
-    },
-    userBody: {
-      ...theme.typography.body,
-      color: theme.colors.userBubbleText,
-    },
-    rowAssistant: {
-      width: '100%',
-      paddingHorizontal: theme.spacing.md,
-      marginBottom: theme.spacing.lg,
-      alignItems: theme.metrics.isTablet ? 'center' : 'stretch',
-    },
-    proseContainer: {
-      width: '100%',
-      maxWidth: maxProseWidth,
-      borderBottomColor: theme.colors.border,
-      borderBottomWidth: theme.metrics.borderWidth.hairline,
-      paddingBottom: theme.spacing.sm,
-    },
-    assistantHeader: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      marginBottom: theme.spacing.xs,
-    },
-    senderAssistant: {
-      ...theme.typography.label,
-      color: theme.colors.textSecondary,
-    },
-    actionTrigger: {
-      minWidth: theme.minTouchTarget,
-      minHeight: theme.minTouchTarget,
-      alignItems: 'flex-end',
-      justifyContent: 'center',
-    },
-    thinkingRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.sm,
-      minHeight: theme.minTouchTarget,
-    },
-    thinkingDot: {
-      width: 10,
-      height: 10,
-      borderRadius: theme.radii.pill,
-      backgroundColor: theme.colors.primary,
-    },
-    thinkingText: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
-    },
-    citationList: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: theme.spacing.xs,
-      marginTop: theme.spacing.sm,
-    },
-    citationChip: {
-      justifyContent: 'center',
-      minHeight: theme.minTouchTarget,
-      maxWidth: '100%',
-      borderRadius: theme.radii.pill,
-      backgroundColor: theme.colors.citationBg,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
-    },
-    citationText: {
-      ...theme.typography.caption,
-      color: theme.colors.primary,
-    },
-    urlList: {
-      flexDirection: 'column',
-      marginTop: theme.spacing.sm,
-      gap: theme.spacing.xs,
-    },
-    urlChip: {
-      justifyContent: 'center',
-      minHeight: theme.minTouchTarget,
-      borderRadius: theme.radii.sm,
-      borderColor: theme.colors.borderStrong,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      backgroundColor: theme.colors.surfaceAlt,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing.xs,
-    },
-    urlText: {
-      ...theme.typography.caption,
-      color: theme.colors.primary,
-    },
-    continueChip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      alignSelf: 'flex-start',
-      gap: theme.spacing.xs,
-      minHeight: theme.minTouchTarget,
-      marginTop: theme.spacing.sm,
-      paddingHorizontal: theme.spacing.md,
-      borderRadius: theme.radii.pill,
-      backgroundColor: theme.colors.primarySoft,
-      borderColor: theme.colors.primary,
-      borderWidth: theme.metrics.borderWidth.hairline,
-    },
-    continueText: {
-      ...theme.typography.label,
-      color: theme.colors.primary,
-    },
-  });
-};

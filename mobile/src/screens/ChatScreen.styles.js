@@ -1,7 +1,26 @@
 import { StyleSheet } from 'react-native';
 
-export const createChatStyles = (theme) =>
-  StyleSheet.create({
+export const createChatStyles = (theme) => {
+  const hairlineColor = theme.colors.hairline || theme.colors.border;
+  const controlBorderColor = theme.colors.controlBorder || theme.colors.borderStrong;
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const sunkenColor = theme.colors.sunken || theme.colors.surfaceAlt;
+  const elevatedColor =
+    theme.colors.elevated || theme.colors.surfaceElevated || theme.colors.surface;
+  const onPrimarySoft = theme.colors.onPrimarySoft || theme.colors.primary;
+  const actionSize = theme.isElder ? theme.metrics.touchTargets.elder : 38;
+  const composerSurface = theme.isDark
+    ? elevatedColor
+    : theme.isHighContrast
+      ? theme.colors.background
+      : theme.colors.surface;
+  const composerBorder = theme.isHighContrast
+    ? theme.colors.borderStrong
+    : theme.isDark
+      ? hairlineColor
+      : controlBorderColor;
+
+  return StyleSheet.create({
     flex: {
       flex: 1,
     },
@@ -11,94 +30,113 @@ export const createChatStyles = (theme) =>
       justifyContent: 'center',
       gap: theme.spacing.xs,
       minHeight: theme.minTouchTarget,
-      maxWidth: 210,
+      maxWidth: 220,
       paddingHorizontal: theme.spacing.md,
-      borderRadius: theme.radii.pill,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
+      borderRadius: theme.radii.full,
     },
     headerTitleBtnPressed: {
-      backgroundColor: theme.colors.border,
+      backgroundColor: sunkenColor,
     },
     headerTitleCol: {
       flexShrink: 1,
       alignItems: 'center',
     },
     headerProfileText: {
-      ...theme.typography.caption,
-      color: theme.colors.primary,
+      ...theme.typography.footnote,
+      color: mutedColor,
     },
     headerModelText: {
-      ...theme.typography.label,
+      ...theme.typography.headline,
       color: theme.colors.text,
     },
     headerRightRow: {
       flexDirection: 'row',
       alignItems: 'center',
       paddingRight: theme.spacing.xs,
-      gap: theme.spacing.xs,
     },
     iconBtn: {
       justifyContent: 'center',
       alignItems: 'center',
       minWidth: theme.minTouchTarget,
       minHeight: theme.minTouchTarget,
-      borderRadius: theme.radii.sm,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
+      borderRadius: theme.radii.full,
     },
     iconBtnPressed: {
-      backgroundColor: theme.colors.border,
+      backgroundColor: sunkenColor,
     },
     modelError: {
-      ...theme.typography.caption,
+      ...theme.typography.footnote,
       color: theme.colors.danger,
-      paddingHorizontal: theme.spacing.md,
+      paddingHorizontal: theme.spacing.gutter,
       paddingTop: theme.spacing.xs,
     },
-    strip: {
-      flexGrow: 0,
-    },
-    packStripContent: {
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
-      gap: theme.spacing.xs,
+    contextRow: {
+      flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.sm,
+      gap: theme.spacing.sm,
     },
-    packChip: {
-      justifyContent: 'center',
-      minHeight: theme.minTouchTarget,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.pill,
-      paddingHorizontal: theme.spacing.md,
+    contextPackChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      paddingLeft: theme.spacing.md,
+      paddingRight: theme.spacing.xs,
       paddingVertical: theme.spacing.xs,
-    },
-    packChipActive: {
+      minHeight: 36,
+      maxWidth: '62%',
+      borderRadius: theme.radii.full,
       backgroundColor: theme.colors.primarySoft,
-      borderColor: theme.colors.primary,
     },
-    packChipText: {
-      ...theme.typography.caption,
-      color: theme.colors.text,
+    contextPackText: {
+      ...theme.typography.footnote,
+      fontFamily: theme.typography.families.sansSemiBold,
+      color: onPrimarySoft,
+      flexShrink: 1,
     },
-    packChipTextActive: {
-      color: theme.colors.primary,
+    contextClearBtn: {
+      width: 28,
+      height: 28,
+      borderRadius: theme.radii.full,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    paramsChip: {
+    contextClearBtnPressed: {
+      backgroundColor: theme.colors.surface,
+    },
+    emergencyLink: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: theme.spacing.xs,
       minHeight: theme.minTouchTarget,
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.borderStrong,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.pill,
-      paddingHorizontal: theme.spacing.md,
+      paddingHorizontal: theme.spacing.xs,
+      flexShrink: 0,
+    },
+    emergencyLinkPressed: {
+      opacity: 0.75,
+    },
+    emergencyLinkText: {
+      ...theme.typography.footnote,
+      fontFamily: theme.typography.families.sansSemiBold,
+      color: theme.colors.warning,
+    },
+    incognitoBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      backgroundColor: sunkenColor,
+      borderBottomColor: hairlineColor,
+      borderBottomWidth: theme.metrics.borderWidth.hairline,
+      paddingHorizontal: theme.spacing.gutter,
       paddingVertical: theme.spacing.xs,
+    },
+    incognitoText: {
+      ...theme.typography.footnote,
+      color: mutedColor,
+      flex: 1,
     },
     listWrap: {
       flex: 1,
@@ -117,136 +155,240 @@ export const createChatStyles = (theme) =>
       textAlign: 'center',
     },
     emptyBody: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+      ...theme.typography.callout,
+      color: mutedColor,
       textAlign: 'center',
     },
     listContent: {
-      paddingVertical: theme.spacing.md,
+      paddingVertical: theme.spacing.base,
+    },
+    timestampWrap: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: theme.spacing.sm,
+      marginBottom: theme.spacing.xs,
+    },
+    timestampText: {
+      ...theme.typography.mono,
+      color: mutedColor,
+    },
+    branchRow: {
+      paddingHorizontal: theme.spacing.gutter,
+      marginTop: -theme.spacing.sm,
+      marginBottom: theme.spacing.md,
     },
     jumpBottomBtn: {
       position: 'absolute',
-      right: theme.spacing.md,
+      right: theme.spacing.gutter,
       bottom: theme.spacing.md,
       minWidth: theme.minTouchTarget,
       minHeight: theme.minTouchTarget,
-      borderRadius: theme.radii.pill,
-      backgroundColor: theme.colors.surfaceElevated,
-      borderColor: theme.colors.borderStrong,
+      borderRadius: theme.radii.full,
+      backgroundColor: elevatedColor,
+      borderColor: controlBorderColor,
       borderWidth: theme.metrics.borderWidth.hairline,
       alignItems: 'center',
       justifyContent: 'center',
-      elevation: 3,
     },
     jumpBottomBtnPressed: {
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: sunkenColor,
     },
-    statusNote: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
-      paddingHorizontal: theme.spacing.md,
-      paddingBottom: theme.spacing.xs,
+    composerSection: {
+      backgroundColor: theme.colors.background,
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.sm,
+      paddingBottom: theme.spacing.md,
+      gap: theme.spacing.sm,
     },
-    incognitoBanner: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: theme.spacing.xs,
-      backgroundColor: theme.colors.accentSoft,
-      borderBottomColor: theme.colors.accent,
-      borderBottomWidth: theme.metrics.borderWidth.hairline,
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.xs,
-    },
-    incognitoText: {
-      ...theme.typography.caption,
-      color: theme.colors.accent,
-      flex: 1,
-    },
-    chipBtnActiveWarn: {
-      backgroundColor: theme.colors.accentSoft,
-      borderColor: theme.colors.accent,
-    },
-    chipTextWarn: {
-      color: theme.colors.accent,
+    strip: {
+      flexGrow: 0,
     },
     quickStripContent: {
-      paddingHorizontal: theme.spacing.md,
-      paddingBottom: theme.spacing.xs,
-      gap: theme.spacing.xs,
+      gap: theme.spacing.sm,
+      alignItems: 'center',
+    },
+    elderChipsCol: {
+      gap: theme.spacing.sm,
     },
     quickChip: {
-      minHeight: theme.minTouchTarget,
-      backgroundColor: theme.colors.accentSoft,
-      borderColor: theme.colors.accent,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.pill,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      minHeight: 38,
       paddingHorizontal: theme.spacing.md,
-      justifyContent: 'center',
+      paddingVertical: theme.spacing.xs,
+      borderRadius: theme.radii.full,
+      backgroundColor: theme.colors.surface,
+      borderColor: hairlineColor,
+      borderWidth: theme.metrics.borderWidth.hairline,
+    },
+    quickChipSoft: {
+      backgroundColor: theme.colors.primarySoft,
+      borderColor: theme.colors.primarySoft,
+    },
+    quickChipElder: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+      minHeight: theme.metrics.touchTargets.elder,
+      paddingHorizontal: theme.spacing.base,
+      borderRadius: theme.radii.full,
+      backgroundColor: sunkenColor,
+      borderColor: theme.colors.borderStrong,
+      borderWidth: theme.metrics.borderWidth.hairline,
+    },
+    quickChipPressed: {
+      backgroundColor: sunkenColor,
     },
     quickChipText: {
-      ...theme.typography.caption,
-      color: theme.colors.accent,
+      ...theme.typography.footnote,
+      color: theme.colors.text,
     },
-    composer: {
-      flexDirection: 'row',
-      alignItems: 'flex-end',
-      backgroundColor: theme.colors.surface,
-      borderTopColor: theme.colors.border,
-      borderTopWidth: theme.metrics.borderWidth.hairline,
-      padding: theme.spacing.sm,
-      gap: theme.spacing.xs,
+    quickChipTextSoft: {
+      color: onPrimarySoft,
+      fontFamily: theme.typography.families.sansSemiBold,
     },
-    composerIconBtn: {
-      minWidth: theme.minTouchTarget,
-      minHeight: theme.minTouchTarget,
-      borderRadius: theme.radii.md,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    composerIconBtnActive: {
-      backgroundColor: theme.colors.primarySoft,
-      borderColor: theme.colors.primary,
+    quickChipTextElder: {
+      ...theme.typography.callout,
+      color: theme.colors.text,
     },
     attachmentBar: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: theme.spacing.xs,
       backgroundColor: theme.colors.primarySoft,
-      borderTopColor: theme.colors.primary,
-      borderTopWidth: theme.metrics.borderWidth.hairline,
+      borderRadius: theme.radii.default,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.xs,
     },
     attachmentBarText: {
-      ...theme.typography.caption,
-      color: theme.colors.primary,
+      ...theme.typography.footnote,
+      color: onPrimarySoft,
       flex: 1,
     },
     attachmentClearBtn: {
-      minWidth: theme.minTouchTarget,
-      minHeight: theme.minTouchTarget,
+      minWidth: 32,
+      minHeight: 32,
       alignItems: 'center',
       justifyContent: 'center',
     },
-    branchRow: {
-      paddingHorizontal: theme.spacing.md,
-      marginTop: -theme.spacing.sm,
-      marginBottom: theme.spacing.md,
+    composerCard: {
+      backgroundColor: composerSurface,
+      borderColor: composerBorder,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      borderRadius: theme.radii.sheet,
+      paddingHorizontal: theme.spacing.base,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.sm,
+      gap: theme.spacing.sm,
     },
     input: {
-      flex: 1,
+      width: '100%',
+      minHeight: theme.isElder ? 56 : 44,
       maxHeight: 120,
       ...theme.typography.body,
-      minHeight: theme.minTouchTarget,
       color: theme.colors.text,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.md,
+      paddingHorizontal: 0,
+      paddingVertical: 0,
+      textAlignVertical: 'top',
+    },
+    composerToolbar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing.sm,
+    },
+    toolbarLeft: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      flexShrink: 1,
+    },
+    toolbarRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      flexShrink: 0,
+    },
+    attachCircleBtn: {
+      width: actionSize,
+      height: actionSize,
+      borderRadius: theme.radii.full,
+      backgroundColor: sunkenColor,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    attachCircleBtnActive: {
+      backgroundColor: theme.colors.primarySoft,
+    },
+    packPillBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      minHeight: theme.isElder ? theme.metrics.touchTargets.elder : 36,
       paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
+      borderRadius: theme.radii.full,
+      backgroundColor: theme.colors.primarySoft,
+      borderColor: theme.isHighContrast ? theme.colors.borderStrong : 'transparent',
+      borderWidth: theme.isHighContrast ? theme.metrics.borderWidth.hairline : 0,
+      maxWidth: 180,
+    },
+    packPillBtnNeutral: {
+      backgroundColor: sunkenColor,
+    },
+    packPillText: {
+      ...theme.typography.footnote,
+      fontFamily: theme.typography.families.sansSemiBold,
+      color: onPrimarySoft,
+      flexShrink: 1,
+    },
+    packPillTextNeutral: {
+      color: mutedColor,
+    },
+    micCircleBtn: {
+      width: actionSize,
+      height: actionSize,
+      borderRadius: theme.radii.full,
+      backgroundColor: theme.isElder ? sunkenColor : 'transparent',
+      borderColor: theme.isElder ? theme.colors.borderStrong : 'transparent',
+      borderWidth: theme.isElder ? theme.metrics.borderWidth.hairline : 0,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sendCircleBtn: {
+      width: actionSize,
+      height: actionSize,
+      borderRadius: theme.radii.full,
+      backgroundColor: theme.colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sendCircleBtnMuted: {
+      opacity: 0.45,
+    },
+    sendCircleBtnPressed: {
+      backgroundColor: theme.colors.primaryPressed,
+    },
+    streamingTpsText: {
+      ...theme.typography.mono,
+      color: mutedColor,
+      paddingHorizontal: theme.spacing.xs,
+    },
+    iconButtonPressed: {
+      backgroundColor: sunkenColor,
+    },
+    emergencyIntro: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: theme.spacing.sm,
+    },
+    emergencyIntroText: {
+      flex: 1,
+      ...theme.typography.callout,
+      color: theme.colors.text,
+    },
+    emergencyBtns: {
+      gap: theme.spacing.sm,
     },
   });
+};

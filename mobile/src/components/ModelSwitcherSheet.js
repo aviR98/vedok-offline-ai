@@ -1,12 +1,15 @@
 import React, { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { Check, Cpu } from 'lucide-react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { ChevronRight, Cpu, MessageSquare } from 'lucide-react-native';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { formatBytes, formatMb } from '../utils/formatters';
 import { triggerHaptic } from '../utils/haptics';
-import { AppButton } from './AppButton';
 import { AppSheet } from './AppSheet';
+import { GroupedList } from './GroupedList';
+import { Icon } from './Icon';
+import { ListRow } from './ListRow';
+import { getPackIcon } from './PackPickerSheet';
 
 export function ModelSwitcherSheet({
   visible,
@@ -15,117 +18,140 @@ export function ModelSwitcherSheet({
   loading = false,
   onSelectModel,
   onOpenModels,
+  installedPacks = [],
+  activePackId = null,
+  onSelectPack,
   onClose,
 }) {
   const theme = useTheme();
   const styles = useMemo(() => createStyles(theme), [theme]);
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const showPacksSection = Boolean(onSelectPack) || installedPacks.length > 0;
 
   return (
     <AppSheet
       testID="model-switcher-sheet"
       visible={Boolean(visible)}
-      title="Switch Offline Model"
-      subtitle="Runs strictly on-device with zero network access"
+      title={showPacksSection ? 'Model & Life Pack' : 'Model on this phone'}
+      subtitle="Runs strictly on this phone with zero network access"
       onClose={onClose}
       footer={
         onOpenModels ? (
-          <AppButton
+          <Pressable
             testID="model-switcher-manage-btn"
-            title="Manage Models & Packs"
-            variant="secondary"
+            accessibilityRole="button"
+            accessibilityLabel="Manage in Library"
             onPress={() => {
+              triggerHaptic('light');
               onClose?.();
               onOpenModels();
             }}
-          />
+            style={({ pressed }) => [styles.footerLink, pressed && styles.footerLinkPressed]}
+          >
+            <Text style={styles.footerLinkText}>Manage in Library</Text>
+            <Icon icon={ChevronRight} size="sm" color={theme.colors.primary} />
+          </Pressable>
         ) : null
       }
     >
       {installedModels.length === 0 ? (
         <Text style={styles.emptyText}>No offline models installed yet.</Text>
       ) : (
-        <View style={styles.list}>
+        <GroupedList testID="quick-switch-models-group" label="Model on this phone">
           {installedModels.map((model) => {
             const selected = model.id === activeModelId;
             return (
-              <Pressable
+              <ListRow
                 key={model.id}
                 testID={`model-switcher-item-${model.id}`}
                 accessibilityRole="radio"
-                accessibilityState={{ selected, disabled: loading }}
+                title={model.name || model.id}
+                titleNumberOfLines={1}
+                meta={`${model.quant || 'GGUF'} · ${formatBytes(model.size_bytes)} · ~${formatMb(
+                  model.estimated_ram_mb,
+                )} RAM`}
+                icon={Cpu}
+                iconColor={selected ? theme.colors.primary : theme.colors.text}
+                selected={selected}
                 disabled={loading}
                 onPress={() => {
                   triggerHaptic('selection');
                   onSelectModel?.(model.id);
                   onClose?.();
                 }}
-                style={({ pressed }) => [
-                  styles.item,
-                  selected && styles.itemSelected,
-                  pressed && styles.itemPressed,
-                ]}
-              >
-                <Cpu
-                  size={20}
-                  color={selected ? theme.colors.primary : theme.colors.textSecondary}
-                />
-                <View style={styles.itemBody}>
-                  <Text numberOfLines={1} style={styles.itemTitle}>
-                    {model.name || model.id}
-                  </Text>
-                  <Text style={styles.itemMeta}>
-                    {model.quant || 'GGUF'} · {formatBytes(model.size_bytes)} · ~
-                    {formatMb(model.estimated_ram_mb)} RAM
-                  </Text>
-                </View>
-                {selected ? <Check size={20} color={theme.colors.primary} /> : null}
-              </Pressable>
+              />
             );
           })}
-        </View>
+        </GroupedList>
       )}
+
+      {showPacksSection ? (
+        <GroupedList testID="quick-switch-packs-group" label="Active Life Pack">
+          {installedPacks.map((pack) => {
+            const selected = activePackId === pack.id;
+            const PackIcon = getPackIcon(pack.id, pack.category);
+            return (
+              <ListRow
+                key={pack.id}
+                testID={`quick-switch-pack-${pack.id}`}
+                accessibilityRole="radio"
+                title={pack.title}
+                titleNumberOfLines={1}
+                icon={PackIcon}
+                iconColor={selected ? theme.colors.primary : theme.colors.text}
+                selected={selected}
+                onPress={() => {
+                  triggerHaptic('selection');
+                  onSelectPack?.(pack.id);
+                  onClose?.();
+                }}
+              />
+            );
+          })}
+          <ListRow
+            testID="quick-switch-pack-none"
+            accessibilityRole="radio"
+            title="General chat (no pack)"
+            titleTone={!activePackId ? 'primary' : 'muted'}
+            icon={MessageSquare}
+            iconColor={!activePackId ? theme.colors.primary : mutedColor}
+            selected={!activePackId}
+            onPress={() => {
+              triggerHaptic('selection');
+              onSelectPack?.(null);
+              onClose?.();
+            }}
+          />
+        </GroupedList>
+      ) : null}
     </AppSheet>
   );
 }
 
-const createStyles = (theme) =>
-  StyleSheet.create({
-    list: {
-      gap: theme.spacing.sm,
-    },
+const createStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const sunkenColor = theme.colors.sunken || theme.colors.surfaceAlt;
+
+  return StyleSheet.create({
     emptyText: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+      ...theme.typography.callout,
+      color: mutedColor,
     },
-    item: {
+    footerLink: {
       flexDirection: 'row',
       alignItems: 'center',
-      gap: theme.spacing.sm,
-      minHeight: theme.minTouchTarget,
-      padding: theme.spacing.md,
-      borderRadius: theme.radii.md,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderColor: theme.colors.border,
-      backgroundColor: theme.colors.surface,
-    },
-    itemSelected: {
-      borderColor: theme.colors.primary,
-      borderWidth: theme.metrics.borderWidth.emphasis,
-      backgroundColor: theme.colors.primarySoft,
-    },
-    itemPressed: {
-      opacity: 0.85,
-    },
-    itemBody: {
-      flex: 1,
+      justifyContent: 'center',
       gap: theme.spacing.xs,
+      minHeight: theme.minTouchTarget,
+      borderRadius: theme.radii.default,
     },
-    itemTitle: {
-      ...theme.typography.bodyMedium,
-      color: theme.colors.text,
+    footerLinkPressed: {
+      backgroundColor: sunkenColor,
     },
-    itemMeta: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+    footerLinkText: {
+      ...theme.typography.callout,
+      fontFamily: theme.typography.families.sansSemiBold,
+      color: theme.colors.primary,
     },
   });
+};
