@@ -310,16 +310,14 @@ function defaultDeps() {
       LegacyFS.createDownloadResumable(url, tmpUri, options || {}, onProgress, resumeData || null),
     moveFileAtomic: async (fromUri, toUri) => {
       const dest = new File(toUri);
-      if (dest.exists) dest.delete();
       const src = new File(fromUri);
-      src.move(dest);
+      await src.move(dest, { overwrite: true });
     },
     copyFile: async (fromUri, toUri) => {
       const dest = new File(toUri);
-      if (dest.exists) dest.delete();
       const src = new File(fromUri);
       if (typeof src.copy === 'function') {
-        src.copy(dest);
+        await src.copy(dest, { overwrite: true });
         return;
       }
       if (typeof LegacyFS.copyAsync === 'function') {

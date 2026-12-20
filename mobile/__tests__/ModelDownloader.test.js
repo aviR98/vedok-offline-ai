@@ -354,6 +354,39 @@ describe('ModelDownloader', () => {
     expect(cancelDeps.queue.store.get(BASE_MODEL.id).status).toBe('canceled');
   });
 
+  it('awaits async File.move before returning from default moveFileAtomic', async () => {
+    const { File } = require('expo-file-system');
+    let settled = false;
+    let resolveMove;
+    const moveMock = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveMove = () => {
+            settled = true;
+            resolve();
+          };
+        }),
+    );
+    File.mockImplementationOnce((uri) => ({ uri, exists: true, delete: jest.fn() }));
+    File.mockImplementationOnce((uri) => ({ uri, exists: true, move: moveMock }));
+
+    const dl = new ModelDownloader();
+    const pending = dl.deps.moveFileAtomic(
+      'file:///mock-documents/models/demo.tmp',
+      'file:///mock-documents/models/demo.gguf',
+    );
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    expect(moveMock).toHaveBeenCalledWith(
+      expect.objectContaining({ uri: 'file:///mock-documents/models/demo.gguf' }),
+      { overwrite: true },
+    );
+
+    resolveMove();
+    await pending;
+    expect(settled).toBe(true);
+  });
+
   it('invokes streamed native sha256File wrapper contract cleanly', async () => {
     await expect(sha256File('')).rejects.toThrow(/non-empty/i);
     await expect(sha256File('file:///mock-documents/models/demo.tmp')).rejects.toThrow(
