@@ -405,11 +405,28 @@ describe('B2 Field-Guide UI Primitives', () => {
     expect(tree.root.findByProps({ testID: 'sheet-handle' })).toBeTruthy();
     expect(tree.root.findByProps({ testID: 'sheet-close' })).toBeTruthy();
 
-    const gestureDetector = sheetNode.parent;
+    const dragHeader = tree.root.findByProps({ testID: 'sheet-drag-header' });
+    const gestureDetector = dragHeader.parent;
     act(() => {
       gestureDetector.props.gesture._onEnd({ translationY: 10, velocityY: 900 });
     });
     expect(onClose).toHaveBeenCalledTimes(1);
+
+    const scrollNode = tree.root.findByProps({ testID: 'sheet-scroll' });
+    expect(scrollNode.props.nestedScrollEnabled).toBe(true);
+    expect(flattenStyle(scrollNode.props.style)).toMatchObject({
+      flexGrow: 0,
+      flexShrink: 1,
+    });
+    expect(flattenStyle(sheetNode.props.style)).toMatchObject({
+      maxHeight: '100%',
+      flexShrink: 1,
+    });
+    let ancestor = scrollNode.parent;
+    while (ancestor) {
+      expect(ancestor).not.toBe(gestureDetector);
+      ancestor = ancestor.parent;
+    }
 
     let lockedTree;
     const lockedClose = jest.fn();

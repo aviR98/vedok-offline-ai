@@ -175,59 +175,68 @@ export function AppSheet({
             onPress={dismissible ? handleClose : undefined}
           />
           <View style={styles.sheetOuter} pointerEvents="box-none">
-            <GestureDetector gesture={panGesture}>
-              <Animated.View
-                testID={testID}
-                accessibilityViewIsModal
-                accessibilityRole="menu"
-                onLayout={handleSheetLayout}
-                style={[
-                  styles.sheet,
-                  theme.isHighContrast && styles.sheetHighContrast,
-                  sheetAnimatedStyle,
-                ]}
-              >
-                <SafeAreaView edges={['bottom']}>
-                  {dismissible ? (
-                    <View style={styles.handleWrap}>
-                      <View testID={`${testID}-handle`} style={styles.handle} />
-                    </View>
-                  ) : null}
-
-                  {hasHeaderContent ? (
-                    <View style={[styles.header, showDivider && styles.headerBorder]}>
-                      <View style={styles.headerText}>
-                        {title ? <Text style={styles.title}>{title}</Text> : null}
-                        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-                      </View>
-                      {dismissible ? (
-                        <Pressable
-                          testID={`${testID}-close`}
-                          accessibilityRole="button"
-                          accessibilityLabel={closeLabel}
-                          onPress={handleClose}
-                          style={({ pressed }) => [
-                            styles.closeBtn,
-                            pressed && styles.closeBtnPressed,
-                          ]}
-                        >
-                          <Icon icon={X} size="lg" color={theme.colors.text} />
-                        </Pressable>
-                      ) : null}
-                    </View>
-                  ) : null}
-
-                  <ScrollView
-                    style={styles.bodyScroll}
-                    contentContainerStyle={styles.bodyContent}
-                    keyboardShouldPersistTaps="handled"
+            <Animated.View
+              testID={testID}
+              accessibilityViewIsModal
+              accessibilityRole="menu"
+              onLayout={handleSheetLayout}
+              style={[
+                styles.sheet,
+                theme.isHighContrast && styles.sheetHighContrast,
+                sheetAnimatedStyle,
+              ]}
+            >
+              <SafeAreaView edges={['bottom']} style={styles.safeArea}>
+                <GestureDetector gesture={panGesture}>
+                  <View
+                    testID={`${testID}-drag-header`}
+                    collapsable={false}
+                    style={styles.dragHeader}
                   >
-                    {children}
-                  </ScrollView>
-                  {footer ? <View style={styles.footer}>{footer}</View> : null}
-                </SafeAreaView>
-              </Animated.View>
-            </GestureDetector>
+                    {dismissible ? (
+                      <View style={styles.handleWrap}>
+                        <View testID={`${testID}-handle`} style={styles.handle} />
+                      </View>
+                    ) : null}
+
+                    {hasHeaderContent ? (
+                      <View style={[styles.header, showDivider && styles.headerBorder]}>
+                        <View style={styles.headerText}>
+                          {title ? <Text style={styles.title}>{title}</Text> : null}
+                          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+                        </View>
+                        {dismissible ? (
+                          <Pressable
+                            testID={`${testID}-close`}
+                            accessibilityRole="button"
+                            accessibilityLabel={closeLabel}
+                            onPress={handleClose}
+                            style={({ pressed }) => [
+                              styles.closeBtn,
+                              pressed && styles.closeBtnPressed,
+                            ]}
+                          >
+                            <Icon icon={X} size="lg" color={theme.colors.text} />
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    ) : null}
+                  </View>
+                </GestureDetector>
+
+                <ScrollView
+                  testID={`${testID}-scroll`}
+                  style={styles.bodyScroll}
+                  contentContainerStyle={styles.bodyContent}
+                  keyboardShouldPersistTaps="handled"
+                  nestedScrollEnabled
+                  showsVerticalScrollIndicator
+                >
+                  {children}
+                </ScrollView>
+                {footer ? <View style={styles.footer}>{footer}</View> : null}
+              </SafeAreaView>
+            </Animated.View>
           </View>
         </KeyboardAvoidingView>
       </GestureHandlerRootView>
