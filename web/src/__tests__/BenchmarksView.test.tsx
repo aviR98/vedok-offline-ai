@@ -60,6 +60,7 @@ describe('BenchmarksView', () => {
     await waitFor(() => {
       expect(screen.getByText('Live signed catalog')).toBeInTheDocument();
     });
+    expect(screen.getByTestId('catalog-sources-status')).toHaveTextContent('Live manifest sources');
   });
 
   it('shows unverified static snapshot badge, distinct offline state, KPI dashes, and retry button on API failure', async () => {
@@ -176,6 +177,7 @@ describe('BenchmarksView', () => {
       expect(screen.getByTestId('manifest-offline-banner')).toBeInTheDocument();
     });
     expect(screen.getByTestId('manifest-offline-banner')).toHaveTextContent('manifest timeout');
+    expect(screen.getByTestId('catalog-sources-fallback')).toHaveTextContent('manifest timeout');
 
     fireEvent.click(screen.getByRole('button', { name: /Retry manifest/i }));
 
@@ -183,6 +185,7 @@ describe('BenchmarksView', () => {
       expect(screen.getByText('Live signed catalog')).toBeInTheDocument();
     });
     expect(screen.queryByTestId('manifest-offline-banner')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('catalog-sources-fallback')).not.toBeInTheDocument();
   });
 
   it('renders charts and table when eligible buckets exist and refetches on filter change', async () => {

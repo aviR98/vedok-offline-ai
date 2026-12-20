@@ -1,11 +1,11 @@
 import type { Metadata } from 'next';
-import { LockKeyhole, ShieldCheck, Cpu } from 'lucide-react';
+import { Cpu, LockKeyhole, ShieldCheck } from 'lucide-react';
 import { BenchmarksView } from '@/components/BenchmarksView';
 
 export const metadata: Metadata = {
   title: 'Benchmarks & Architecture',
   description:
-    'Verified on-device model registry specifications and k-anonymous opt-in telemetry metrics for Vedok Offline AI.',
+    'Verified on-device model registry specifications, read-only catalog sources, and k-anonymous opt-in telemetry metrics for Vedok Offline AI.',
 };
 
 const ARCHITECTURE_NOTES = [
@@ -31,25 +31,25 @@ const ARCHITECTURE_NOTES = [
 
 export default function BenchmarksPage() {
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-6xl px-5 py-12 sm:px-6 lg:px-8">
       <header className="max-w-3xl">
-        <p className="text-sm font-semibold text-primary">Performance &amp; Architecture</p>
-        <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
+        <p className="text-sm font-semibold text-primary">Performance &amp; architecture</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
           Model Registry &amp; Device Benchmarks
         </h1>
         <p className="mt-3 text-base leading-relaxed text-ink-muted">
-          Track verified quantized model budgets alongside aggregated, opt-in device performance
-          metrics (TTFT, throughput, and median peak RAM) reported from real phones.
+          Track verified quantized model budgets, inspect read-only catalog sources, and review
+          aggregated opt-in device performance metrics (TTFT, throughput, and median peak RAM).
         </p>
       </header>
 
-      <div className="mt-8 grid gap-4 md:grid-cols-3">
+      <div className="mt-8 grid gap-px overflow-hidden rounded-xl border border-border bg-border md:grid-cols-3">
         {ARCHITECTURE_NOTES.map((note) => {
           const Icon = note.icon;
           return (
-            <div key={note.title} className="rounded-xl border border-border bg-surface p-5">
-              <Icon className="h-5 w-5 text-primary" aria-hidden="true" />
-              <h2 className="mt-3 text-sm font-bold text-ink">{note.title}</h2>
+            <div key={note.title} className="bg-surface p-5">
+              <Icon className="h-5 w-5 text-primary" strokeWidth={1.75} aria-hidden="true" />
+              <h2 className="mt-3 text-sm font-semibold text-ink">{note.title}</h2>
               <p className="mt-1.5 text-xs leading-relaxed text-ink-muted">{note.detail}</p>
             </div>
           );
