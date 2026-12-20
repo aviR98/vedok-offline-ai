@@ -17,6 +17,35 @@ export const createByomImportStyles = (theme) =>
       ...theme.typography.bodySmall,
       color: theme.colors.textSecondary,
     },
+    modeRow: {
+      flexDirection: 'row',
+      padding: theme.spacing.xs,
+      borderRadius: theme.radii.md,
+      backgroundColor: theme.colors.sunken,
+      borderColor: theme.colors.border,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      gap: theme.spacing.xs,
+    },
+    modeButton: {
+      flex: 1,
+      minHeight: theme.minTouchTarget,
+      borderRadius: theme.radii.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: theme.spacing.md,
+    },
+    modeButtonActive: {
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.border,
+      borderWidth: theme.metrics.borderWidth.hairline,
+    },
+    modeText: {
+      ...theme.typography.label,
+      color: theme.colors.textSecondary,
+    },
+    modeTextActive: {
+      color: theme.colors.text,
+    },
     warningCard: {
       flexDirection: 'row',
       alignItems: 'flex-start',
@@ -47,8 +76,26 @@ export const createByomImportStyles = (theme) =>
       borderWidth: theme.metrics.borderWidth.hairline,
       gap: theme.spacing.sm,
     },
+    rowBetween: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: theme.spacing.sm,
+    },
     sectionLabel: {
       ...theme.typography.label,
+      color: theme.colors.textSecondary,
+    },
+    sourceBadge: {
+      borderRadius: theme.radii.badge,
+      backgroundColor: theme.colors.surfaceAlt,
+      borderColor: theme.colors.border,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      paddingHorizontal: theme.spacing.sm,
+      paddingVertical: theme.spacing.xs,
+    },
+    sourceBadgeText: {
+      ...theme.typography.caption,
       color: theme.colors.textSecondary,
     },
     fileMeta: {

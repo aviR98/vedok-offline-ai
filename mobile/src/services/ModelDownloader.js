@@ -16,10 +16,67 @@ import {
   upsertInstalledModel,
   upsertLifePack,
 } from '../storage/sqlite';
+import { getPrefsStorage } from '../storage/mmkv';
 import { logger } from '../utils/logger';
 
 const SAFE_ID_PATTERN = /^[a-zA-Z0-9._-]+$/;
 const SHA256_HEX_PATTERN = /^[a-f0-9]{64}$/;
+const MODEL_SOURCE_LABELS_KEY = 'model_source_labels_json';
+
+export const MODEL_SOURCE_LABELS = Object.freeze({
+  VERIFIED_CATALOG: 'Verified catalog',
+  COMMUNITY_URL: 'Community URL',
+  LOCAL_FILE: 'Local file',
+});
+
+function readSourceLabelsMap() {
+  try {
+    const raw = getPrefsStorage()?.getString?.(MODEL_SOURCE_LABELS_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+export function persistModelSourceLabel(modelId, sourceLabel) {
+  if (!modelId || !sourceLabel) return;
+  try {
+    const map = readSourceLabelsMap();
+    map[modelId] = String(sourceLabel);
+    getPrefsStorage()?.set?.(MODEL_SOURCE_LABELS_KEY, JSON.stringify(map));
+  } catch {
+    // Non-fatal preference metadata write failure.
+  }
+}
+
+export function getPersistedModelSourceLabel(modelId) {
+  if (!modelId) return null;
+  const map = readSourceLabelsMap();
+  return typeof map[modelId] === 'string' && map[modelId] ? map[modelId] : null;
+}
+
+export function getModelSourceLabel(model) {
+  if (!model || typeof model !== 'object') {
+    return MODEL_SOURCE_LABELS.VERIFIED_CATALOG;
+  }
+  if (typeof model.source_label === 'string' && model.source_label) {
+    return model.source_label;
+  }
+  const persisted = getPersistedModelSourceLabel(model.id);
+  if (persisted) {
+    return persisted;
+  }
+  if (
+    model.family === 'byom' ||
+    String(model.id || '').startsWith('byom-') ||
+    model.license === 'unverified-third-party'
+  ) {
+    return MODEL_SOURCE_LABELS.COMMUNITY_URL;
+  }
+  return MODEL_SOURCE_LABELS.VERIFIED_CATALOG;
+}
 
 export function getTargetDirectoryUri(kind) {
   const base = Paths.document?.uri || LegacyFS.documentDirectory || '';
@@ -43,10 +100,15 @@ export function buildArtifactPaths(entryId, kind) {
 
 export function normalizeCatalogEntry(entry) {
   if (!entry || typeof entry !== 'object') return entry;
+  const defaultSourceLabel =
+    entry.family === 'byom'
+      ? MODEL_SOURCE_LABELS.COMMUNITY_URL
+      : MODEL_SOURCE_LABELS.VERIFIED_CATALOG;
   return {
     ...entry,
     status: entry.status || 'active',
     min_app_version: entry.min_app_version || '1.0.0',
+    source_label: entry.source_label || defaultSourceLabel,
   };
 }
 
@@ -382,7 +444,10 @@ export class ModelDownloader {
             : await resumable.downloadAsync();
         if (!handleState.paused && !handleState.canceled) {
           if (!result || (result.status && result.status >= 400)) {
-            throw new Error(`Download failed with status ${result?.status ?? 'unknown'}.`);
+            const err = new Error(`Download failed with status ${result?.status ?? 'unknown'}.`);
+            err.httpStatus = result?.status ?? null;
+            err.cleanupTmp = true;
+            throw err;
           }
         }
       }
@@ -413,9 +478,15 @@ export class ModelDownloader {
       await this.safeQueueCall('updateQueueTask', normalized.id, { status: 'verifying' });
       this.emit({ type: 'status', id: normalized.id, status: 'verifying' });
 
-      const actualHash = String(await this.deps.sha256(tmpUri))
-        .trim()
-        .toLowerCase();
+      let actualHash = '';
+      try {
+        actualHash = String(await this.deps.sha256(tmpUri))
+          .trim()
+          .toLowerCase();
+      } catch (verifyErr) {
+        verifyErr.cleanupTmp = true;
+        throw verifyErr;
+      }
       if (actualHash !== normalized.sha256) {
         await this.deps.deleteIfExists(tmpUri);
         await this.safeQueueCall('updateQueueTask', normalized.id, {
@@ -430,7 +501,12 @@ export class ModelDownloader {
         throw err;
       }
 
-      await this.deps.moveFileAtomic(tmpUri, finalUri);
+      try {
+        await this.deps.moveFileAtomic(tmpUri, finalUri);
+      } catch (moveErr) {
+        moveErr.cleanupTmp = true;
+        throw moveErr;
+      }
       const fileExcluded = Boolean(await this.deps.excludeFromBackup(finalUri));
       const dirExcluded = Boolean(await this.deps.excludeFromBackup(dirUri));
       if (!fileExcluded || !dirExcluded) {
@@ -447,6 +523,7 @@ export class ModelDownloader {
         await this.deps.savePack(normalized, finalUri);
       } else {
         await this.deps.saveModel(normalized, finalUri, { setActive });
+        persistModelSourceLabel(normalized.id, normalized.source_label);
       }
 
       await this.safeQueueCall('updateQueueTask', normalized.id, {
@@ -483,6 +560,19 @@ export class ModelDownloader {
       }
 
       if (err?.code === 'SHA256_MISMATCH') {
+        throw err;
+      }
+
+      if (err?.cleanupTmp || (Number.isFinite(err?.httpStatus) && err.httpStatus >= 400)) {
+        await this.deps.deleteIfExists(tmpUri);
+        await this.safeQueueCall('updateQueueTask', normalized.id, {
+          status: 'failed',
+          bytes_written: 0,
+          total_bytes: handleState.totalBytes,
+          resume_data: null,
+          error_message: err?.message || 'Download failed.',
+        });
+        this.emit({ type: 'status', id: normalized.id, status: 'failed', error: err?.message });
         throw err;
       }
 
