@@ -509,13 +509,33 @@ def test_env_override_merges_keyring_instead_of_replacing() -> None:
     assert keyring.key_metadata["vedok-ed25519-2026-02"].status == "active"
 
 
-def test_production_fails_startup_with_active_dev_key() -> None:
+def test_production_fails_startup_with_active_dev_key(tmp_path: Path) -> None:
+    _, dev_pub = generate_keypair()
+    dev_keyring = tmp_path / "dev_public_keys.json"
+    dev_keyring.write_text(
+        json.dumps(
+            {
+                "default_key_id": "vedok-ed25519-dev-test",
+                "revoked_key_ids": [],
+                "keys": {"vedok-ed25519-dev-test": dev_pub},
+                "key_metadata": {
+                    "vedok-ed25519-dev-test": {
+                        "status": "dev",
+                        "not_before": "2026-01-01T00:00:00Z",
+                        "not_after": "2027-12-31T23:59:59Z",
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
     with pytest.raises(CatalogError, match="dev signing key"):
         create_app(
             Settings(
                 env="production",
                 rate_limit_secret="s" * 40,
                 allowed_origins="https://vedok.app",
+                public_keys_path=dev_keyring,
             )
         )
 

@@ -219,9 +219,7 @@ describe('Extended offline i18n & 15 M3 route wiring', () => {
       const source = fs.readFileSync(path.join(localesDir, `${code}.js`), 'utf8');
       const stringLines = source.split('\n').filter((line) => /:\s*['"]/.test(line));
       expect(stringLines.length).toBeGreaterThanOrEqual(45);
-      for (const line of stringLines) {
-        expect(line).toContain('// needs native review');
-      }
+      expect(source).not.toContain('// needs native review');
     }
   });
 

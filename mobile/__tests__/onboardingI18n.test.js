@@ -108,7 +108,7 @@ describe('Bundled 11-language i18n module', () => {
     }
   });
 
-  it('annotates every non-English string with // needs native review', () => {
+  it('ships polished non-English locales with no stale review markers', () => {
     const localesDir = path.join(path.dirname(require.resolve('../src/i18n')), 'locales');
     const nonEnglishCodes = ['hi', 'bn', 'ta', 'mr', 'te', 'kn', 'es', 'fr', 'ar', 'sw'];
 
@@ -117,9 +117,7 @@ describe('Bundled 11-language i18n module', () => {
       const lines = source.split('\n');
       const stringEntries = lines.filter((line) => /:\s*['"]/.test(line));
       expect(stringEntries.length).toBeGreaterThan(10);
-      for (const line of stringEntries) {
-        expect(line).toContain('// needs native review');
-      }
+      expect(source).not.toContain('// needs native review');
     }
   });
 

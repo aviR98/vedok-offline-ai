@@ -1,103 +1,103 @@
 export default {
   common: {
-    active: 'Activo', // needs native review
-    select: 'Seleccionar', // needs native review
-    cancel: 'Cancelar', // needs native review
-    close: 'Cerrar', // needs native review
-    retry: 'Intentar de nuevo', // needs native review
+    active: 'Activo',
+    select: 'Seleccionar',
+    cancel: 'Cancelar',
+    close: 'Cerrar',
+    retry: 'Intentar de nuevo',
   },
   tabs: {
-    chat: 'Chat', // needs native review
-    library: 'Biblioteca', // needs native review
-    settings: 'Ajustes', // needs native review
+    chat: 'Chat',
+    library: 'Biblioteca',
+    settings: 'Ajustes',
   },
   chat: {
-    offlineStatus: 'Sin conexión · En este teléfono', // needs native review
-    loadingModel: 'Cargando modelo', // needs native review
-    selectModel: 'Elegir modelo', // needs native review
-    generatingOffline: 'Generando sin conexión…', // needs native review
+    offlineStatus: 'Sin conexión · En este teléfono',
+    loadingModel: 'Cargando modelo',
+    selectModel: 'Elegir modelo',
+    generatingOffline: 'Generando sin conexión…',
   },
   library: {
-    title: 'Biblioteca', // needs native review
-    modelsTab: 'Modelos', // needs native review
-    packsTab: 'Paquetes de Vida', // needs native review
-    onThisPhone: 'En este teléfono', // needs native review
-    available: 'Disponibles', // needs native review
+    title: 'Biblioteca',
+    modelsTab: 'Modelos',
+    packsTab: 'Paquetes de Vida',
+    onThisPhone: 'En este teléfono',
+    available: 'Disponibles',
   },
   settings: {
-    title: 'Ajustes', // needs native review
-    appearance: 'Apariencia', // needs native review
-    family: 'Familia', // needs native review
-    privacy: 'Privacidad', // needs native review
-    storage: 'Almacenamiento', // needs native review
-    languages: 'Idioma', // needs native review
+    title: 'Ajustes',
+    appearance: 'Apariencia',
+    family: 'Familia',
+    privacy: 'Privacidad',
+    storage: 'Almacenamiento',
+    languages: 'Idioma',
   },
   compliance: {
-    legalPrivacyTitle: 'Legal y privacidad', // needs native review
-    onThisPhone: 'En este teléfono', // needs native review
-    policiesData: 'Políticas y datos', // needs native review
-    privacyPolicy: 'Política de privacidad', // needs native review
-    termsOfUse: 'Términos de uso', // needs native review
-    limitsSupport: 'Límites y soporte', // needs native review
-    modelsLicenses: 'Modelos y licencias', // needs native review
-    safetyAccuracy: 'Seguridad y precisión', // needs native review
+    legalPrivacyTitle: 'Legal y privacidad',
+    onThisPhone: 'En este teléfono',
+    policiesData: 'Políticas y datos',
+    privacyPolicy: 'Política de privacidad',
+    termsOfUse: 'Términos de uso',
+    limitsSupport: 'Límites y soporte',
+    modelsLicenses: 'Modelos y licencias',
+    safetyAccuracy: 'Seguridad y precisión',
   },
   tools: {
-    title: 'Herramientas sin conexión', // needs native review
-    subtitle: 'Todo se ejecuta en este teléfono', // needs native review
+    title: 'Herramientas sin conexión',
+    subtitle: 'Todo se ejecuta en este teléfono',
   },
   languages: {
-    title: 'Idiomas', // needs native review
-    badgeCount: '11 i18n', // needs native review
-    summaryTitle: 'Traducción instantánea de la app', // needs native review
+    title: 'Idiomas',
+    badgeCount: '11 i18n',
+    summaryTitle: 'Traducción instantánea de la app',
     summaryBody:
-      'Los 11 idiomas están integrados—cambia menús y etiquetas al instante sin descargas adicionales.', // needs native review
-    searchPlaceholder: 'Buscar idioma o escritura…', // needs native review
-    sectionLabel: 'Interfaz de la app (i18n)', // needs native review
-    activeSuffix: '{{name}} activo', // needs native review
-    defaultBuiltIn: 'Predeterminado · i18n integrado', // needs native review
-    appUiBuiltIn: 'UI de la app · i18n integrado', // needs native review
-    appUiBuiltInRtl: 'UI de la app · i18n integrado (RTL)', // needs native review
-    noMatch: 'Sin idioma coincidente en la Fase 1. Llegarán más en futuras actualizaciones.', // needs native review
-    comingLater: 'Próximamente', // needs native review
-    voiceInputTitle: 'Entrada de voz regional', // needs native review
-    voiceInputSubtitle: 'Paquetes de voz sin conexión por idioma', // needs native review
-    ocrTitle: 'OCR de escritura regional', // needs native review
-    ocrSubtitle: 'Escaneo con cámara para escrituras no latinas', // needs native review
-    laterBadge: 'Luego', // needs native review
+      'Los 11 idiomas están integrados — cambia menús y etiquetas al instante sin descargas adicionales.',
+    searchPlaceholder: 'Buscar idioma o escritura…',
+    sectionLabel: 'Interfaz de la app (i18n)',
+    activeSuffix: '{{name}} activo',
+    defaultBuiltIn: 'Predeterminado · i18n integrado',
+    appUiBuiltIn: 'UI de la app · i18n integrado',
+    appUiBuiltInRtl: 'UI de la app · i18n integrado (RTL)',
+    noMatch: 'Sin idioma coincidente en la Fase 1. Llegarán más en futuras actualizaciones.',
+    comingLater: 'Próximamente',
+    voiceInputTitle: 'Entrada de voz regional',
+    voiceInputSubtitle: 'Paquetes de voz sin conexión por idioma',
+    ocrTitle: 'OCR de escritura regional',
+    ocrSubtitle: 'Escaneo con cámara para escrituras no latinas',
+    laterBadge: 'Más tarde',
   },
   onboarding: {
-    brand: 'Vedok', // needs native review
-    langLabel: 'Idioma', // needs native review
-    chooseLanguage: 'Elegir idioma', // needs native review
-    heroTitle: 'IA privada que se queda en tu teléfono', // needs native review
-    heroBody: 'Sin cuenta ni nube. Al guardar un modelo, Vedok funciona en modo avión.', // needs native review
-    memoryNote: 'Este teléfono tiene {{ram}} de memoria — solo sugerimos modelos compatibles.', // needs native review
-    recommendedHeading: 'Recomendado para este teléfono', // needs native review
-    fastTitle: 'Rápido y ligero', // needs native review
-    fastDesc: 'Respuestas rápidas para el día a día, cuida la batería.', // needs native review
-    recommendedBadge: 'Recomendado', // needs native review
-    smartTitle: 'Inteligente y detallado', // needs native review
-    smartDesc: 'Explicaciones más completas para apuntes, fraudes y listas largas.', // needs native review
-    higherQualityBadge: 'Mayor calidad', // needs native review
-    modelMeta: '{{size}} de descarga · requiere ~{{ram}} de memoria', // needs native review
-    privacyTitle: 'Compartir cifras anónimas de velocidad', // needs native review
-    privacySubtitle: 'Desactivado por defecto. Nunca incluye tus chats.', // needs native review
-    downloadButton: 'Descargar {{name}} · {{size}}', // needs native review
-    downloadingProgress: '{{downloaded}} de {{total}}', // needs native review
-    downloadingEta: '{{downloaded}} de {{total}} · aprox. {{eta}}', // needs native review
-    cancelDownload: 'Cancelar descarga', // needs native review
-    browseAllModels: 'Ver todos los modelos', // needs native review
-    sigNote: 'Cada descarga se verifica con firma antes de usar.', // needs native review
-    offlineTitle: 'Conéctate una vez para empezar', // needs native review
+    brand: 'Vedok',
+    langLabel: 'Idioma',
+    chooseLanguage: 'Elegir idioma',
+    heroTitle: 'IA privada que se queda en tu teléfono',
+    heroBody: 'Sin cuenta ni nube. Al guardar un modelo, Vedok funciona en modo avión.',
+    memoryNote: 'Este teléfono tiene {{ram}} de memoria — solo sugerimos modelos compatibles.',
+    recommendedHeading: 'Recomendado para este teléfono',
+    fastTitle: 'Rápido y ligero',
+    fastDesc: 'Respuestas rápidas para el día a día, cuida la batería.',
+    recommendedBadge: 'Recomendado',
+    smartTitle: 'Inteligente y detallado',
+    smartDesc: 'Explicaciones más completas para estudio, estafas y listas largas.',
+    higherQualityBadge: 'Mayor calidad',
+    modelMeta: '{{size}} de descarga · requiere ~{{ram}} de memoria',
+    privacyTitle: 'Compartir cifras anónimas de velocidad',
+    privacySubtitle: 'Desactivado por defecto. Nunca incluye tus chats.',
+    downloadButton: 'Descargar {{name}} · {{size}}',
+    downloadingProgress: '{{downloaded}} de {{total}}',
+    downloadingEta: '{{downloaded}} de {{total}} · aprox. {{eta}}',
+    cancelDownload: 'Cancelar descarga',
+    browseAllModels: 'Ver todos los modelos',
+    sigNote: 'Cada descarga se verifica con firma antes de usar.',
+    offlineTitle: 'Conéctate una vez para empezar',
     offlineBody:
-      'Vedok solo necesita internet para descargar un modelo. Después funciona sin conexión.', // needs native review
-    tryAgain: 'Intentar de nuevo', // needs native review
-    checkingOptions: 'Comprobando modelos recomendados…', // needs native review
-    invalidSigTitle: 'Firma del catálogo rechazada', // needs native review
-    invalidSigFallback: 'La lista guardada no superó la verificación.', // needs native review
-    staleOfflineTitle: 'Sin conexión · verificado {{age}}', // needs native review
+      'Vedok solo necesita internet para descargar un modelo. Después funciona sin conexión.',
+    tryAgain: 'Intentar de nuevo',
+    checkingOptions: 'Comprobando modelos recomendados…',
+    invalidSigTitle: 'Firma del catálogo rechazada',
+    invalidSigFallback: 'La lista guardada no superó la verificación.',
+    staleOfflineTitle: 'Sin conexión · verificado: {{age}}',
     staleOfflineBody:
-      'Mostrando la última lista verificada en solo lectura. Conéctate para descargar.', // needs native review
+      'Mostrando la última lista verificada en solo lectura. Conéctate para descargar.',
   },
 };

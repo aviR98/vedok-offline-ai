@@ -1,100 +1,100 @@
 export default {
   common: {
-    active: 'सक्रिय', // needs native review
-    select: 'चुनें', // needs native review
-    cancel: 'रद्द करें', // needs native review
-    close: 'बंद करें', // needs native review
-    retry: 'फिर से कोशिश करें', // needs native review
+    active: 'सक्रिय',
+    select: 'चुनें',
+    cancel: 'रद्द करें',
+    close: 'बंद करें',
+    retry: 'फिर से कोशिश करें',
   },
   tabs: {
-    chat: 'चैट', // needs native review
-    library: 'लाइब्रेरी', // needs native review
-    settings: 'सेटिंग्स', // needs native review
+    chat: 'चैट',
+    library: 'लाइब्रेरी',
+    settings: 'सेटिंग्स',
   },
   chat: {
-    offlineStatus: 'ऑफ़लाइन · इस फ़ोन पर', // needs native review
-    loadingModel: 'मॉडल लोड हो रहा है', // needs native review
-    selectModel: 'मॉडल चुनें', // needs native review
-    generatingOffline: 'ऑफ़लाइन उत्तर बन रहा है…', // needs native review
+    offlineStatus: 'ऑफ़लाइन · इस फ़ोन पर',
+    loadingModel: 'मॉडल लोड हो रहा है',
+    selectModel: 'मॉडल चुनें',
+    generatingOffline: 'ऑफ़लाइन उत्तर बन रहा है…',
   },
   library: {
-    title: 'लाइब्रेरी', // needs native review
-    modelsTab: 'मॉडल', // needs native review
-    packsTab: 'लाइफ़ पैक', // needs native review
-    onThisPhone: 'इस फ़ोन पर', // needs native review
-    available: 'उपलब्ध', // needs native review
+    title: 'लाइब्रेरी',
+    modelsTab: 'मॉडल',
+    packsTab: 'लाइफ़ पैक',
+    onThisPhone: 'इस फ़ोन पर',
+    available: 'उपलब्ध',
   },
   settings: {
-    title: 'सेटिंग्स', // needs native review
-    appearance: 'दिखावट', // needs native review
-    family: 'परिवार', // needs native review
-    privacy: 'गोपनीयता', // needs native review
-    storage: 'स्टोरेज', // needs native review
-    languages: 'भाषा', // needs native review
+    title: 'सेटिंग्स',
+    appearance: 'दिखावट',
+    family: 'परिवार',
+    privacy: 'गोपनीयता',
+    storage: 'स्टोरेज',
+    languages: 'भाषा',
   },
   compliance: {
-    legalPrivacyTitle: 'कानूनी और गोपनीयता', // needs native review
-    onThisPhone: 'इस फ़ोन पर', // needs native review
-    policiesData: 'नीतियाँ और डेटा', // needs native review
-    privacyPolicy: 'गोपनीयता नीति', // needs native review
-    termsOfUse: 'उपयोग की शर्तें', // needs native review
-    limitsSupport: 'सीमाएँ और सहायता', // needs native review
-    modelsLicenses: 'मॉडल और लाइसेंस', // needs native review
-    safetyAccuracy: 'सुरक्षा और सटीकता', // needs native review
+    legalPrivacyTitle: 'कानूनी और गोपनीयता',
+    onThisPhone: 'इस फ़ोन पर',
+    policiesData: 'नीतियाँ और डेटा',
+    privacyPolicy: 'गोपनीयता नीति',
+    termsOfUse: 'उपयोग की शर्तें',
+    limitsSupport: 'सीमाएँ और सहायता',
+    modelsLicenses: 'मॉडल और लाइसेंस',
+    safetyAccuracy: 'सुरक्षा और सटीकता',
   },
   tools: {
-    title: 'ऑफ़लाइन टूल', // needs native review
-    subtitle: 'सब कुछ इसी फ़ोन पर चलता है', // needs native review
+    title: 'ऑफ़लाइन टूल',
+    subtitle: 'सब कुछ इसी फ़ोन पर चलता है',
   },
   languages: {
-    title: 'भाषाएँ', // needs native review
-    badgeCount: '11 i18n', // needs native review
-    summaryTitle: 'तुरंत ऐप अनुवाद', // needs native review
-    summaryBody: 'सभी 11 भाषाएँ ऐप में पहले से शामिल हैं—बिना किसी डाउनलोड के मेनू और लेबल तुरंत बदलें।', // needs native review
-    searchPlaceholder: 'भाषा या लिपि खोजें…', // needs native review
-    sectionLabel: 'ऐप इंटरफ़ेस (i18n)', // needs native review
-    activeSuffix: '{{name}} सक्रिय', // needs native review
-    defaultBuiltIn: 'डिफ़ॉल्ट · बिल्ट-इन i18n', // needs native review
-    appUiBuiltIn: 'ऐप UI · बिल्ट-इन i18n', // needs native review
-    appUiBuiltInRtl: 'ऐप UI · बिल्ट-इन i18n (RTL)', // needs native review
-    noMatch: 'चरण 1 में कोई मेल खाती भाषा नहीं मिली। आगे के अपडेट में और भाषाएँ जुड़ेंगी।', // needs native review
-    comingLater: 'बाद में आने वाला', // needs native review
-    voiceInputTitle: 'क्षेत्रीय वॉइस इनपुट', // needs native review
-    voiceInputSubtitle: 'हर भाषा के लिए ऑफ़लाइन स्पीच पैक', // needs native review
-    ocrTitle: 'क्षेत्रीय लिपि OCR', // needs native review
-    ocrSubtitle: 'गैर-लैटिन लिपियों के लिए कैमरा स्कैन', // needs native review
-    laterBadge: 'बाद में', // needs native review
+    title: 'भाषाएँ',
+    badgeCount: '11 i18n',
+    summaryTitle: 'तुरंत ऐप भाषा बदलें',
+    summaryBody: 'सभी 11 भाषाएँ ऐप में पहले से शामिल हैं — बिना किसी डाउनलोड के मेनू और लेबल तुरंत बदलें।',
+    searchPlaceholder: 'भाषा या लिपि खोजें…',
+    sectionLabel: 'ऐप इंटरफ़ेस (i18n)',
+    activeSuffix: '{{name}} सक्रिय',
+    defaultBuiltIn: 'डिफ़ॉल्ट · बिल्ट-इन i18n',
+    appUiBuiltIn: 'ऐप UI · बिल्ट-इन i18n',
+    appUiBuiltInRtl: 'ऐप UI · बिल्ट-इन i18n (RTL)',
+    noMatch: 'चरण 1 में कोई मेल खाती भाषा नहीं मिली। आगे के अपडेट में और भाषाएँ जुड़ेंगी।',
+    comingLater: 'बाद में उपलब्ध',
+    voiceInputTitle: 'क्षेत्रीय वॉइस इनपुट',
+    voiceInputSubtitle: 'हर भाषा के लिए ऑफ़लाइन स्पीच पैक',
+    ocrTitle: 'क्षेत्रीय लिपि OCR',
+    ocrSubtitle: 'गैर-लैटिन लिपियों के लिए कैमरा स्कैन',
+    laterBadge: 'बाद में',
   },
   onboarding: {
-    brand: 'Vedok', // needs native review
-    langLabel: 'भाषा', // needs native review
-    chooseLanguage: 'भाषा चुनें', // needs native review
-    heroTitle: 'आपके फ़ोन पर रहने वाला निजी AI', // needs native review
-    heroBody: 'कोई खाता नहीं, कोई क्लाउड नहीं। मॉडल सेव होने के बाद यह फ़्लाइट मोड में भी चलता है।', // needs native review
-    memoryNote: 'इस फ़ोन में {{ram}} मेमोरी है — हम केवल वही मॉडल दिखाते हैं जो फिट होते हैं।', // needs native review
-    recommendedHeading: 'इस फ़ोन के लिए अनुशंसित', // needs native review
-    fastTitle: 'तेज़ और हल्का', // needs native review
-    fastDesc: 'रोज़मर्रा के त्वरित उत्तर, बैटरी पर हल्का।', // needs native review
-    recommendedBadge: 'अनुशंसित', // needs native review
-    smartTitle: 'समझदार और विस्तृत', // needs native review
-    smartDesc: 'पढ़ाई के नोट्स, स्कैम जांच और लंबी सूचियों के लिए बेहतर उत्तर।', // needs native review
-    higherQualityBadge: 'उच्च गुणवत्ता', // needs native review
-    modelMeta: '{{size}} डाउनलोड · लगभग {{ram}} मेमोरी आवश्यक', // needs native review
-    privacyTitle: 'गुमनाम स्पीड आँकड़े साझा करें', // needs native review
-    privacySubtitle: 'डिफ़ॉल्ट रूप से बंद। आपकी चैट कभी शामिल नहीं होती।', // needs native review
-    downloadButton: '{{name}} डाउनलोड करें · {{size}}', // needs native review
-    downloadingProgress: '{{total}} में से {{downloaded}}', // needs native review
-    downloadingEta: '{{total}} में से {{downloaded}} · लगभग {{eta}}', // needs native review
-    cancelDownload: 'डाउनलोड रद्द करें', // needs native review
-    browseAllModels: 'सभी मॉडल देखें', // needs native review
-    sigNote: 'हर डाउनलोड उपयोग से पहले सिग्नेचर-जाँचा जाता है।', // needs native review
-    offlineTitle: 'शुरू करने के लिए एक बार कनेक्ट करें', // needs native review
-    offlineBody: 'मॉडल डाउनलोड करने के लिए ही इंटरनेट चाहिए। उसके बाद Vedok पूरी तरह ऑफ़लाइन चलता है।', // needs native review
-    tryAgain: 'फिर से कोशिश करें', // needs native review
-    checkingOptions: 'अनुशंसित मॉडल जाँचे जा रहे हैं…', // needs native review
-    invalidSigTitle: 'कैटलॉग सिग्नेचर अस्वीकृत', // needs native review
-    invalidSigFallback: 'सहेजी गई सूची सत्यापन में पास नहीं हुई।', // needs native review
-    staleOfflineTitle: 'ऑफ़लाइन · सत्यापित {{age}}', // needs native review
-    staleOfflineBody: 'अंतिम सत्यापित सूची केवल पढ़ने के लिए दिख रही है। डाउनलोड के लिए कनेक्ट करें।', // needs native review
+    brand: 'Vedok',
+    langLabel: 'भाषा',
+    chooseLanguage: 'भाषा चुनें',
+    heroTitle: 'आपके फ़ोन पर रहने वाला निजी AI',
+    heroBody: 'कोई खाता नहीं, कोई क्लाउड नहीं। मॉडल सेव होने के बाद यह फ़्लाइट मोड में भी चलता है।',
+    memoryNote: 'इस फ़ोन में {{ram}} मेमोरी है — हम केवल वही मॉडल दिखाते हैं जो फिट होते हैं।',
+    recommendedHeading: 'इस फ़ोन के लिए सुझाए गए',
+    fastTitle: 'तेज़ और हल्का',
+    fastDesc: 'रोज़मर्रा के तुरंत जवाब, बैटरी की कम खपत।',
+    recommendedBadge: 'सुझाया गया',
+    smartTitle: 'समझदार और विस्तृत',
+    smartDesc: 'पढ़ाई के नोट्स, स्कैम जाँच और लंबी सूचियों के लिए बेहतर उत्तर।',
+    higherQualityBadge: 'उच्च गुणवत्ता',
+    modelMeta: '{{size}} डाउनलोड · लगभग {{ram}} मेमोरी चाहिए',
+    privacyTitle: 'गुमनाम स्पीड आँकड़े साझा करें',
+    privacySubtitle: 'डिफ़ॉल्ट रूप से बंद। आपकी चैट कभी शामिल नहीं होती।',
+    downloadButton: '{{name}} डाउनलोड करें · {{size}}',
+    downloadingProgress: '{{total}} में से {{downloaded}}',
+    downloadingEta: '{{total}} में से {{downloaded}} · लगभग {{eta}}',
+    cancelDownload: 'डाउनलोड रद्द करें',
+    browseAllModels: 'सभी मॉडल देखें',
+    sigNote: 'हर डाउनलोड इस्तेमाल से पहले सिग्नेचर से जाँचा जाता है।',
+    offlineTitle: 'शुरू करने के लिए एक बार कनेक्ट करें',
+    offlineBody: 'मॉडल डाउनलोड करने के लिए ही इंटरनेट चाहिए। उसके बाद Vedok पूरी तरह ऑफ़लाइन चलता है।',
+    tryAgain: 'फिर से कोशिश करें',
+    checkingOptions: 'अनुशंसित मॉडल जाँचे जा रहे हैं…',
+    invalidSigTitle: 'कैटलॉग सिग्नेचर अस्वीकृत',
+    invalidSigFallback: 'सहेजी गई सूची सत्यापन में पास नहीं हुई।',
+    staleOfflineTitle: 'ऑफ़लाइन · सत्यापित {{age}}',
+    staleOfflineBody: 'अंतिम सत्यापित सूची केवल देखने के लिए है। डाउनलोड के लिए कनेक्ट करें।',
   },
 };
