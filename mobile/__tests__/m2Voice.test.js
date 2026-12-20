@@ -1,5 +1,5 @@
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { Platform, AccessibilityInfo } from 'react-native';
 import renderer, { act } from 'react-test-renderer';
 import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
@@ -7,6 +7,8 @@ import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-spe
 import {
   VoiceModal,
   isOfflineSttAvailable,
+  mapSpeechErrorMessage,
+  pickInstalledSpeechLocale,
   resolveSpeechLocale,
 } from '../src/components/VoiceModal';
 import { VoiceInputScreen, formatElapsedTime } from '../src/screens/VoiceInputScreen';
@@ -62,6 +64,14 @@ describe('M2 Offline Voice Input (VoiceModal & VoiceInputScreen)', () => {
     ExpoSpeechRecognitionModule.requestPermissionsAsync.mockResolvedValue({
       granted: true,
       status: 'granted',
+    });
+    ExpoSpeechRecognitionModule.getSupportedLocales.mockResolvedValue({
+      locales: [],
+      installedLocales: [],
+    });
+    ExpoSpeechRecognitionModule.androidTriggerOfflineModelDownload.mockResolvedValue({
+      status: 'download_scheduled',
+      message: 'Offline model download has been scheduled.',
     });
   });
 
@@ -300,5 +310,76 @@ describe('M2 Offline Voice Input (VoiceModal & VoiceInputScreen)', () => {
     expect(mockReplace).toHaveBeenCalledWith('/(tabs)/chat');
 
     reduceSpy.mockRestore();
+  });
+
+  it('prefers installed regional speech locale and offers Android offline pack download', async () => {
+    expect(pickInstalledSpeechLocale('en-US', ['hi-IN', 'en-IN'])).toBe('en-IN');
+    expect(pickInstalledSpeechLocale('en-US', ['en-IN', 'en-US'])).toBe('en-US');
+    expect(pickInstalledSpeechLocale('hi-IN', ['en-IN'])).toBe('hi-IN');
+
+    expect(mapSpeechErrorMessage('service-not-allowed', '')).toMatch(/permission or service/i);
+    expect(
+      mapSpeechErrorMessage(
+        'language-not-supported',
+        'Requested language is supported, but not yet downloaded.',
+        'en-US',
+      ),
+    ).toMatch(/not downloaded yet/i);
+    expect(
+      mapSpeechErrorMessage(
+        'language-not-supported',
+        'Requested language is not available to be used with the current recognizer.',
+        'en-US',
+      ),
+    ).toMatch(/unavailable on this phone/i);
+
+    const originalOS = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    try {
+      ExpoSpeechRecognitionModule.supportsOnDeviceRecognition.mockReturnValue(true);
+      ExpoSpeechRecognitionModule.isRecognitionAvailable.mockReturnValue(true);
+      ExpoSpeechRecognitionModule.getSupportedLocales.mockResolvedValueOnce({
+        locales: ['en-US', 'en-IN'],
+        installedLocales: ['en-IN'],
+      });
+
+      const tree = await renderWrapped(
+        React.createElement(VoiceModal, {
+          visible: true,
+          onInsertText: jest.fn(),
+          onClose: jest.fn(),
+        }),
+      );
+      await act(async () => {
+        tree.root.findByProps({ testID: 'voice-modal-tab-stt' }).props.onPress();
+      });
+      await act(async () => {
+        await tree.root.findByProps({ testID: 'voice-modal-stt-toggle' }).props.onPress();
+      });
+      expect(ExpoSpeechRecognitionModule.start).toHaveBeenCalledWith({
+        lang: 'en-IN',
+        interimResults: true,
+        requiresOnDeviceRecognition: true,
+      });
+
+      const listeners = getRegisteredSpeechListeners();
+      await act(async () => {
+        listeners.error({
+          error: 'language-not-supported',
+          message: 'Requested language is supported, but not yet downloaded.',
+        });
+      });
+      const downloadBtn = tree.root.findByProps({ testID: 'voice-modal-download-pack' });
+      expect(downloadBtn).toBeTruthy();
+
+      await act(async () => {
+        await downloadBtn.props.onPress();
+      });
+      expect(ExpoSpeechRecognitionModule.androidTriggerOfflineModelDownload).toHaveBeenCalledWith({
+        locale: 'en-IN',
+      });
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: originalOS, configurable: true });
+    }
   });
 });
