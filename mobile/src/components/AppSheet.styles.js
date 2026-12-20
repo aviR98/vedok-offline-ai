@@ -24,11 +24,14 @@ export const createAppSheetStyles = (theme) => {
     },
     sheetOuter: {
       maxHeight: '88%',
+      flexShrink: 1,
       width: '100%',
       alignItems: 'center',
     },
     sheet: {
       width: '100%',
+      maxHeight: '100%',
+      flexShrink: 1,
       maxWidth: theme.metrics.maxContentWidth,
       backgroundColor: elevatedColor,
       borderTopLeftRadius: theme.radii.sheet,
@@ -36,6 +39,13 @@ export const createAppSheetStyles = (theme) => {
       borderTopWidth: theme.metrics.borderWidth.hairline,
       borderTopColor: hairlineColor,
       overflow: 'hidden',
+    },
+    safeArea: {
+      maxHeight: '100%',
+      flexShrink: 1,
+    },
+    dragHeader: {
+      flexShrink: 0,
     },
     sheetHighContrast: {
       borderLeftWidth: theme.metrics.borderWidth.hairline,
@@ -91,6 +101,7 @@ export const createAppSheetStyles = (theme) => {
     },
     bodyScroll: {
       flexGrow: 0,
+      flexShrink: 1,
     },
     bodyContent: {
       paddingHorizontal: theme.spacing.gutter,
@@ -98,6 +109,7 @@ export const createAppSheetStyles = (theme) => {
       gap: theme.spacing.md,
     },
     footer: {
+      flexShrink: 0,
       paddingHorizontal: theme.spacing.gutter,
       paddingTop: theme.spacing.sm,
       paddingBottom: theme.spacing.md,
