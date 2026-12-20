@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { BookOpen, WifiOff } from 'lucide-react-native';
+import { BookOpen, FileText, WifiOff } from 'lucide-react-native';
 
 import { useTheme } from '../theme/ThemeProvider';
 import { AppButton } from './AppButton';
@@ -9,6 +9,10 @@ import { GroupedList } from './GroupedList';
 import { Icon } from './Icon';
 import { ListRow } from './ListRow';
 import { getPackIcon } from './PackPickerSheet';
+
+function isDocumentCitation(item) {
+  return Boolean(item && (item.kind === 'document' || item.pageNumber != null));
+}
 
 export function CitationSheet({ visible, citation, citations, index = 0, onClose, onOpenEntry }) {
   const theme = useTheme();
@@ -40,12 +44,34 @@ export function CitationSheet({ visible, citation, citations, index = 0, onClose
     );
   }
 
-  const packLabel = primaryItem?.packTitle || primaryItem?.packId || 'Offline Life Pack';
-  const PackIcon = getPackIcon(primaryItem?.packId);
-  const passageCount = items.length;
-  const subtitleText = `${packLabel} · ${passageCount} ${passageCount === 1 ? 'passage' : 'passages'}`;
-  const canOpenReader = Boolean(primaryItem?.packId && primaryItem?.id && onOpenEntry);
+  const allDocuments = items.every(isDocumentCitation);
+  const anyDocuments = items.some(isDocumentCitation);
+  const primaryIsDoc = isDocumentCitation(primaryItem);
+
+  const sourceLabel = primaryIsDoc
+    ? primaryItem.documentName || primaryItem.packTitle || 'Attached Document'
+    : primaryItem?.packTitle || primaryItem?.packId || 'Offline Life Pack';
+  const SourceIcon = primaryIsDoc ? FileText : getPackIcon(primaryItem?.packId);
+  const count = items.length;
+  const unitLabel = allDocuments
+    ? count === 1
+      ? 'page'
+      : 'pages'
+    : count === 1
+      ? 'passage'
+      : 'passages';
+  const subtitleText = `${sourceLabel} · ${count} ${unitLabel}`;
+
+  const readerItem =
+    [primaryItem, ...items].find((item) => Boolean(item?.packId && item?.id && onOpenEntry)) ||
+    null;
   const onPrimaryColor = theme.colors.onPrimary || theme.colors.textInverse;
+
+  const footerNoteText = allDocuments
+    ? 'Extracted locally on this phone · zero upload'
+    : anyDocuments
+      ? 'Stored locally on this phone · verified sources'
+      : 'Stored locally on this phone · verified pack';
 
   return (
     <AppSheet
@@ -54,19 +80,19 @@ export function CitationSheet({ visible, citation, citations, index = 0, onClose
       title="Sources used"
       subtitle={
         <View style={styles.subtitleRow}>
-          <Icon icon={PackIcon} size={14} color={theme.colors.primary} />
+          <Icon icon={SourceIcon} size={14} color={theme.colors.primary} />
           <Text style={styles.subtitleText}>{subtitleText}</Text>
         </View>
       }
       onClose={onClose}
       footer={
-        canOpenReader ? (
+        readerItem ? (
           <AppButton
             testID="citation-open-reader-btn"
             title="Read Full Entry Offline"
             variant="primary"
             icon={<Icon icon={BookOpen} size="md" color={onPrimaryColor} />}
-            onPress={() => onOpenEntry(primaryItem)}
+            onPress={() => onOpenEntry(readerItem)}
           />
         ) : (
           <AppButton title="Close" variant="secondary" onPress={onClose} />
@@ -75,13 +101,26 @@ export function CitationSheet({ visible, citation, citations, index = 0, onClose
     >
       <GroupedList testID="citation-passages-list">
         {items.map((item, idx) => {
-          const refLabel = item.section ? `§ ${item.section}` : `§ ${idx + 1}`;
-          const rowCanOpen = Boolean(item.packId && item.id && onOpenEntry);
+          const isDoc = isDocumentCitation(item);
+          const pageNum = item.pageNumber ?? idx + 1;
+          const docName = item.documentName || item.packTitle || 'Document';
+          const rowTitle = isDoc
+            ? item.title && String(item.title).startsWith('p. ')
+              ? item.title
+              : `p. ${pageNum} · ${docName}`
+            : item.title || 'Reference Passage';
+          const refLabel = isDoc
+            ? `p. ${pageNum}`
+            : item.section
+              ? `§ ${item.section}`
+              : `§ ${idx + 1}`;
+          const rowCanOpen = !isDoc && Boolean(item.packId && item.id && onOpenEntry);
+
           return (
             <ListRow
-              key={`${item.packId || 'pack'}-${item.id || idx}`}
+              key={`${item.packId || item.documentName || 'source'}-${item.id || pageNum}-${idx}`}
               testID={`citation-passage-${idx + 1}`}
-              title={item.title || 'Reference Passage'}
+              title={rowTitle}
               subtitle={`"${item.snippet || 'No excerpt stored.'}"`}
               value={refLabel}
               valueMono
@@ -94,7 +133,7 @@ export function CitationSheet({ visible, citation, citations, index = 0, onClose
 
       <View style={styles.footerNote}>
         <Icon icon={WifiOff} size={14} color={mutedColor} />
-        <Text style={styles.footerNoteText}>Stored locally on this phone · verified pack</Text>
+        <Text style={styles.footerNoteText}>{footerNoteText}</Text>
       </View>
     </AppSheet>
   );

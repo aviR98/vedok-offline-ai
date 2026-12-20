@@ -20,11 +20,14 @@ import {
   ArrowDown,
   ArrowUp,
   BookOpen,
+  Briefcase,
   ChevronDown,
   ChevronRight,
   CircleHelp,
   Code2,
   EyeOff,
+  FileText,
+  GraduationCap,
   LayoutGrid,
   Lightbulb,
   ListChecks,
@@ -32,7 +35,6 @@ import {
   MessageSquare,
   MessageSquareDashed,
   Mic,
-  Paperclip,
   PencilLine,
   Phone,
   Plus,
@@ -85,7 +87,7 @@ import {
   updateMessage,
   updateThreadActivePack,
 } from '../storage/sqlite';
-import { formatAttachmentContext } from '../services/AttachmentService';
+import * as AttachmentService from '../services/AttachmentService';
 import { inferenceService } from '../services/InferenceService';
 import {
   FIRST_AID_DISCLAIMER,
@@ -115,6 +117,24 @@ const QUICK_ACTION_ICONS = Object.freeze({
 
 function makeId(prefix) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function normalizeDocMode(mode) {
+  const raw = String(mode || 'standard').toLowerCase();
+  if (raw === 'student' || raw === 'student_qa' || raw === 'qa') return 'student';
+  if (raw === 'pro' || raw === 'professional' || raw === 'overview') return 'pro';
+  return 'standard';
+}
+
+function formatAttachmentMetaLabel(attachment) {
+  if (!attachment) return '';
+  const pageCount =
+    Number(attachment.pageCount) || (Array.isArray(attachment.pages) ? attachment.pages.length : 0);
+  if (pageCount > 0) return `${pageCount}p`;
+  const bytes = Number(attachment.sizeBytes || 0);
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  if (bytes >= 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return bytes > 0 ? `${bytes} B` : '';
 }
 
 function formatChatTimestamp(ts) {
@@ -176,6 +196,7 @@ export function ChatScreen() {
   const packIdParam = Array.isArray(params.packId) ? params.packId[0] : params.packId;
   const incognitoParam = Array.isArray(params.incognito) ? params.incognito[0] : params.incognito;
   const openVoiceParam = Array.isArray(params.openVoice) ? params.openVoice[0] : params.openVoice;
+  const docModeParam = Array.isArray(params.docMode) ? params.docMode[0] : params.docMode;
 
   const {
     installedModels,
@@ -205,8 +226,9 @@ export function ChatScreen() {
 
   const [threadId, setThreadId] = useState(null);
   const [messages, setMessages] = useState([]);
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(() => (prefillParam ? String(prefillParam) : ''));
   const [incognito, setIncognito] = useState(incognitoParam === '1');
+  const [documentMode, setDocumentMode] = useState(() => normalizeDocMode(docModeParam));
   const [generating, setGenerating] = useState(false);
   const [streamingMsgId, setStreamingMsgId] = useState(null);
   const [streamingTps, setStreamingTps] = useState(0);
@@ -246,26 +268,32 @@ export function ChatScreen() {
     incognitoParam,
     prefillParam,
     openVoiceParam,
+    docModeParam,
   });
 
   if (
     prevDeepLinks.incognitoParam !== incognitoParam ||
     prevDeepLinks.prefillParam !== prefillParam ||
-    prevDeepLinks.openVoiceParam !== openVoiceParam
+    prevDeepLinks.openVoiceParam !== openVoiceParam ||
+    prevDeepLinks.docModeParam !== docModeParam
   ) {
-    setPrevDeepLinks({ incognitoParam, prefillParam, openVoiceParam });
+    setPrevDeepLinks({ incognitoParam, prefillParam, openVoiceParam, docModeParam });
     if (incognitoParam === '1' && prevDeepLinks.incognitoParam !== '1') {
       setIncognito(true);
       setThreadId(null);
       setMessages([]);
       setSelectedBranches({});
       setPendingAttachment(null);
+      setDocumentMode('standard');
     }
     if (prefillParam && prefillParam !== prevDeepLinks.prefillParam) {
       setInput(String(prefillParam));
     }
     if (openVoiceParam === '1' && prevDeepLinks.openVoiceParam !== '1') {
       setVoiceModalVisible(true);
+    }
+    if (docModeParam && docModeParam !== prevDeepLinks.docModeParam) {
+      setDocumentMode(normalizeDocMode(docModeParam));
     }
   }
 
@@ -316,10 +344,36 @@ export function ChatScreen() {
     setMessages([]);
     setSelectedBranches({});
     setPendingAttachment(null);
+    setDocumentMode('standard');
     setStatusNote('');
     isNearBottomRef.current = true;
     setShowJumpBottom(false);
   }, []);
+
+  const checkPendingDocumentHandoff = useCallback(() => {
+    const handoff = AttachmentService.consumePendingDocumentHandoff?.();
+    if (!handoff) return;
+    setPendingAttachment(handoff);
+    if (handoff.mode) {
+      setDocumentMode(normalizeDocMode(handoff.mode));
+    }
+    notify(`Attached ${handoff.name} locally`);
+  }, [notify]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) checkPendingDocumentHandoff();
+    });
+    const unsubscribe =
+      typeof navigation?.addListener === 'function'
+        ? navigation.addListener('focus', checkPendingDocumentHandoff)
+        : undefined;
+    return () => {
+      active = false;
+      if (typeof unsubscribe === 'function') unsubscribe();
+    };
+  }, [checkPendingDocumentHandoff, navigation]);
 
   useEffect(() => {
     if (newChatNonce && newChatNonce !== lastNewChatNonceRef.current) {
@@ -522,12 +576,21 @@ export function ChatScreen() {
     });
   }, [notify]);
 
+  const handleCycleDocumentMode = useCallback(() => {
+    triggerHaptic('selection');
+    setDocumentMode((prev) =>
+      prev === 'standard' ? 'student' : prev === 'student' ? 'pro' : 'standard',
+    );
+  }, []);
+
   const runAssistantTurn = useCallback(
     async ({
       currentThreadId,
       assistantId,
       priorHistory,
       userPrompt,
+      rawQuery = '',
+      attachedDoc = null,
       initialText = '',
       isContinuation = false,
       parentMsgId = null,
@@ -544,14 +607,36 @@ export function ChatScreen() {
       let citations = [];
       try {
         let ragContext = '';
+        const queryForSources = rawQuery || userPrompt;
+        const docCitations = [];
+        if (attachedDoc && !isContinuation) {
+          const relevantPages =
+            AttachmentService.selectRelevantPages?.(attachedDoc, queryForSources, 4) || [];
+          for (const page of relevantPages) {
+            const pageNum = Number(page?.pageNumber) || 1;
+            docCitations.push({
+              id: `${attachedDoc.name}-p${pageNum}`,
+              kind: 'document',
+              documentName: attachedDoc.name,
+              pageNumber: pageNum,
+              title: `p. ${pageNum} · ${attachedDoc.name}`,
+              snippet: page?.snippet || String(page?.text || '').slice(0, 180),
+              packId: null,
+              packTitle: attachedDoc.name,
+              section: `p. ${pageNum}`,
+            });
+          }
+        }
+        let packCitations = [];
         if (activePack && !isContinuation) {
           const snippets = await packSearchService.searchPack({
             pack: activePack,
-            query: userPrompt,
+            query: queryForSources,
           });
-          citations = snippets;
-          ragContext = formatRagContext(snippets);
+          packCitations = Array.isArray(snippets) ? snippets : [];
+          ragContext = formatRagContext(packCitations);
         }
+        citations = [...docCitations, ...packCitations];
         const [persona, memories] = await Promise.all([
           activePersonaId
             ? getPersonaById(activePersonaId).catch(() => null)
@@ -690,14 +775,20 @@ export function ChatScreen() {
       return;
     }
 
-    const attachmentBlock = formatAttachmentContext(pendingAttachment);
-    const displayText = pendingAttachment
-      ? `[Attached: ${pendingAttachment.name}]\n${trimmed}`
+    const activeAttachment = pendingAttachment;
+    const activeDocMode = documentMode;
+    const attachmentBlock = AttachmentService.formatAttachmentContext
+      ? AttachmentService.formatAttachmentContext(activeAttachment, {
+          mode: activeDocMode,
+          query: trimmed,
+        })
+      : '';
+    const displayText = activeAttachment
+      ? `[Attached: ${activeAttachment.name}]\n${trimmed}`
       : trimmed;
     const modelPrompt = attachmentBlock ? `${attachmentBlock}${trimmed}` : trimmed;
 
     setInput('');
-    setPendingAttachment(null);
     setStatusNote('');
 
     const persist = shouldPersistChat({ incognito });
@@ -762,12 +853,15 @@ export function ChatScreen() {
       assistantId,
       priorHistory,
       userPrompt: modelPrompt,
+      rawQuery: trimmed,
+      attachedDoc: activeAttachment,
       parentMsgId: userMsg.id,
     });
   }, [
     activeModel,
     activePackId,
     activeProfile.id,
+    documentMode,
     firstAidAck,
     generating,
     incognito,
@@ -886,11 +980,21 @@ export function ChatScreen() {
         assistantId,
         priorHistory,
         userPrompt: prevUser.content,
+        rawQuery: prevUser.content,
+        attachedDoc: pendingAttachment,
         parentMsgId: prevUser.id,
         isBranch: true,
       });
     },
-    [activeModel, generating, incognito, runAssistantTurn, threadId, visibleMessages],
+    [
+      activeModel,
+      generating,
+      incognito,
+      pendingAttachment,
+      runAssistantTurn,
+      threadId,
+      visibleMessages,
+    ],
   );
 
   const handleContinue = useCallback(
@@ -925,6 +1029,7 @@ export function ChatScreen() {
   const handleOpenCitationReader = useCallback(
     (citation) => {
       setCitationState({ visible: false, citation: null, citations: null, index: 0 });
+      if (!citation?.packId || !citation?.id) return;
       router.push({
         pathname: '/packs/reader',
         params: { packId: citation.packId, entryId: citation.id },
@@ -1012,6 +1117,33 @@ export function ChatScreen() {
   const sendIsIdleEmpty = !input.trim();
   const hasAssistantReply = messages.some((m) => m.role === 'assistant' && m.content);
   const EmergencyQuickCardSheet = DisclaimerModule.EmergencyQuickCardSheet || null;
+  const docPageCount =
+    Number(pendingAttachment?.pageCount) ||
+    (Array.isArray(pendingAttachment?.pages) ? pendingAttachment.pages.length : 0);
+  const docPagePrefix = docPageCount > 0 ? `${docPageCount}p` : 'Doc';
+  const docModeBadgeLabel =
+    documentMode === 'student' ? 'Student Q&A' : documentMode === 'pro' ? 'Pro Overview' : 'Local';
+  const docContextBadgeText = `${docPagePrefix} · ${docModeBadgeLabel}`;
+  const docModePillLabel =
+    documentMode === 'student'
+      ? 'Student Q&A'
+      : documentMode === 'pro'
+        ? 'Pro Overview'
+        : 'Local Doc';
+  const DocModeIcon =
+    documentMode === 'student' ? GraduationCap : documentMode === 'pro' ? Briefcase : FileText;
+  const attachmentMetaLabel = formatAttachmentMetaLabel(pendingAttachment);
+  const inputPlaceholder = generating
+    ? 'Ask a follow-up…'
+    : pendingAttachment
+      ? documentMode === 'student'
+        ? 'Ask about this PDF…'
+        : documentMode === 'pro'
+          ? 'Ask about this report…'
+          : 'Ask about this document…'
+      : activeProfile.id === 'elder'
+        ? 'Ask Vedok offline or paste an SMS…'
+        : 'Ask Vedok offline…';
 
   return (
     <ScreenContainer>
@@ -1074,6 +1206,48 @@ export function ChatScreen() {
                 <Icon icon={ChevronRight} size="sm" color={theme.colors.warning} />
               </Pressable>
             ) : null}
+          </Animated.View>
+        ) : null}
+
+        {pendingAttachment ? (
+          <Animated.View
+            testID="chat-doc-context-strip"
+            entering={contextEntering}
+            exiting={contextExiting}
+            style={styles.docContextStrip}
+          >
+            <View style={styles.docContextChip}>
+              <Icon icon={FileText} size="sm" color={onPrimarySoftColor} />
+              <Text numberOfLines={1} style={styles.docContextChipText}>
+                {pendingAttachment.name}
+              </Text>
+              <Pressable
+                testID="chat-doc-detach-btn"
+                accessibilityRole="button"
+                accessibilityLabel="Detach document"
+                onPress={() => {
+                  triggerHaptic('light');
+                  setPendingAttachment(null);
+                  setDocumentMode('standard');
+                }}
+                style={({ pressed }) => [
+                  styles.contextClearBtn,
+                  pressed && styles.contextClearBtnPressed,
+                ]}
+              >
+                <Icon icon={X} size={14} color={onPrimarySoftColor} />
+              </Pressable>
+            </View>
+
+            <Pressable
+              testID="chat-doc-mode-badge"
+              accessibilityRole="button"
+              accessibilityLabel={`Document mode ${docModePillLabel}. Tap to switch mode.`}
+              onPress={handleCycleDocumentMode}
+              style={({ pressed }) => [styles.docModeBadgeBtn, pressed && styles.quickChipPressed]}
+            >
+              <Text style={styles.docModeBadgeText}>{docContextBadgeText}</Text>
+            </Pressable>
           </Animated.View>
         ) : null}
 
@@ -1181,6 +1355,10 @@ export function ChatScreen() {
                     accessibilityLabel="All chat tools"
                     onPress={() => {
                       triggerHaptic('selection');
+                      router.push('/tools');
+                    }}
+                    onLongPress={() => {
+                      triggerHaptic('light');
                       setToolsSheetVisible(true);
                     }}
                     style={({ pressed }) => [
@@ -1192,6 +1370,84 @@ export function ChatScreen() {
                     <Icon icon={LayoutGrid} size="sm" color={theme.colors.primary} />
                     <Text style={[styles.quickChipText, styles.quickChipTextSoft]}>All tools</Text>
                   </Pressable>
+                ) : null}
+
+                {pendingAttachment && documentMode === 'student' ? (
+                  <>
+                    <Pressable
+                      testID="chat-doc-action-more-qa"
+                      accessibilityRole="button"
+                      onPress={() => {
+                        triggerHaptic('selection');
+                        setInput(
+                          'Generate more study questions and answers from this document with page citations.',
+                        );
+                      }}
+                      style={({ pressed }) => [
+                        styles.quickChip,
+                        pressed && styles.quickChipPressed,
+                      ]}
+                    >
+                      <Icon icon={CircleHelp} size="sm" color={theme.colors.primary} />
+                      <Text style={styles.quickChipText}>More Q&As</Text>
+                    </Pressable>
+                    <Pressable
+                      testID="chat-doc-action-quiz-me"
+                      accessibilityRole="button"
+                      onPress={() => {
+                        triggerHaptic('selection');
+                        setInput(
+                          'Quiz me from this document one question at a time with page references.',
+                        );
+                      }}
+                      style={({ pressed }) => [
+                        styles.quickChip,
+                        pressed && styles.quickChipPressed,
+                      ]}
+                    >
+                      <Icon icon={EyeOff} size="sm" color={theme.colors.primary} />
+                      <Text style={styles.quickChipText}>Quiz me</Text>
+                    </Pressable>
+                  </>
+                ) : null}
+
+                {pendingAttachment && documentMode === 'pro' ? (
+                  <>
+                    <Pressable
+                      testID="chat-doc-action-action-items"
+                      accessibilityRole="button"
+                      onPress={() => {
+                        triggerHaptic('selection');
+                        setInput(
+                          'Extract concrete action items and deadlines from this report with page citations.',
+                        );
+                      }}
+                      style={({ pressed }) => [
+                        styles.quickChip,
+                        pressed && styles.quickChipPressed,
+                      ]}
+                    >
+                      <Icon icon={ListChecks} size="sm" color={theme.colors.primary} />
+                      <Text style={styles.quickChipText}>Action items</Text>
+                    </Pressable>
+                    <Pressable
+                      testID="chat-doc-action-risks"
+                      accessibilityRole="button"
+                      onPress={() => {
+                        triggerHaptic('selection');
+                        setInput(
+                          'List the key risks, bottlenecks, and responsible owners from this report with page citations.',
+                        );
+                      }}
+                      style={({ pressed }) => [
+                        styles.quickChip,
+                        pressed && styles.quickChipPressed,
+                      ]}
+                    >
+                      <Icon icon={TriangleAlert} size="sm" color={theme.colors.primary} />
+                      <Text style={styles.quickChipText}>Risks & owners</Text>
+                    </Pressable>
+                  </>
                 ) : null}
 
                 {activeProfile.quickActions.map((action) => {
@@ -1219,36 +1475,37 @@ export function ChatScreen() {
             )
           ) : null}
 
-          {pendingAttachment ? (
-            <View testID="chat-attachment-chip" style={styles.attachmentBar}>
-              <Icon icon={Paperclip} size="sm" color={onPrimarySoftColor} />
-              <Text numberOfLines={1} style={styles.attachmentBarText}>
-                {pendingAttachment.name}
-              </Text>
-              <Pressable
-                testID="chat-attachment-clear"
-                accessibilityRole="button"
-                accessibilityLabel="Remove attachment"
-                onPress={() => setPendingAttachment(null)}
-                style={styles.attachmentClearBtn}
-              >
-                <Icon icon={X} size="sm" color={onPrimarySoftColor} />
-              </Pressable>
-            </View>
-          ) : null}
-
           <View testID="chat-composer-card" style={styles.composerCard}>
+            {pendingAttachment ? (
+              <View testID="chat-attachment-chip" style={styles.attachmentBar}>
+                <Icon icon={FileText} size="sm" color={theme.colors.primary} />
+                <Text numberOfLines={1} style={styles.attachmentBarText}>
+                  {pendingAttachment.name}
+                </Text>
+                {attachmentMetaLabel ? (
+                  <Text style={styles.attachmentBarMeta}>{attachmentMetaLabel}</Text>
+                ) : null}
+                <Pressable
+                  testID="chat-attachment-clear"
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove attached document"
+                  onPress={() => {
+                    triggerHaptic('light');
+                    setPendingAttachment(null);
+                    setDocumentMode('standard');
+                  }}
+                  style={styles.attachmentClearBtn}
+                >
+                  <Icon icon={X} size={14} color={mutedColor} />
+                </Pressable>
+              </View>
+            ) : null}
+
             <TextInput
               testID="chat-input"
               value={input}
               onChangeText={setInput}
-              placeholder={
-                generating
-                  ? 'Ask a follow-up…'
-                  : activeProfile.id === 'elder'
-                    ? 'Ask Vedok offline or paste an SMS…'
-                    : 'Ask Vedok offline…'
-              }
+              placeholder={inputPlaceholder}
               placeholderTextColor={theme.isHighContrast ? theme.colors.text : mutedColor}
               multiline
               accessibilityLabel="Ask Vedok offline"
@@ -1309,6 +1566,35 @@ export function ChatScreen() {
                     color={activePack ? onPrimarySoftColor : mutedColor}
                   />
                 </Pressable>
+
+                {pendingAttachment ? (
+                  <Pressable
+                    testID="chat-doc-mode-btn"
+                    accessibilityRole="button"
+                    accessibilityLabel={`${docModePillLabel} mode. Tap to switch.`}
+                    onPress={handleCycleDocumentMode}
+                    style={({ pressed }) => [
+                      styles.packPillBtn,
+                      documentMode === 'standard' && styles.packPillBtnNeutral,
+                      pressed && styles.quickChipPressed,
+                    ]}
+                  >
+                    <Icon
+                      icon={DocModeIcon}
+                      size="sm"
+                      color={documentMode === 'standard' ? mutedColor : onPrimarySoftColor}
+                    />
+                    <Text
+                      numberOfLines={1}
+                      style={[
+                        styles.packPillText,
+                        documentMode === 'standard' && styles.packPillTextNeutral,
+                      ]}
+                    >
+                      {docModePillLabel}
+                    </Text>
+                  </Pressable>
+                ) : null}
               </View>
 
               <View style={styles.toolbarRight}>
@@ -1580,9 +1866,19 @@ export function ChatScreen() {
         currentAttachment={pendingAttachment}
         onAttach={(att) => {
           setPendingAttachment(att);
+          if (att?.mode) {
+            setDocumentMode(normalizeDocMode(att.mode));
+          }
           notify(`Attached ${att.name} locally`);
         }}
-        onClearAttachment={() => setPendingAttachment(null)}
+        onClearAttachment={() => {
+          setPendingAttachment(null);
+          setDocumentMode('standard');
+        }}
+        onOpenScanOcr={() => {
+          setAttachmentSheetVisible(false);
+          router.push('/scan-ocr');
+        }}
         onClose={() => setAttachmentSheetVisible(false)}
       />
 
