@@ -1,65 +1,47 @@
 import { StyleSheet } from 'react-native';
 
-export const createAboutStyles = (theme) =>
-  StyleSheet.create({
+export const createAboutStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const hairlineColor = theme.colors.hairline || theme.colors.border;
+
+  return StyleSheet.create({
     scrollContent: {
-      gap: theme.spacing.md,
-      paddingBottom: theme.spacing.xxl,
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.base,
+      paddingBottom: theme.spacing.xxxl,
+      gap: theme.spacing.section,
+    },
+    headerSection: {
+      gap: theme.spacing.sm,
+    },
+    brandRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+    },
+    brandLabel: {
+      ...theme.typography.sectionLabel,
+      color: theme.colors.primary,
     },
     headline: {
-      ...theme.typography.headline,
+      ...theme.typography.largeTitle,
       color: theme.colors.text,
     },
     subtitle: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+      ...theme.typography.callout,
+      color: mutedColor,
     },
-    card: {
+    faqItemWrap: {
       backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.md,
-      gap: theme.spacing.sm,
     },
-    cardTitle: {
-      ...theme.typography.subtitle,
-      color: theme.colors.text,
-    },
-    faqRow: {
-      minHeight: theme.minTouchTarget,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingVertical: theme.spacing.sm,
-      borderBottomColor: theme.colors.border,
-      borderBottomWidth: theme.metrics.borderWidth.hairline,
-      gap: theme.spacing.sm,
-    },
-    faqQ: {
-      ...theme.typography.label,
-      color: theme.colors.text,
-      flex: 1,
-    },
-    faqA: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
-      paddingBottom: theme.spacing.sm,
-    },
-    licenseRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      paddingVertical: theme.spacing.xs,
-      borderBottomColor: theme.colors.border,
-      borderBottomWidth: theme.metrics.borderWidth.hairline,
-    },
-    licenseName: {
-      ...theme.typography.label,
-      color: theme.colors.text,
-    },
-    licenseType: {
-      ...theme.typography.caption,
-      color: theme.colors.primary,
+    faqAnswer: {
+      ...theme.typography.callout,
+      color: mutedColor,
+      paddingHorizontal: theme.spacing.base,
+      paddingBottom: theme.spacing.md,
+      borderTopWidth: theme.metrics.borderWidth.hairline,
+      borderTopColor: hairlineColor,
+      paddingTop: theme.spacing.sm,
     },
   });
+};

@@ -1,7 +1,13 @@
 import { StyleSheet } from 'react-native';
 
-export const createRecoveryStyles = (theme) =>
-  StyleSheet.create({
+export const createRecoveryStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const hairlineColor = theme.colors.hairline || theme.colors.border;
+  const controlBorderColor = theme.colors.controlBorder || theme.colors.borderStrong;
+  const onPrimaryColor = theme.colors.onPrimary || theme.colors.textInverse;
+  const sunkenColor = theme.colors.sunken || theme.colors.surfaceAlt;
+
+  return StyleSheet.create({
     safe: {
       flex: 1,
       backgroundColor: theme.colors.background,
@@ -12,17 +18,17 @@ export const createRecoveryStyles = (theme) =>
       width: '100%',
       maxWidth: theme.metrics.maxContentWidth,
       justifyContent: 'center',
-      paddingHorizontal: theme.spacing.lg,
+      paddingHorizontal: theme.spacing.gutter,
       paddingVertical: theme.spacing.xl,
-      gap: theme.spacing.lg,
+      gap: theme.spacing.section,
     },
     heroCard: {
       backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.borderStrong,
+      borderColor: hairlineColor,
       borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.lg,
-      gap: theme.spacing.sm,
+      borderRadius: theme.radii.default,
+      padding: theme.spacing.gutter,
+      gap: theme.spacing.md,
     },
     iconWrap: {
       width: theme.minTouchTarget,
@@ -32,34 +38,35 @@ export const createRecoveryStyles = (theme) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    title: {
-      ...theme.typography.headline,
-      color: theme.colors.text,
-    },
-    subtitle: {
-      ...theme.typography.body,
-      color: theme.colors.textSecondary,
-    },
     badge: {
       alignSelf: 'flex-start',
       backgroundColor: theme.colors.warningSoft,
-      borderRadius: theme.radii.pill,
+      borderRadius: theme.radii.badge,
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: theme.spacing.xs,
     },
     badgeText: {
-      ...theme.typography.caption,
-      color: theme.colors.warning,
+      ...theme.typography.footnote,
+      fontFamily: theme.typography.families.sansSemiBold,
+      color: theme.colors.onWarningSoft || theme.colors.warning,
+    },
+    title: {
+      ...theme.typography.title,
+      color: theme.colors.text,
+    },
+    subtitle: {
+      ...theme.typography.callout,
+      color: mutedColor,
     },
     metaBox: {
-      backgroundColor: theme.colors.surfaceAlt,
-      borderRadius: theme.radii.md,
+      backgroundColor: sunkenColor,
+      borderRadius: theme.radii.default,
       padding: theme.spacing.md,
       gap: theme.spacing.xs,
     },
     metaLabel: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+      ...theme.typography.footnote,
+      color: mutedColor,
     },
     metaValue: {
       ...theme.typography.mono,
@@ -70,9 +77,9 @@ export const createRecoveryStyles = (theme) =>
     },
     actionBtn: {
       minHeight: theme.minTouchTarget,
-      borderRadius: theme.radii.md,
+      borderRadius: theme.radii.default,
       borderWidth: theme.metrics.borderWidth.hairline,
-      paddingHorizontal: theme.spacing.lg,
+      paddingHorizontal: theme.spacing.gutter,
       paddingVertical: theme.spacing.sm,
       flexDirection: 'row',
       alignItems: 'center',
@@ -88,17 +95,17 @@ export const createRecoveryStyles = (theme) =>
     },
     secondaryBtn: {
       backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.borderStrong,
+      borderColor: controlBorderColor,
     },
     secondaryBtnPressed: {
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: sunkenColor,
     },
     primaryLabel: {
-      ...theme.typography.bodyMedium,
-      color: theme.colors.textInverse,
+      ...theme.typography.headline,
+      color: onPrimaryColor,
     },
     secondaryLabel: {
-      ...theme.typography.bodyMedium,
+      ...theme.typography.headline,
       color: theme.colors.text,
     },
     btnDisabled: {
@@ -106,20 +113,21 @@ export const createRecoveryStyles = (theme) =>
     },
     statusBanner: {
       backgroundColor: theme.colors.primarySoft,
-      borderRadius: theme.radii.md,
+      borderRadius: theme.radii.default,
       padding: theme.spacing.md,
     },
     statusText: {
-      ...theme.typography.label,
-      color: theme.colors.primary,
+      ...theme.typography.callout,
+      color: theme.colors.onPrimarySoft || theme.colors.primary,
     },
     errorBanner: {
       backgroundColor: theme.colors.dangerSoft,
-      borderRadius: theme.radii.md,
+      borderRadius: theme.radii.default,
       padding: theme.spacing.md,
     },
     errorText: {
-      ...theme.typography.label,
-      color: theme.colors.danger,
+      ...theme.typography.callout,
+      color: theme.colors.onDangerSoft || theme.colors.danger,
     },
   });
+};
