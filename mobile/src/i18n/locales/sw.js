@@ -11,6 +11,41 @@ export default {
     library: 'Maktaba', // needs native review
     settings: 'Mipangilio', // needs native review
   },
+  chat: {
+    offlineStatus: 'Nje ya mtandao · Kwenye simu hii', // needs native review
+    loadingModel: 'Inapakia modeli', // needs native review
+    selectModel: 'Chagua modeli', // needs native review
+    generatingOffline: 'Inaunda jibu nje ya mtandao…', // needs native review
+  },
+  library: {
+    title: 'Maktaba', // needs native review
+    modelsTab: 'Modeli', // needs native review
+    packsTab: 'Vifurushi vya Maarifa', // needs native review
+    onThisPhone: 'Kwenye simu hii', // needs native review
+    available: 'Zinazopatikana', // needs native review
+  },
+  settings: {
+    title: 'Mipangilio', // needs native review
+    appearance: 'Mwonekano', // needs native review
+    family: 'Familia', // needs native review
+    privacy: 'Faragha', // needs native review
+    storage: 'Hifadhi', // needs native review
+    languages: 'Lugha', // needs native review
+  },
+  compliance: {
+    legalPrivacyTitle: 'Sheria na faragha', // needs native review
+    onThisPhone: 'Kwenye simu hii', // needs native review
+    policiesData: 'Sera na data', // needs native review
+    privacyPolicy: 'Sera ya Faragha', // needs native review
+    termsOfUse: 'Masharti ya Matumizi', // needs native review
+    limitsSupport: 'Vikomo na msaada', // needs native review
+    modelsLicenses: 'Modeli na leseni', // needs native review
+    safetyAccuracy: 'Usalama na usahihi', // needs native review
+  },
+  tools: {
+    title: 'Zana za nje ya mtandao', // needs native review
+    subtitle: 'Kila kitu kinafanya kazi kwenye simu hii', // needs native review
+  },
   languages: {
     title: 'Lugha', // needs native review
     badgeCount: '11 i18n', // needs native review

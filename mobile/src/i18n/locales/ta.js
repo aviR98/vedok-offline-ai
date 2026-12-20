@@ -11,6 +11,41 @@ export default {
     library: 'நூலகம்', // needs native review
     settings: 'அமைப்புகள்', // needs native review
   },
+  chat: {
+    offlineStatus: 'ஆஃப்லைன் · இந்த போனில்', // needs native review
+    loadingModel: 'மாடல் ஏற்றப்படுகிறது', // needs native review
+    selectModel: 'மாடலைத் தேர்ந்தெடு', // needs native review
+    generatingOffline: 'ஆஃப்லைனில் உருவாக்கப்படுகிறது…', // needs native review
+  },
+  library: {
+    title: 'நூலகம்', // needs native review
+    modelsTab: 'மாடல்கள்', // needs native review
+    packsTab: 'லைஃப் பேக்குகள்', // needs native review
+    onThisPhone: 'இந்த போனில்', // needs native review
+    available: 'கிடைப்பவை', // needs native review
+  },
+  settings: {
+    title: 'அமைப்புகள்', // needs native review
+    appearance: 'தோற்றம்', // needs native review
+    family: 'குடும்பம்', // needs native review
+    privacy: 'தனியுரிமை', // needs native review
+    storage: 'சேமிப்பகம்', // needs native review
+    languages: 'மொழி', // needs native review
+  },
+  compliance: {
+    legalPrivacyTitle: 'சட்டம் & தனியுரிமை', // needs native review
+    onThisPhone: 'இந்த போனில்', // needs native review
+    policiesData: 'கொள்கைகள் & தரவு', // needs native review
+    privacyPolicy: 'தனியுரிமைக் கொள்கை', // needs native review
+    termsOfUse: 'பயன்பாட்டு விதிமுறைகள்', // needs native review
+    limitsSupport: 'வரம்புகள் & ஆதரவு', // needs native review
+    modelsLicenses: 'மாடல்கள் & உரிமங்கள்', // needs native review
+    safetyAccuracy: 'பாதுகாப்பு & துல்லியம்', // needs native review
+  },
+  tools: {
+    title: 'ஆஃப்லைன் கருவிகள்', // needs native review
+    subtitle: 'அனைத்தும் இந்த போனிலேயே இயங்கும்', // needs native review
+  },
   languages: {
     title: 'மொழிகள்', // needs native review
     badgeCount: '11 i18n', // needs native review

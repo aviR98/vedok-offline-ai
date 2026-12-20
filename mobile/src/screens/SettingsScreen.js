@@ -67,7 +67,7 @@ export function SettingsScreen() {
     installedModels,
     installedPacks,
   } = useApp();
-  const { currentLanguageMeta } = useTranslation();
+  const { t, currentLanguageMeta } = useTranslation();
   const theme = useTheme();
   const styles = useMemo(() => createSettingsStyles(theme), [theme]);
 
@@ -276,11 +276,11 @@ export function SettingsScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <Text testID="settings-title" style={styles.largeTitle}>
-            Settings
+            {t('settings.title')}
           </Text>
         </View>
 
-        <GroupedList label="Appearance">
+        <GroupedList label={t('settings.appearance')}>
           {theme.isElder ? (
             <ListRow
               testID="settings-elder-theme-note"
@@ -305,7 +305,7 @@ export function SettingsScreen() {
           )}
         </GroupedList>
 
-        <GroupedList label="Family">
+        <GroupedList label={t('settings.family')}>
           <ListRow
             testID="settings-profiles-row"
             icon={Users}
@@ -327,11 +327,11 @@ export function SettingsScreen() {
           />
         </GroupedList>
 
-        <GroupedList label="Language">
+        <GroupedList label={t('settings.languages')}>
           <ListRow
             testID="settings-language-row"
             icon={Languages}
-            title="Language"
+            title={t('settings.languages')}
             value={currentLanguageMeta.name}
             chevron
             onPress={() => {
@@ -341,7 +341,7 @@ export function SettingsScreen() {
           />
         </GroupedList>
 
-        <GroupedList label="Privacy" footer={privacyFooter}>
+        <GroupedList label={t('settings.privacy')} footer={privacyFooter}>
           <ListRow
             testID="settings-telemetry-row"
             icon={Activity}
@@ -366,7 +366,7 @@ export function SettingsScreen() {
           />
         </GroupedList>
 
-        <GroupedList label="Storage">
+        <GroupedList label={t('settings.storage')}>
           <ListRow
             testID="settings-open-storage-btn"
             icon={HardDrive}
@@ -382,7 +382,7 @@ export function SettingsScreen() {
           <ListRow
             testID="settings-open-trust-btn"
             icon={FileText}
-            title="Legal & privacy"
+            title={t('compliance.legalPrivacyTitle')}
             chevron
             onPress={() => router.push('/privacy-trust')}
           />
@@ -479,7 +479,7 @@ export function SettingsScreen() {
           <View style={styles.confirmActions}>
             <AppButton
               testID="settings-clear-cancel-btn"
-              title="Cancel"
+              title={t('common.cancel')}
               variant="secondary"
               onPress={() => setClearSheetOpen(false)}
               style={styles.confirmBtn}

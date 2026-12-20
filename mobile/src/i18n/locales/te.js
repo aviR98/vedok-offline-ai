@@ -11,6 +11,41 @@ export default {
     library: 'లైబ్రరీ', // needs native review
     settings: 'సెట్టింగ్‌లు', // needs native review
   },
+  chat: {
+    offlineStatus: 'ఆఫ్‌లైన్ · ఈ ఫోన్‌లో', // needs native review
+    loadingModel: 'మోడల్ లోడ్ అవుతోంది', // needs native review
+    selectModel: 'మోడల్ ఎంచుకోండి', // needs native review
+    generatingOffline: 'ఆఫ్‌లైన్‌లో రూపొందిస్తోంది…', // needs native review
+  },
+  library: {
+    title: 'లైబ్రరీ', // needs native review
+    modelsTab: 'మోడళ్లు', // needs native review
+    packsTab: 'లైఫ్ ప్యాక్‌లు', // needs native review
+    onThisPhone: 'ఈ ఫోన్‌లో', // needs native review
+    available: 'అందుబాటులో ఉన్నవి', // needs native review
+  },
+  settings: {
+    title: 'సెట్టింగ్‌లు', // needs native review
+    appearance: 'రూపం', // needs native review
+    family: 'కుటుంబం', // needs native review
+    privacy: 'గోప్యత', // needs native review
+    storage: 'నిల్వ', // needs native review
+    languages: 'భాష', // needs native review
+  },
+  compliance: {
+    legalPrivacyTitle: 'చట్టపరమైన & గోప్యత', // needs native review
+    onThisPhone: 'ఈ ఫోన్‌లో', // needs native review
+    policiesData: 'విధానాలు & డేటా', // needs native review
+    privacyPolicy: 'గోప్యతా విధానం', // needs native review
+    termsOfUse: 'వినియోగ నిబంధనలు', // needs native review
+    limitsSupport: 'పరిమితులు & మద్దతు', // needs native review
+    modelsLicenses: 'మోడళ్లు & లైసెన్సులు', // needs native review
+    safetyAccuracy: 'భద్రత & ఖచ్చితత్వం', // needs native review
+  },
+  tools: {
+    title: 'ఆఫ్‌లైన్ టూల్స్', // needs native review
+    subtitle: 'అంతా ఈ ఫోన్‌లోనే నడుస్తుంది', // needs native review
+  },
   languages: {
     title: 'భాషలు', // needs native review
     badgeCount: '11 i18n', // needs native review

@@ -11,6 +11,41 @@ export default {
     library: 'Bibliothèque', // needs native review
     settings: 'Réglages', // needs native review
   },
+  chat: {
+    offlineStatus: 'Hors ligne · Sur ce téléphone', // needs native review
+    loadingModel: 'Chargement du modèle', // needs native review
+    selectModel: 'Choisir un modèle', // needs native review
+    generatingOffline: 'Génération hors ligne…', // needs native review
+  },
+  library: {
+    title: 'Bibliothèque', // needs native review
+    modelsTab: 'Modèles', // needs native review
+    packsTab: 'Packs Pratiques', // needs native review
+    onThisPhone: 'Sur ce téléphone', // needs native review
+    available: 'Disponibles', // needs native review
+  },
+  settings: {
+    title: 'Réglages', // needs native review
+    appearance: 'Apparence', // needs native review
+    family: 'Famille', // needs native review
+    privacy: 'Confidentialité', // needs native review
+    storage: 'Stockage', // needs native review
+    languages: 'Langue', // needs native review
+  },
+  compliance: {
+    legalPrivacyTitle: 'Mentions légales et vie privée', // needs native review
+    onThisPhone: 'Sur ce téléphone', // needs native review
+    policiesData: 'Politiques et données', // needs native review
+    privacyPolicy: 'Politique de confidentialité', // needs native review
+    termsOfUse: "Conditions d'utilisation", // needs native review
+    limitsSupport: 'Limites et assistance', // needs native review
+    modelsLicenses: 'Modèles et licences', // needs native review
+    safetyAccuracy: 'Sécurité et précision', // needs native review
+  },
+  tools: {
+    title: 'Outils hors ligne', // needs native review
+    subtitle: 'Tout fonctionne sur ce téléphone', // needs native review
+  },
   languages: {
     title: 'Langues', // needs native review
     badgeCount: '11 i18n', // needs native review

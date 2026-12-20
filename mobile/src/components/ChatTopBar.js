@@ -13,6 +13,7 @@ import { ChevronDown, History, SquarePen, WifiOff } from 'lucide-react-native';
 
 import { PROFILE_IDS } from '../config/profiles';
 import { useApp } from '../context/AppContext';
+import { useTranslation } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
 import { createChatTopBarStyles } from './ChatTopBar.styles';
@@ -108,6 +109,7 @@ export function ChatTopBar({
   includeTopSafeArea = false,
 }) {
   const app = useApp();
+  const { t } = useTranslation();
   const theme = useTheme();
   const styles = useMemo(() => createChatTopBarStyles(theme), [theme]);
 
@@ -117,12 +119,13 @@ export function ChatTopBar({
 
   const initial = getProfileInitial(activeProfile);
   const profileLabel = activeProfile?.label || activeProfile?.shortLabel || 'Standard';
-  const modelName = activeModel?.name || (modelLoading ? 'Loading model' : 'Select model');
+  const modelName =
+    activeModel?.name || (modelLoading ? t('chat.loadingModel') : t('chat.selectModel'));
   const statusLabel = modelLoading
     ? `Loading ${activeModel?.name || 'model'}…`
     : isGenerating
-      ? 'Generating offline…'
-      : 'Offline · On this phone';
+      ? t('chat.generatingOffline')
+      : t('chat.offlineStatus');
   const mutedColor = theme.colors.muted || theme.colors.textSecondary;
   const statusColor = isGenerating && !modelLoading ? theme.colors.primary : mutedColor;
   const topIconSize = theme.isElder ? 28 : theme.icon.lg;

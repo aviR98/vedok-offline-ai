@@ -208,13 +208,12 @@ describe('M2 FeaturesHubScreen, Chat Document Q&A / Pro Overview & CitationSheet
       },
     });
 
-    // M3 item shows calm toast without crashing
+    // M3 item routes directly to its live screen without placeholder toast
     act(() => {
       tree.root.findByProps({ testID: 'tools-row-exam-prep' }).props.onPress();
     });
-    const toast = findOptional(tree.root, 'tools-status-toast');
-    expect(toast).toBeTruthy();
-    expect(collectTexts(toast).join(' ')).toContain('Coming in next update');
+    expect(mockPush).toHaveBeenCalledWith('/exam-prep');
+    expect(findOptional(tree.root, 'tools-status-toast')?.props?.visible).toBe(false);
 
     // Reset filter to All and check Family, Work, Field & Care routes
     act(() => {

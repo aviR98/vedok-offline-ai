@@ -26,6 +26,7 @@ import {
 } from '../config/pinnedKeys';
 import { PROFILE_IDS } from '../config/profiles';
 import { useApp } from '../context/AppContext';
+import { useTranslation } from '../i18n';
 import { telemetryService } from '../services/TelemetryService';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
@@ -60,6 +61,7 @@ const LICENSE_DETAILS = Object.freeze({
 
 export function PrivacyTrustScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const { activeProfileId, backupExclusionStatus, telemetryOptIn, appLockEnabled } = useApp();
   const theme = useTheme();
   const styles = useMemo(() => createPrivacyTrustStyles(theme), [theme]);
@@ -156,11 +158,15 @@ export function PrivacyTrustScreen() {
 
   return (
     <ScreenContainer>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        accessibilityLabel={t('compliance.legalPrivacyTitle')}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.summarySection}>
           <View style={styles.summaryBadgeRow}>
             <Icon icon={WifiOff} size="sm" color={theme.colors.primary} />
-            <Text style={styles.summaryLabel}>On this phone</Text>
+            <Text style={styles.summaryLabel}>{t('compliance.onThisPhone')}</Text>
           </View>
           <Text style={styles.summaryBody}>
             Vedok has no accounts, no cloud chat history, and no ad trackers. Everything you ask
@@ -169,13 +175,13 @@ export function PrivacyTrustScreen() {
         </View>
 
         <GroupedList
-          label="Policies & data"
+          label={t('compliance.policiesData')}
           footer="In Kid Mode, external policy links require the parent PIN before opening."
         >
           <ListRow
             testID="legal-privacy-policy-row"
             icon={ShieldCheck}
-            title="Privacy Policy"
+            title={t('compliance.privacyPolicy')}
             trailing={kidTrailingHint}
             chevron
             onPress={() => openWithKidGate('privacy')}
@@ -183,7 +189,7 @@ export function PrivacyTrustScreen() {
           <ListRow
             testID="legal-terms-row"
             icon={FileText}
-            title="Terms of Use"
+            title={t('compliance.termsOfUse')}
             trailing={kidLockIcon}
             chevron
             onPress={() => openWithKidGate('terms')}
@@ -201,7 +207,7 @@ export function PrivacyTrustScreen() {
           />
         </GroupedList>
 
-        <GroupedList label="Limits & support">
+        <GroupedList label={t('compliance.limitsSupport')}>
           <ListRow
             testID="legal-limits-row"
             icon={Gauge}
@@ -234,7 +240,7 @@ export function PrivacyTrustScreen() {
           />
         </GroupedList>
 
-        <GroupedList label="Models & licenses">
+        <GroupedList label={t('compliance.modelsLicenses')}>
           <ListRow
             testID="legal-license-qwen"
             icon={Cpu}
@@ -270,7 +276,7 @@ export function PrivacyTrustScreen() {
           />
         </GroupedList>
 
-        <GroupedList label="Safety & accuracy">
+        <GroupedList label={t('compliance.safetyAccuracy')}>
           <ListRow
             testID="legal-safety-row"
             icon={TriangleAlert}
@@ -284,11 +290,15 @@ export function PrivacyTrustScreen() {
       <AppSheet
         testID="legal-privacy-sheet"
         visible={activeSheet === 'privacy'}
-        title="Privacy Policy"
+        title={t('compliance.privacyPolicy')}
         subtitle="Offline-first by design"
         onClose={() => setActiveSheet(null)}
         footer={
-          <AppButton title="Close" variant="secondary" onPress={() => setActiveSheet(null)} />
+          <AppButton
+            title={t('common.close')}
+            variant="secondary"
+            onPress={() => setActiveSheet(null)}
+          />
         }
       >
         <View style={styles.sheetBody}>
@@ -313,11 +323,15 @@ export function PrivacyTrustScreen() {
       <AppSheet
         testID="legal-terms-sheet"
         visible={activeSheet === 'terms'}
-        title="Terms of Use"
+        title={t('compliance.termsOfUse')}
         subtitle="Informational offline assistant"
         onClose={() => setActiveSheet(null)}
         footer={
-          <AppButton title="Close" variant="secondary" onPress={() => setActiveSheet(null)} />
+          <AppButton
+            title={t('common.close')}
+            variant="secondary"
+            onPress={() => setActiveSheet(null)}
+          />
         }
       >
         <View style={styles.sheetBody}>

@@ -11,6 +11,41 @@ export default {
     library: 'लाइब्रेरी', // needs native review
     settings: 'सेटिंग्स', // needs native review
   },
+  chat: {
+    offlineStatus: 'ऑफ़लाइन · इस फ़ोन पर', // needs native review
+    loadingModel: 'मॉडल लोड हो रहा है', // needs native review
+    selectModel: 'मॉडल चुनें', // needs native review
+    generatingOffline: 'ऑफ़लाइन उत्तर बन रहा है…', // needs native review
+  },
+  library: {
+    title: 'लाइब्रेरी', // needs native review
+    modelsTab: 'मॉडल', // needs native review
+    packsTab: 'लाइफ़ पैक', // needs native review
+    onThisPhone: 'इस फ़ोन पर', // needs native review
+    available: 'उपलब्ध', // needs native review
+  },
+  settings: {
+    title: 'सेटिंग्स', // needs native review
+    appearance: 'दिखावट', // needs native review
+    family: 'परिवार', // needs native review
+    privacy: 'गोपनीयता', // needs native review
+    storage: 'स्टोरेज', // needs native review
+    languages: 'भाषा', // needs native review
+  },
+  compliance: {
+    legalPrivacyTitle: 'कानूनी और गोपनीयता', // needs native review
+    onThisPhone: 'इस फ़ोन पर', // needs native review
+    policiesData: 'नीतियाँ और डेटा', // needs native review
+    privacyPolicy: 'गोपनीयता नीति', // needs native review
+    termsOfUse: 'उपयोग की शर्तें', // needs native review
+    limitsSupport: 'सीमाएँ और सहायता', // needs native review
+    modelsLicenses: 'मॉडल और लाइसेंस', // needs native review
+    safetyAccuracy: 'सुरक्षा और सटीकता', // needs native review
+  },
+  tools: {
+    title: 'ऑफ़लाइन टूल', // needs native review
+    subtitle: 'सब कुछ इसी फ़ोन पर चलता है', // needs native review
+  },
   languages: {
     title: 'भाषाएँ', // needs native review
     badgeCount: '11 i18n', // needs native review

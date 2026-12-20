@@ -11,6 +11,41 @@ export default {
     library: 'লাইব্রেরি', // needs native review
     settings: 'সেটিংস', // needs native review
   },
+  chat: {
+    offlineStatus: 'অফলাইন · এই ফোনে', // needs native review
+    loadingModel: 'মডেল লোড হচ্ছে', // needs native review
+    selectModel: 'মডেল বাছাই করুন', // needs native review
+    generatingOffline: 'অফলাইনে তৈরি হচ্ছে…', // needs native review
+  },
+  library: {
+    title: 'লাইব্রেরি', // needs native review
+    modelsTab: 'মডেল', // needs native review
+    packsTab: 'লাইফ প্যাক', // needs native review
+    onThisPhone: 'এই ফোনে', // needs native review
+    available: 'উপলব্ধ', // needs native review
+  },
+  settings: {
+    title: 'সেটিংস', // needs native review
+    appearance: 'চেহারা', // needs native review
+    family: 'পরিবার', // needs native review
+    privacy: 'গোপনীয়তা', // needs native review
+    storage: 'স্টোরেজ', // needs native review
+    languages: 'ভাষা', // needs native review
+  },
+  compliance: {
+    legalPrivacyTitle: 'আইনি ও গোপনীয়তা', // needs native review
+    onThisPhone: 'এই ফোনে', // needs native review
+    policiesData: 'নীতিমালা ও ডেটা', // needs native review
+    privacyPolicy: 'গোপনীয়তা নীতি', // needs native review
+    termsOfUse: 'ব্যবহারের শর্তাবলি', // needs native review
+    limitsSupport: 'সীমাবদ্ধতা ও সহায়তা', // needs native review
+    modelsLicenses: 'মডেল ও লাইসেন্স', // needs native review
+    safetyAccuracy: 'নিরাপত্তা ও নির্ভুলতা', // needs native review
+  },
+  tools: {
+    title: 'অফলাইন টুলস', // needs native review
+    subtitle: 'সবকিছু এই ফোনেই চলে', // needs native review
+  },
   languages: {
     title: 'ভাষা', // needs native review
     badgeCount: '11 i18n', // needs native review

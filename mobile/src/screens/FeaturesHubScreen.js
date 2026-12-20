@@ -3,12 +3,16 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation, useRouter } from 'expo-router';
 import {
   ArrowLeft,
+  Award,
+  BookOpen,
   Briefcase,
   Camera,
   ClipboardCheck,
   ClipboardList,
   FileQuestion,
   FileSpreadsheet,
+  FileText,
+  FileUp,
   GraduationCap,
   Info,
   Layers,
@@ -19,6 +23,7 @@ import {
   ShieldAlert,
   Smile,
   Sprout,
+  Store,
   TriangleAlert,
   WifiOff,
 } from 'lucide-react-native';
@@ -28,6 +33,7 @@ import { Icon } from '../components/Icon';
 import { ListRow } from '../components/ListRow';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { StatusToast } from '../components/StatusToast';
+import { useTranslation } from '../i18n';
 import { FIRST_AID_PACK_ID } from '../services/PackSearchService';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
@@ -52,7 +58,7 @@ const TOOL_GROUPS = Object.freeze([
         subtitle: 'Upload notes, set marks, practice offline',
         icon: ClipboardCheck,
         tone: 'primary',
-        comingNextUpdate: true,
+        route: '/exam-prep',
       },
       {
         id: 'syllabus-tracker',
@@ -60,7 +66,23 @@ const TOOL_GROUPS = Object.freeze([
         subtitle: 'UPSC, JEE, NEET, GATE, SSC revision',
         icon: GraduationCap,
         tone: 'default',
-        comingNextUpdate: true,
+        route: '/syllabus-tracker',
+      },
+      {
+        id: 'exam-mock-quiz',
+        title: 'Offline Mock Quiz',
+        subtitle: 'Timed practice test & offline answer check',
+        icon: ClipboardCheck,
+        tone: 'default',
+        route: '/exam-mock-quiz',
+      },
+      {
+        id: 'exam-results',
+        title: 'Mock Test Results',
+        subtitle: 'Score breakdown, weak topics & explanations',
+        icon: Award,
+        tone: 'default',
+        route: '/exam-results',
       },
       {
         id: 'student-pdf-qa',
@@ -96,7 +118,15 @@ const TOOL_GROUPS = Object.freeze([
         subtitle: 'Mythology, fun, sports & inspirational tales',
         icon: Moon,
         tone: 'primary',
-        comingNextUpdate: true,
+        route: '/bedtime-stories',
+      },
+      {
+        id: 'story-reader',
+        title: 'Story Reader',
+        subtitle: 'Saved bedtime stories with offline read-aloud',
+        icon: BookOpen,
+        tone: 'default',
+        route: '/story-reader',
       },
       {
         id: 'kid-elder-mode',
@@ -121,12 +151,20 @@ const TOOL_GROUPS = Object.freeze([
     label: 'Work & productivity',
     items: [
       {
+        id: 'attendance-import',
+        title: 'Import Attendance Sheet',
+        subtitle: 'Load Excel, CSV, or sample roster offline',
+        icon: FileUp,
+        tone: 'default',
+        route: '/attendance-import',
+      },
+      {
         id: 'attendance-tracker',
         title: 'Attendance Tracker',
         subtitle: 'Edit Excel, CSV & Google Sheets directly',
         icon: FileSpreadsheet,
         tone: 'primary',
-        comingNextUpdate: true,
+        route: '/attendance-tracker',
       },
       {
         id: 'form-builder',
@@ -134,7 +172,15 @@ const TOOL_GROUPS = Object.freeze([
         subtitle: 'Define fields & fill offline templates',
         icon: ClipboardList,
         tone: 'default',
-        comingNextUpdate: true,
+        route: '/form-generator',
+      },
+      {
+        id: 'form-preview',
+        title: 'Generated Form Preview',
+        subtitle: 'Copy, share & export saved offline forms',
+        icon: FileText,
+        tone: 'default',
+        route: '/form-preview',
       },
       {
         id: 'pro-doc-overview',
@@ -178,7 +224,7 @@ const TOOL_GROUPS = Object.freeze([
         subtitle: 'Acre dose calculator & crop scan',
         icon: Sprout,
         tone: 'primary',
-        comingNextUpdate: true,
+        route: '/farmer-companion',
       },
       {
         id: 'elder-medicine',
@@ -186,7 +232,7 @@ const TOOL_GROUPS = Object.freeze([
         subtitle: 'Large-type dosage & meal reminders',
         icon: Pill,
         tone: 'default',
-        comingNextUpdate: true,
+        route: '/elder-medicine',
       },
       {
         id: 'flashcards',
@@ -194,7 +240,7 @@ const TOOL_GROUPS = Object.freeze([
         subtitle: 'Tap-to-flip active recall from notes',
         icon: Layers,
         tone: 'default',
-        comingNextUpdate: true,
+        route: '/flashcards',
       },
       {
         id: 'everyday-professions',
@@ -202,7 +248,15 @@ const TOOL_GROUPS = Object.freeze([
         subtitle: 'Shopkeeper, nurse, driver & technician',
         icon: Briefcase,
         tone: 'default',
-        comingNextUpdate: true,
+        route: '/profession-tools',
+      },
+      {
+        id: 'shopkeeper-sheet',
+        title: 'Shopkeeper Daily Sheet',
+        subtitle: 'Daily sales, udhar ledger & profit margin',
+        icon: Store,
+        tone: 'default',
+        route: '/shopkeeper-sheet',
       },
       {
         id: 'first-aid',
@@ -222,6 +276,7 @@ const TOOL_GROUPS = Object.freeze([
 export function FeaturesHubScreen() {
   const router = useRouter();
   const navigation = useNavigation();
+  const { t } = useTranslation();
   const theme = useTheme();
   const styles = useMemo(() => createFeaturesHubStyles(theme), [theme]);
   const mutedColor = theme.colors.muted || theme.colors.textSecondary;
@@ -291,11 +346,11 @@ export function FeaturesHubScreen() {
 
         <View style={styles.titleCenter}>
           <Text testID="tools-header-title" style={styles.titleText}>
-            Offline Tools
+            {t('tools.title')}
           </Text>
           <View style={styles.subtitleRow}>
             <Icon icon={WifiOff} size={14} color={mutedColor} />
-            <Text style={styles.subtitleText}>Everything runs on this phone</Text>
+            <Text style={styles.subtitleText}>{t('tools.subtitle')}</Text>
           </View>
         </View>
 

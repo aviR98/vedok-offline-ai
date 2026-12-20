@@ -138,6 +138,27 @@ Replaced root `expo-router/drawer` with `expo-router` `Stack` (`mobile/app/_layo
 | `tools.js` | `/tools` | Root Stack push | Custom top bar (`Offline Tools`) | `FeaturesHubScreen` |
 | `scan-ocr.js` | `/scan-ocr` | Root Stack push | Custom top bar (`Scan Page & OCR`) | `ScanOcrScreen` |
 | `voice-input.js` | `/voice-input` | Root Stack push | Custom top bar (`Voice Input`) | `VoiceInputScreen` |
+| `syllabus-tracker.js` | `/syllabus-tracker` | Root Stack push | `headerShown: false` (custom top bar) | `SyllabusTrackerScreen` |
+| `exam-prep.js` | `/exam-prep` | Root Stack push | `headerShown: false` (custom top bar) | `ExamPrepScreen` |
+| `exam-mock-quiz.js` | `/exam-mock-quiz` | Root Stack push | `headerShown: false` (custom top bar) | `ExamMockQuizScreen` |
+| `exam-results.js` | `/exam-results` | Root Stack push | `headerShown: false` (custom top bar) | `ExamResultsScreen` |
+| `flashcards.js` | `/flashcards` | Root Stack push | `headerShown: false` (custom top bar) | `FlashcardsScreen` |
+| `bedtime-stories.js` | `/bedtime-stories` | Root Stack push | `headerShown: false` (custom top bar) | `BedtimeStoriesScreen` |
+| `story-reader.js` | `/story-reader` | Root Stack push | `headerShown: false` (custom top bar) | `StoryReaderScreen` |
+| `attendance-import.js` | `/attendance-import` | Root Stack push | `headerShown: false` (custom top bar) | `AttendanceImportScreen` |
+| `attendance-tracker.js` | `/attendance-tracker` | Root Stack push | `headerShown: false` (custom top bar) | `AttendanceTrackerScreen` |
+| `form-generator.js` | `/form-generator` | Root Stack push | `headerShown: false` (custom top bar) | `FormGeneratorScreen` |
+| `form-preview.js` | `/form-preview` | Root Stack push | `headerShown: false` (custom top bar) | `FormPreviewScreen` |
+| `profession-tools.js` | `/profession-tools` | Root Stack push | `headerShown: false` (custom top bar) | `ProfessionToolsScreen` |
+| `farmer-companion.js` | `/farmer-companion` | Root Stack push | `headerShown: false` (custom top bar) | `FarmerCompanionScreen` |
+| `elder-medicine.js` | `/elder-medicine` | Root Stack push | `headerShown: false` (custom top bar) | `ElderMedicineScreen` |
+| `shopkeeper-sheet.js` | `/shopkeeper-sheet` | Root Stack push | `headerShown: false` (custom top bar) | `ShopkeeperSheetScreen` |
+
+## M3 Polish & Backend Telemetry Note
+
+- **All 15 M3 routes wired:** Registered in `mobile/app/_layout.js` (`headerShown: false`) and linked from `FeaturesHubScreen.js` (no placeholder toast remaining for M3 routes).
+- **Offline i18n extended (11 locales):** Added `chat.*`, `library.*`, `settings.*`, `compliance.*`, and `tools.*` keys across `en`, `hi`, `bn`, `ta`, `mr`, `te`, `kn`, `es`, `fr`, `ar`, and `sw` (non-English entries marked `// needs native review`), wired into `ChatTopBar.js`, `ModelsScreen.js`, `SettingsScreen.js`, `PrivacyTrustScreen.js`, and `FeaturesHubScreen.js`.
+- **Backend `RedisTelemetryStore`:** `TELEMETRY_BACKEND=redis` is already implemented in `backend/app/config.py` (`resolved_telemetry_redis_url()`) and `backend/app/services/telemetry_store.py` (`RedisTelemetryStore`, bounded rolling-window buckets without timestamps, IDs, or IPs).
 
 ## Swarm Quota Checkpoint — M2 Complete (Board #55)
 

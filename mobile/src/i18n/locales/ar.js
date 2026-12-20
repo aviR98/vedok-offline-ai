@@ -11,6 +11,41 @@ export default {
     library: 'المكتبة', // needs native review
     settings: 'الإعدادات', // needs native review
   },
+  chat: {
+    offlineStatus: 'غير متصل · على هذا الهاتف', // needs native review
+    loadingModel: 'جاري تحميل النموذج', // needs native review
+    selectModel: 'اختر نموذجاً', // needs native review
+    generatingOffline: 'جاري التوليد دون اتصال…', // needs native review
+  },
+  library: {
+    title: 'المكتبة', // needs native review
+    modelsTab: 'النماذج', // needs native review
+    packsTab: 'حزم المعرفة', // needs native review
+    onThisPhone: 'على هذا الهاتف', // needs native review
+    available: 'متاحة', // needs native review
+  },
+  settings: {
+    title: 'الإعدادات', // needs native review
+    appearance: 'المظهر', // needs native review
+    family: 'العائلة', // needs native review
+    privacy: 'الخصوصية', // needs native review
+    storage: 'التخزين', // needs native review
+    languages: 'اللغة', // needs native review
+  },
+  compliance: {
+    legalPrivacyTitle: 'الشؤون القانونية والخصوصية', // needs native review
+    onThisPhone: 'على هذا الهاتف', // needs native review
+    policiesData: 'السياسات والبيانات', // needs native review
+    privacyPolicy: 'سياسة الخصوصية', // needs native review
+    termsOfUse: 'شروط الاستخدام', // needs native review
+    limitsSupport: 'الحدود والدعم', // needs native review
+    modelsLicenses: 'النماذج والتراخيص', // needs native review
+    safetyAccuracy: 'السلامة والدقة', // needs native review
+  },
+  tools: {
+    title: 'الأدوات دون اتصال', // needs native review
+    subtitle: 'كل شيء يعمل على هذا الهاتف', // needs native review
+  },
   languages: {
     title: 'اللغات', // needs native review
     badgeCount: '11 i18n', // needs native review

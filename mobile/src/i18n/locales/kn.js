@@ -11,6 +11,41 @@ export default {
     library: 'ಲೈಬ್ರರಿ', // needs native review
     settings: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು', // needs native review
   },
+  chat: {
+    offlineStatus: 'ಆಫ್‌ಲೈನ್ · ಈ ಫೋನ್‌ನಲ್ಲಿ', // needs native review
+    loadingModel: 'ಮಾಡೆಲ್ ಲೋಡ್ ಆಗುತ್ತಿದೆ', // needs native review
+    selectModel: 'ಮಾಡೆಲ್ ಆಯ್ಕೆಮಾಡಿ', // needs native review
+    generatingOffline: 'ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿ ರಚಿಸಲಾಗುತ್ತಿದೆ…', // needs native review
+  },
+  library: {
+    title: 'ಲೈಬ್ರರಿ', // needs native review
+    modelsTab: 'ಮಾಡೆಲ್‌ಗಳು', // needs native review
+    packsTab: 'ಲೈಫ್ ಪ್ಯಾಕ್‌ಗಳು', // needs native review
+    onThisPhone: 'ಈ ಫೋನ್‌ನಲ್ಲಿ', // needs native review
+    available: 'ಲಭ್ಯವಿದೆ', // needs native review
+  },
+  settings: {
+    title: 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು', // needs native review
+    appearance: 'ನೋಟ', // needs native review
+    family: 'ಕುಟುಂಬ', // needs native review
+    privacy: 'ಗೌಪ್ಯತೆ', // needs native review
+    storage: 'ಸಂಗ್ರಹಣೆ', // needs native review
+    languages: 'ಭಾಷೆ', // needs native review
+  },
+  compliance: {
+    legalPrivacyTitle: 'ಕಾನೂನು ಮತ್ತು ಗೌಪ್ಯತೆ', // needs native review
+    onThisPhone: 'ಈ ಫೋನ್‌ನಲ್ಲಿ', // needs native review
+    policiesData: 'ನೀತಿಗಳು ಮತ್ತು ಡೇಟಾ', // needs native review
+    privacyPolicy: 'ಗೌಪ್ಯತಾ ನೀತಿ', // needs native review
+    termsOfUse: 'ಬಳಕೆಯ ನಿಯಮಗಳು', // needs native review
+    limitsSupport: 'ಮಿತಿಗಳು ಮತ್ತು ಬೆಂಬಲ', // needs native review
+    modelsLicenses: 'ಮಾಡೆಲ್‌ಗಳು ಮತ್ತು ಪರವಾನಗಿಗಳು', // needs native review
+    safetyAccuracy: 'ಸುರಕ್ಷತೆ ಮತ್ತು ನಿಖರತೆ', // needs native review
+  },
+  tools: {
+    title: 'ಆಫ್‌ಲೈನ್ ಪರಿಕರಗಳು', // needs native review
+    subtitle: 'ಎಲ್ಲವೂ ಈ ಫೋನ್‌ನಲ್ಲಿಯೇ ನಡೆಯುತ್ತದೆ', // needs native review
+  },
   languages: {
     title: 'ಭಾಷೆಗಳು', // needs native review
     badgeCount: '11 i18n', // needs native review

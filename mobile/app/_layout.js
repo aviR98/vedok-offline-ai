@@ -237,6 +237,21 @@ function ThemedStack() {
         <Stack.Screen name="tools" options={{ headerShown: false }} />
         <Stack.Screen name="scan-ocr" options={{ headerShown: false }} />
         <Stack.Screen name="voice-input" options={{ headerShown: false }} />
+        <Stack.Screen name="syllabus-tracker" options={{ headerShown: false }} />
+        <Stack.Screen name="exam-prep" options={{ headerShown: false }} />
+        <Stack.Screen name="exam-mock-quiz" options={{ headerShown: false }} />
+        <Stack.Screen name="exam-results" options={{ headerShown: false }} />
+        <Stack.Screen name="flashcards" options={{ headerShown: false }} />
+        <Stack.Screen name="bedtime-stories" options={{ headerShown: false }} />
+        <Stack.Screen name="story-reader" options={{ headerShown: false }} />
+        <Stack.Screen name="attendance-import" options={{ headerShown: false }} />
+        <Stack.Screen name="attendance-tracker" options={{ headerShown: false }} />
+        <Stack.Screen name="form-generator" options={{ headerShown: false }} />
+        <Stack.Screen name="form-preview" options={{ headerShown: false }} />
+        <Stack.Screen name="profession-tools" options={{ headerShown: false }} />
+        <Stack.Screen name="farmer-companion" options={{ headerShown: false }} />
+        <Stack.Screen name="elder-medicine" options={{ headerShown: false }} />
+        <Stack.Screen name="shopkeeper-sheet" options={{ headerShown: false }} />
       </Stack>
     </>
   );

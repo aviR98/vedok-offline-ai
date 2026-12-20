@@ -35,6 +35,7 @@ import { ScreenContainer } from '../components/ScreenContainer';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { StatusToast } from '../components/StatusToast';
 import { useApp } from '../context/AppContext';
+import { useTranslation } from '../i18n';
 import { getModelSourceLabel } from '../services/ByomService';
 import {
   fetchSignedManifestWithStatus,
@@ -51,11 +52,6 @@ import { evaluateRamGuard } from '../utils/deviceGuard';
 import { formatBytes, formatDurationMs, formatMb, formatTokPerSec } from '../utils/formatters';
 import { triggerHaptic } from '../utils/haptics';
 import { createModelsStyles } from './ModelsScreen.styles';
-
-const SEGMENT_OPTIONS = [
-  { value: 'models', label: 'Models' },
-  { value: 'packs', label: 'Life Packs' },
-];
 
 const GUARD_META = {
   allow: { icon: CircleCheck, label: 'Fits well', textStyle: 'guardTextAllow' },
@@ -92,6 +88,7 @@ function resolveModelSourceLabel(model) {
 
 export function ModelsScreen() {
   const router = useRouter();
+  const { t } = useTranslation();
   const {
     deviceRamMb,
     installedModels,
@@ -104,6 +101,14 @@ export function ModelsScreen() {
   const theme = useTheme();
   const styles = useMemo(() => createModelsStyles(theme), [theme]);
   const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+
+  const segmentOptions = useMemo(
+    () => [
+      { value: 'models', label: t('library.modelsTab') },
+      { value: 'packs', label: t('library.packsTab') },
+    ],
+    [t],
+  );
 
   const [activeSegment, setActiveSegment] = useState('models');
   const [manifestState, setManifestState] = useState(() => getCachedManifestWithStatus());
@@ -333,7 +338,7 @@ export function ModelsScreen() {
         >
           <View style={styles.headerRow}>
             <Text accessibilityRole="header" testID="library-title" style={styles.largeTitle}>
-              Library
+              {t('library.title')}
             </Text>
             <View style={styles.headerIcons}>
               <Pressable
@@ -369,7 +374,7 @@ export function ModelsScreen() {
             <SegmentedControl
               testID="library-segment-control"
               accessibilityLabel="Library sections"
-              options={SEGMENT_OPTIONS}
+              options={segmentOptions}
               value={activeSegment}
               onChange={setActiveSegment}
             />
@@ -395,7 +400,7 @@ export function ModelsScreen() {
 
           {activeSegment === 'models' ? (
             <View style={styles.sectionsStack}>
-              <GroupedList label="On this phone" testID="models-installed-group">
+              <GroupedList label={t('library.onThisPhone')} testID="models-installed-group">
                 {installedModelsView.length === 0 ? (
                   <ListRow
                     icon={Cpu}
@@ -482,7 +487,7 @@ export function ModelsScreen() {
               </GroupedList>
 
               <GroupedList
-                label="Available"
+                label={t('library.available')}
                 footer={verifiedFooter}
                 testID="models-available-group"
               >
@@ -619,7 +624,11 @@ export function ModelsScreen() {
             </View>
           ) : (
             <View style={styles.sectionsStack}>
-              <GroupedList label="Life Packs" footer={verifiedFooter} testID="packs-group">
+              <GroupedList
+                label={t('library.packsTab')}
+                footer={verifiedFooter}
+                testID="packs-group"
+              >
                 {packsList.length === 0 ? (
                   <ListRow
                     icon={BookOpen}
@@ -820,7 +829,7 @@ export function ModelsScreen() {
             <View style={styles.sheetFooterRow}>
               <AppButton
                 testID="delete-artifact-cancel"
-                title="Cancel"
+                title={t('common.cancel')}
                 variant="secondary"
                 disabled={deleting}
                 onPress={() => setPendingDelete(null)}
