@@ -4,9 +4,78 @@ import { getPrefsStorage, PREF_KEYS } from '../storage/mmkv';
 import { verifySignedEnvelope } from '../utils/cryptoVerify';
 
 export const CATALOG_TIMEOUT_MS = 10_000;
+export const CATALOG_CACHE_TTL_MS = 5 * 60 * 1000; // Matches backend Cache-Control: max-age=300
+const MAX_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 function metaKeyFor(cacheKey) {
   return `${cacheKey}_fetched_at`;
+}
+
+function etagKeyFor(cacheKey) {
+  return `${cacheKey}_etag`;
+}
+
+function ttlKeyFor(cacheKey) {
+  return `${cacheKey}_ttl_ms`;
+}
+
+export function parseCacheControlMaxAgeMs(headerValue, fallbackMs = CATALOG_CACHE_TTL_MS) {
+  if (typeof headerValue !== 'string' || headerValue.trim().length === 0) {
+    return fallbackMs;
+  }
+  if (/\bno-store\b/i.test(headerValue)) {
+    return 0;
+  }
+  const match = headerValue.match(/(?:^|,)\s*max-age\s*=\s*(\d+)/i);
+  if (!match) {
+    return fallbackMs;
+  }
+  const seconds = Number.parseInt(match[1], 10);
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return fallbackMs;
+  }
+  return Math.min(seconds * 1000, MAX_CACHE_TTL_MS);
+}
+
+function readCacheMetaString(key, storage = null) {
+  try {
+    const store = storage || getPrefsStorage();
+    const raw = store?.getString?.(key);
+    return typeof raw === 'string' && raw.length > 0 ? raw : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCacheMetaString(key, value, storage = null) {
+  try {
+    const store = storage || getPrefsStorage();
+    if (typeof value === 'string' && value.length > 0) {
+      store?.set?.(key, value);
+    } else {
+      store?.remove?.(key);
+    }
+  } catch {
+    // Non-fatal metadata write failure.
+  }
+}
+
+function readCacheTtlMs(cacheKey, storage = null) {
+  const raw = readCacheMetaString(ttlKeyFor(cacheKey), storage);
+  if (!raw) return CATALOG_CACHE_TTL_MS;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed >= 0
+    ? Math.min(parsed, MAX_CACHE_TTL_MS)
+    : CATALOG_CACHE_TTL_MS;
+}
+
+function readHeader(response, name) {
+  const headers = response?.headers;
+  if (!headers) return null;
+  if (typeof headers.get === 'function') {
+    return headers.get(name) || headers.get(name.toLowerCase()) || null;
+  }
+  return null;
 }
 
 export function normalizeCatalogEnvelope(envelope, kind = 'manifest') {
@@ -123,7 +192,7 @@ export function classifyCachedEnvelope(
 
 async function fetchWithTimeout(
   url,
-  { fetchFn = global.fetch, timeoutMs = CATALOG_TIMEOUT_MS } = {},
+  { fetchFn = global.fetch, timeoutMs = CATALOG_TIMEOUT_MS, headers = {} } = {},
 ) {
   const hasAbort = typeof AbortController === 'function';
   const controller = hasAbort ? new AbortController() : null;
@@ -134,7 +203,7 @@ async function fetchWithTimeout(
     }
     const response = await fetchFn(url, {
       method: 'GET',
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', ...headers },
       ...(controller ? { signal: controller.signal } : {}),
     });
     return response;
@@ -153,7 +222,7 @@ async function fetchWithTimeout(
 async function fetchVerifiedEnvelopeWithStatus(
   url,
   cacheKey,
-  kind,
+  _kind,
   {
     fetchFn = global.fetch,
     timeoutMs = CATALOG_TIMEOUT_MS,
@@ -162,16 +231,83 @@ async function fetchVerifiedEnvelopeWithStatus(
     storage = null,
     getCacheFn = readCachedEnvelopeFile,
     setCacheFn = writeCachedEnvelopeFile,
+    forceRefresh = false,
   } = {},
 ) {
+  const nowMs = nowFn();
+  const cached = getCacheFn(cacheKey);
+  const fetchedAt = readFetchedAt(cacheKey, storage);
+  const cachedTtlMs = readCacheTtlMs(cacheKey, storage);
+  const cachedEtag = readCacheMetaString(etagKeyFor(cacheKey), storage);
+
+  // Serve verified cache inside its Cache-Control max-age window without hitting the network.
+  if (
+    !forceRefresh &&
+    cached &&
+    fetchedAt !== null &&
+    cachedTtlMs > 0 &&
+    nowMs >= fetchedAt &&
+    nowMs - fetchedAt < cachedTtlMs
+  ) {
+    const freshCheck = classifyCachedEnvelope(cached, {
+      verifyFn,
+      now: new Date(nowMs),
+      fetchedAt,
+    });
+    if (freshCheck.status === 'fresh') {
+      return { ...freshCheck, fromCache: true };
+    }
+  }
+
+  const requestHeaders = {};
+  if (cached && cachedEtag) {
+    requestHeaders['If-None-Match'] = cachedEtag;
+  }
+
   try {
-    const response = await fetchWithTimeout(url, { fetchFn, timeoutMs });
+    const response = await fetchWithTimeout(url, {
+      fetchFn,
+      timeoutMs,
+      headers: requestHeaders,
+    });
+
+    if (response.status === 304) {
+      if (!cached) {
+        throw new Error('Catalog returned 304 Not Modified without local cache.');
+      }
+      const revalidatedMs = nowFn();
+      const verified = classifyCachedEnvelope(cached, {
+        verifyFn,
+        now: new Date(revalidatedMs),
+        fetchedAt: revalidatedMs,
+      });
+      if (verified.status !== 'fresh') {
+        return {
+          envelope: null,
+          status: 'invalid_sig',
+          fetchedAt: null,
+          reason: verified.reason || 'Cached catalog failed verification on 304.',
+        };
+      }
+      const cacheControl = readHeader(response, 'cache-control');
+      const nextTtlMs = cacheControl
+        ? parseCacheControlMaxAgeMs(cacheControl, cachedTtlMs)
+        : cachedTtlMs;
+      writeFetchedAt(cacheKey, revalidatedMs, storage);
+      writeCacheMetaString(ttlKeyFor(cacheKey), String(nextTtlMs), storage);
+      const nextEtag = readHeader(response, 'etag');
+      if (nextEtag) {
+        writeCacheMetaString(etagKeyFor(cacheKey), nextEtag, storage);
+      }
+      return { ...verified, fromCache: true, notModified: true };
+    }
+
     if (!response.ok) {
       throw new Error(`Catalog fetch failed (${response.status}).`);
     }
     const rawEnvelope = await response.json();
-    const nowMs = nowFn();
-    const check = verifyFn(rawEnvelope, { now: new Date(nowMs) });
+    const checkedMs = nowFn();
+    const check = verifyFn(rawEnvelope, { now: new Date(checkedMs) });
     if (!check.valid) {
       return {
         envelope: null,
@@ -181,28 +317,34 @@ async function fetchVerifiedEnvelopeWithStatus(
       };
     }
     setCacheFn(cacheKey, rawEnvelope);
-    writeFetchedAt(cacheKey, nowMs, storage);
+    writeFetchedAt(cacheKey, checkedMs, storage);
+    const nextEtag = readHeader(response, 'etag');
+    writeCacheMetaString(etagKeyFor(cacheKey), nextEtag, storage);
+    const nextTtlMs = parseCacheControlMaxAgeMs(
+      readHeader(response, 'cache-control'),
+      CATALOG_CACHE_TTL_MS,
+    );
+    writeCacheMetaString(ttlKeyFor(cacheKey), String(nextTtlMs), storage);
     return {
       envelope: rawEnvelope,
       status: 'fresh',
-      fetchedAt: nowMs,
+      fetchedAt: checkedMs,
       reason: null,
+      fromCache: false,
     };
   } catch (err) {
-    const cached = getCacheFn(cacheKey);
-    const fetchedAt = readFetchedAt(cacheKey, storage);
     if (cached) {
       const fallback = classifyCachedEnvelope(cached, {
         verifyFn,
         now: new Date(nowFn()),
         fetchedAt,
-        kind,
       });
       if (fallback.status === 'fresh' || fallback.status === 'stale_offline') {
         return {
           ...fallback,
           status: 'stale_offline',
           reason: err?.message || fallback.reason || 'Offline: showing cached catalog.',
+          fromCache: true,
         };
       }
       return fallback;

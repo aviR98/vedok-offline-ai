@@ -137,7 +137,13 @@ export function ModelsScreen() {
   const packsEnvelope = packsState?.envelope || null;
   const isStaleCatalog =
     manifestState?.status === 'stale_offline' || packsState?.status === 'stale_offline';
-  const staleAgeLabel = formatCatalogAge(manifestState?.fetchedAt || packsState?.fetchedAt);
+  const staleAgeLabel = formatCatalogAge(
+    manifestState?.status === 'stale_offline'
+      ? manifestState?.fetchedAt
+      : packsState?.status === 'stale_offline'
+        ? packsState?.fetchedAt
+        : manifestState?.fetchedAt || packsState?.fetchedAt,
+  );
 
   useEffect(() => {
     let active = true;
@@ -197,16 +203,14 @@ export function ModelsScreen() {
     triggerHaptic('light');
     try {
       const [m, p] = await Promise.all([
-        fetchSignedManifestWithStatus(),
-        fetchSignedPacksWithStatus(),
+        fetchSignedManifestWithStatus({ forceRefresh: true }),
+        fetchSignedPacksWithStatus({ forceRefresh: true }),
       ]);
       setManifestState(m);
       setPacksState(p);
       if (m.status === 'stale_offline' || p.status === 'stale_offline') {
-        showToast(
-          `Offline · showing verified cache (${formatCatalogAge(m.fetchedAt)}).`,
-          'warning',
-        );
+        const staleAt = m.status === 'stale_offline' ? m.fetchedAt : p.fetchedAt;
+        showToast(`Offline · showing verified cache (${formatCatalogAge(staleAt)}).`, 'warning');
       } else {
         showToast('Signed catalogs verified.', 'success');
       }

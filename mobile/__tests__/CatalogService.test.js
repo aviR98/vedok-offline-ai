@@ -148,6 +148,78 @@ describe('CatalogService', () => {
     expect(verifySignedEnvelope(packsRes.envelope, { now: new Date(nowMs) }).valid).toBe(true);
   });
 
+  it('serves verified cache inside TTL, sends If-None-Match, and re-verifies on 304', async () => {
+    const cache = new Map();
+    const baseMs = Date.parse('2026-12-20T06:00:00Z');
+    const fetchFn = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Map([
+        ['etag', '"abc123"'],
+        ['cache-control', 'public, max-age=300'],
+      ]),
+      json: async () => manifestJson,
+    }));
+
+    const first = await fetchSignedManifestWithStatus({
+      fetchFn,
+      nowFn: () => baseMs,
+      storage,
+      getCacheFn: (k) => cache.get(k) || null,
+      setCacheFn: (k, v) => cache.set(k, v),
+    });
+    expect(first.status).toBe('fresh');
+    expect(first.fromCache).toBe(false);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+
+    // Within 300s TTL: returns cached envelope without a network call.
+    const second = await fetchSignedManifestWithStatus({
+      fetchFn,
+      nowFn: () => baseMs + 120_000,
+      storage,
+      getCacheFn: (k) => cache.get(k) || null,
+      setCacheFn: (k, v) => cache.set(k, v),
+    });
+    expect(second.status).toBe('fresh');
+    expect(second.fromCache).toBe(true);
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+
+    // After TTL expires: sends If-None-Match and accepts 304 after re-verifying signature.
+    fetchFn.mockResolvedValueOnce({
+      ok: false,
+      status: 304,
+      headers: new Map([['cache-control', 'public, max-age=300']]),
+    });
+    const third = await fetchSignedManifestWithStatus({
+      fetchFn,
+      nowFn: () => baseMs + 301_000,
+      storage,
+      getCacheFn: (k) => cache.get(k) || null,
+      setCacheFn: (k, v) => cache.set(k, v),
+    });
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+    expect(fetchFn.mock.calls[1][1].headers['If-None-Match']).toBe('"abc123"');
+    expect(third.status).toBe('fresh');
+    expect(third.notModified).toBe(true);
+    expect(third.fromCache).toBe(true);
+
+    // Fail-closed: if cached envelope is tampered, 304 must reject it.
+    cache.set('cached_manifest_json', {
+      ...manifestJson,
+      payload: { ...manifestJson.payload, manifest_version: '9.9.9' },
+    });
+    fetchFn.mockResolvedValueOnce({ ok: false, status: 304, headers: new Map() });
+    const tampered304 = await fetchSignedManifestWithStatus({
+      fetchFn,
+      nowFn: () => baseMs + 700_000,
+      storage,
+      getCacheFn: (k) => cache.get(k) || null,
+      setCacheFn: (k, v) => cache.set(k, v),
+    });
+    expect(tampered304.status).toBe('invalid_sig');
+    expect(tampered304.envelope).toBeNull();
+  });
+
   it('formats catalog age labels clearly', () => {
     const base = 1_000_000_000;
     expect(formatCatalogAge(base, base + 20_000)).toBe('just now');
