@@ -50,3 +50,6 @@ ed25519_*
 .DS_Store
 .vscode/
 .idea/
+
+# Vercel
+.vercel/
