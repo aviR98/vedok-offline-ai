@@ -6,13 +6,16 @@ import * as LegacyFS from 'expo-file-system/legacy';
 import { useRouter } from 'expo-router';
 import { Gauge, Square } from 'lucide-react-native';
 
+import { AppButton } from '../components/AppButton';
+import { GroupedList } from '../components/GroupedList';
+import { Icon } from '../components/Icon';
+import { ListRow } from '../components/ListRow';
+import { ScreenContainer } from '../components/ScreenContainer';
 import { useApp } from '../context/AppContext';
 import { inferenceService } from '../services/InferenceService';
 import { useTheme } from '../theme/ThemeProvider';
 import { formatBytes, formatMb } from '../utils/formatters';
 import { triggerHaptic } from '../utils/haptics';
-import { AppButton } from '../components/AppButton';
-import { ScreenContainer } from '../components/ScreenContainer';
 import { createDeviceHealthStyles } from './DeviceHealthScreen.styles';
 
 const BENCH_PROMPT =
@@ -24,6 +27,8 @@ export function DeviceHealthScreen() {
   const { deviceRamMb, activeModel, diagnostics, refreshDiagnostics } = useApp();
   const theme = useTheme();
   const styles = useMemo(() => createDeviceHealthStyles(theme), [theme]);
+  const onPrimaryColor = theme.colors.onPrimary || theme.colors.textInverse;
+  const onDangerColor = theme.colors.onDanger || theme.colors.textInverse;
 
   const [freeDiskBytes, setFreeDiskBytes] = useState(null);
   const [running, setRunning] = useState(false);
@@ -95,51 +100,49 @@ export function DeviceHealthScreen() {
   }, [activeModel, refreshDiagnostics, router]);
 
   return (
-    <ScreenContainer padded>
+    <ScreenContainer>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Text style={styles.headline}>Device Health & Speed</Text>
-        <Text style={styles.subtitle}>
-          Check hardware headroom and run a local 30-second inference speed test without leaving
-          your phone.
-        </Text>
-
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Hardware Snapshot</Text>
-          <View style={styles.metricRow}>
-            <Text style={styles.metricLabel}>Detected RAM</Text>
-            <Text testID="health-ram" style={styles.metricValue}>
-              {formatMb(deviceRamMb)}
-            </Text>
-          </View>
-          <View style={styles.metricRow}>
-            <Text style={styles.metricLabel}>Free Storage</Text>
-            <Text testID="health-disk" style={styles.metricValue}>
-              {freeDiskBytes !== null ? formatBytes(freeDiskBytes) : 'Unknown'}
-            </Text>
-          </View>
-          <View style={styles.metricRow}>
-            <Text style={styles.metricLabel}>Platform</Text>
-            <Text style={styles.metricValue}>
-              {Platform.OS} {String(Platform.Version || '')}
-            </Text>
-          </View>
-          <View style={styles.metricRow}>
-            <Text style={styles.metricLabel}>Device Model</Text>
-            <Text style={styles.metricValue}>{Device.modelName || 'Local Device'}</Text>
-          </View>
-          <View style={styles.metricRow}>
-            <Text style={styles.metricLabel}>Active Model</Text>
-            <Text style={styles.metricValue}>{activeModel?.name || 'None loaded'}</Text>
-          </View>
-          <View style={styles.metricRow}>
-            <Text style={styles.metricLabel}>Context Window</Text>
-            <Text style={styles.metricValue}>{diagnostics?.contextLength || '—'}</Text>
-          </View>
-          <Text style={styles.caption}>
-            Thermal tip: if replies slow down or the phone warms up, switch to a smaller model or
-            lower context to 2048 tokens. Live OS thermal state is unavailable in JS-only mode.
+        <View style={styles.header}>
+          <Text style={styles.headline}>Device Health & Speed</Text>
+          <Text style={styles.subtitle}>
+            Check hardware headroom and run a local 30-second inference speed test without leaving
+            your phone.
           </Text>
         </View>
+
+        <GroupedList
+          label="Hardware snapshot"
+          footer="Thermal tip: if replies slow down or the phone warms up, switch to a smaller model or lower context to 2048 tokens. Live OS thermal state is unavailable in JS-only mode."
+        >
+          <ListRow
+            title="Detected RAM"
+            value={
+              <Text testID="health-ram" style={styles.metricValue}>
+                {formatMb(deviceRamMb)}
+              </Text>
+            }
+          />
+          <ListRow
+            title="Free Storage"
+            value={
+              <Text testID="health-disk" style={styles.metricValue}>
+                {freeDiskBytes !== null ? formatBytes(freeDiskBytes) : 'Unknown'}
+              </Text>
+            }
+          />
+          <ListRow
+            title="Platform"
+            value={`${Platform.OS} ${String(Platform.Version || '')}`.trim()}
+            valueMono
+          />
+          <ListRow title="Device Model" value={Device.modelName || 'Local Device'} />
+          <ListRow title="Active Model" value={activeModel?.name || 'None loaded'} />
+          <ListRow
+            title="Context Window"
+            value={String(diagnostics?.contextLength || '—')}
+            valueMono
+          />
+        </GroupedList>
 
         <View style={styles.card}>
           <Text style={styles.cardTitle}>30s Local Speed Test</Text>
@@ -152,8 +155,8 @@ export function DeviceHealthScreen() {
               <Text style={styles.resultTitle}>
                 {result.canceled ? 'Test Stopped Early' : 'Speed Test Complete'}
               </Text>
-              <Text style={styles.metricValue}>Speed: {result.tokensPerSec} tok/s</Text>
-              <Text style={styles.metricValue}>First token: {result.ttftMs} ms</Text>
+              <Text style={styles.resultMetric}>Speed: {result.tokensPerSec} tok/s</Text>
+              <Text style={styles.resultMetric}>First token: {result.ttftMs} ms</Text>
               <Text style={styles.caption}>Duration: {result.elapsedSec}s</Text>
             </View>
           ) : null}
@@ -163,14 +166,14 @@ export function DeviceHealthScreen() {
               testID="health-bench-stop-btn"
               title="Stop Speed Test"
               variant="danger"
-              icon={<Square size={16} color={theme.colors.textInverse} />}
+              icon={<Icon icon={Square} size="sm" color={onDangerColor} />}
               onPress={handleStop}
             />
           ) : (
             <AppButton
               testID="health-bench-run-btn"
               title={activeModel ? 'Run 30s Speed Test' : 'Install a Model First'}
-              icon={<Gauge size={18} color={theme.colors.textInverse} />}
+              icon={<Icon icon={Gauge} size="md" color={onPrimaryColor} />}
               onPress={handleRunTest}
             />
           )}

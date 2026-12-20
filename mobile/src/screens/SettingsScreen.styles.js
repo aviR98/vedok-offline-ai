@@ -1,65 +1,68 @@
 import { StyleSheet } from 'react-native';
 
-export const createSettingsStyles = (theme) =>
-  StyleSheet.create({
+export const createSettingsStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+
+  return StyleSheet.create({
     scrollContent: {
-      gap: theme.spacing.lg,
-      paddingBottom: theme.spacing.xxl,
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.section,
+      gap: theme.spacing.section,
     },
-    headline: {
+    header: {
+      paddingTop: theme.spacing.sm,
+    },
+    largeTitle: {
+      ...theme.typography.largeTitle,
+      color: theme.colors.text,
+    },
+    themeBlock: {
+      paddingHorizontal: theme.spacing.base,
+      paddingVertical: theme.spacing.md,
+      gap: theme.spacing.md,
+      backgroundColor: theme.colors.surface,
+    },
+    themeHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.md,
+    },
+    themeTitle: {
       ...theme.typography.headline,
       color: theme.colors.text,
     },
-    section: {
-      width: '100%',
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.md,
-      gap: theme.spacing.sm,
-    },
-    sectionTitle: {
-      ...theme.typography.subtitle,
-      color: theme.colors.text,
-    },
-    warningText: {
-      ...theme.typography.caption,
-      color: theme.colors.warning,
-    },
-    row: {
-      flexDirection: 'row',
-      gap: theme.spacing.sm,
-    },
-    flex: {
-      flex: 1,
-    },
-    toggleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.md,
-      gap: theme.spacing.md,
-    },
-    toggleText: {
-      flex: 1,
+    footerStack: {
       gap: theme.spacing.xs,
     },
-    caption: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+    footerText: {
+      ...theme.typography.footnote,
+      color: mutedColor,
+    },
+    warningText: {
+      ...theme.typography.footnote,
+      color: theme.colors.warning,
     },
     versionBox: {
+      minHeight: theme.minTouchTarget,
       alignItems: 'center',
-      padding: theme.spacing.md,
+      justifyContent: 'center',
     },
     versionText: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+      ...theme.typography.footnote,
+      color: mutedColor,
       textAlign: 'center',
     },
+    confirmBody: {
+      ...theme.typography.callout,
+      color: mutedColor,
+    },
+    confirmActions: {
+      flexDirection: 'row',
+      gap: theme.spacing.sm,
+    },
+    confirmBtn: {
+      flex: 1,
+    },
   });
+};

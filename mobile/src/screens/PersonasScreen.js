@@ -1,14 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, ScrollView, Text, TextInput, View } from 'react-native';
-import { CheckCircle2, Plus, Trash2 } from 'lucide-react-native';
+import { CircleCheck, Plus, Trash2 } from 'lucide-react-native';
 
+import { AppButton } from '../components/AppButton';
+import { AppSheet } from '../components/AppSheet';
+import { Icon } from '../components/Icon';
+import { ScreenContainer } from '../components/ScreenContainer';
 import { useApp } from '../context/AppContext';
 import { deletePersona, listPersonas, upsertPersona } from '../storage/sqlite';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
-import { AppButton } from '../components/AppButton';
-import { AppSheet } from '../components/AppSheet';
-import { ScreenContainer } from '../components/ScreenContainer';
 import { createPersonasStyles } from './PersonasScreen.styles';
 
 function makePersonaId() {
@@ -19,6 +20,9 @@ export function PersonasScreen() {
   const { activePersonaId, updateActivePersonaId } = useApp();
   const theme = useTheme();
   const styles = useMemo(() => createPersonasStyles(theme), [theme]);
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const onPrimaryColor = theme.colors.onPrimary || theme.colors.textInverse;
+  const onDangerColor = theme.colors.onDanger || theme.colors.textInverse;
 
   const [personas, setPersonas] = useState([]);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -94,18 +98,20 @@ export function PersonasScreen() {
   };
 
   return (
-    <ScreenContainer padded>
+    <ScreenContainer>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
-        <Text style={styles.headline}>Personas & Projects</Text>
-        <Text style={styles.subtitle}>
-          Save custom offline system instructions for study coaches, writing helpers, or field
-          checklists.
-        </Text>
+        <View style={styles.header}>
+          <Text style={styles.headline}>Personas & Projects</Text>
+          <Text style={styles.subtitle}>
+            Save custom offline system instructions for study coaches, writing helpers, or field
+            checklists.
+          </Text>
+        </View>
 
         <AppButton
           testID="personas-new-btn"
           title="New Custom Persona"
-          icon={<Plus size={18} color={theme.colors.textInverse} />}
+          icon={<Icon icon={Plus} size="md" color={onPrimaryColor} />}
           onPress={openNew}
         />
 
@@ -142,7 +148,7 @@ export function PersonasScreen() {
             >
               <View style={styles.rowBetween}>
                 <Text style={styles.cardTitle}>{p.name}</Text>
-                {active ? <CheckCircle2 size={20} color={theme.colors.primary} /> : null}
+                {active ? <Icon icon={CircleCheck} size="md" color={theme.colors.primary} /> : null}
               </View>
               {p.description ? <Text style={styles.body}>{p.description}</Text> : null}
               {p.system_prompt ? (
@@ -171,7 +177,7 @@ export function PersonasScreen() {
                   <AppButton
                     title="Delete"
                     variant="danger"
-                    icon={<Trash2 size={16} color={theme.colors.textInverse} />}
+                    icon={<Icon icon={Trash2} size="sm" color={onDangerColor} />}
                     onPress={() => handleDelete(p)}
                   />
                 ) : null}
@@ -196,7 +202,7 @@ export function PersonasScreen() {
             value={editing.name}
             onChangeText={(v) => setEditing((prev) => ({ ...prev, name: v }))}
             placeholder="e.g. Concise Engineer"
-            placeholderTextColor={theme.colors.textSecondary}
+            placeholderTextColor={mutedColor}
             style={styles.input}
           />
           <Text style={styles.label}>Short description</Text>
@@ -204,7 +210,7 @@ export function PersonasScreen() {
             value={editing.description}
             onChangeText={(v) => setEditing((prev) => ({ ...prev, description: v }))}
             placeholder="Optional note"
-            placeholderTextColor={theme.colors.textSecondary}
+            placeholderTextColor={mutedColor}
             style={styles.input}
           />
           <Text style={styles.label}>System instructions</Text>
@@ -214,7 +220,7 @@ export function PersonasScreen() {
             onChangeText={(v) => setEditing((prev) => ({ ...prev, systemPrompt: v }))}
             multiline
             placeholder="Describe tone, format, and rules…"
-            placeholderTextColor={theme.colors.textSecondary}
+            placeholderTextColor={mutedColor}
             style={[styles.input, styles.inputTall]}
           />
         </View>

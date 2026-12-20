@@ -2,6 +2,9 @@ import React, { useMemo, useState } from 'react';
 import { Alert, ScrollView, Text, TextInput, View } from 'react-native';
 import { Download, Lock, Upload } from 'lucide-react-native';
 
+import { AppButton } from '../components/AppButton';
+import { Icon } from '../components/Icon';
+import { ScreenContainer } from '../components/ScreenContainer';
 import { useApp } from '../context/AppContext';
 import {
   exportLocalBackup,
@@ -10,14 +13,14 @@ import {
 } from '../services/BackupService';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
-import { AppButton } from '../components/AppButton';
-import { ScreenContainer } from '../components/ScreenContainer';
 import { createBackupStyles } from './BackupScreen.styles';
 
 export function BackupScreen() {
   const { lastBackupAt, refreshLastBackupAt } = useApp();
   const theme = useTheme();
   const styles = useMemo(() => createBackupStyles(theme), [theme]);
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const onPrimaryColor = theme.colors.onPrimary || theme.colors.textInverse;
 
   const [passphrase, setPassphrase] = useState('');
   const [restorePass, setRestorePass] = useState('');
@@ -88,13 +91,15 @@ export function BackupScreen() {
   };
 
   return (
-    <ScreenContainer padded>
+    <ScreenContainer>
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-        <Text style={styles.headline}>Export & Backup</Text>
-        <Text style={styles.subtitle}>
-          Save chats, custom personas, and saved memories locally or to your own encrypted file.
-          Model weights are not included.
-        </Text>
+        <View style={styles.header}>
+          <Text style={styles.headline}>Export & Backup</Text>
+          <Text style={styles.subtitle}>
+            Save chats, custom personas, and saved memories locally or to your own encrypted file.
+            Model weights are not included.
+          </Text>
+        </View>
 
         {lastBackupAt ? (
           <Text style={styles.caption}>Last export: {new Date(lastBackupAt).toLocaleString()}</Text>
@@ -117,7 +122,7 @@ export function BackupScreen() {
             onChangeText={setPassphrase}
             secureTextEntry
             placeholder="Passphrase (min 6 chars)"
-            placeholderTextColor={theme.colors.textSecondary}
+            placeholderTextColor={mutedColor}
             style={styles.input}
           />
           <AppButton
@@ -125,7 +130,7 @@ export function BackupScreen() {
             title="Export Encrypted Backup"
             loading={busy}
             disabled={busy || passphrase.length < 6}
-            icon={<Lock size={18} color={theme.colors.textInverse} />}
+            icon={<Icon icon={Lock} size="md" color={onPrimaryColor} />}
             onPress={() => handleExport(true)}
           />
           <AppButton
@@ -133,7 +138,7 @@ export function BackupScreen() {
             title="Export Plain JSON"
             variant="secondary"
             disabled={busy}
-            icon={<Download size={18} color={theme.colors.text} />}
+            icon={<Icon icon={Download} size="md" color={theme.colors.text} />}
             onPress={() => handleExport(false)}
           />
         </View>
@@ -145,7 +150,7 @@ export function BackupScreen() {
             title="Choose Backup File"
             variant="secondary"
             disabled={busy}
-            icon={<Upload size={18} color={theme.colors.text} />}
+            icon={<Icon icon={Upload} size="md" color={theme.colors.text} />}
             onPress={handlePickRestore}
           />
           {pendingRestore ? (
@@ -161,7 +166,7 @@ export function BackupScreen() {
                   onChangeText={setRestorePass}
                   secureTextEntry
                   placeholder="Enter backup passphrase"
-                  placeholderTextColor={theme.colors.textSecondary}
+                  placeholderTextColor={mutedColor}
                   style={styles.input}
                 />
               ) : null}

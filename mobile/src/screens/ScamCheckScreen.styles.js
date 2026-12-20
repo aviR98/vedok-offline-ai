@@ -1,18 +1,26 @@
 import { StyleSheet } from 'react-native';
 
-export const createScamCheckStyles = (theme) =>
-  StyleSheet.create({
+export const createScamCheckStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const controlBorderColor = theme.colors.controlBorder || theme.colors.borderStrong;
+
+  return StyleSheet.create({
     scrollContent: {
-      gap: theme.spacing.md,
-      paddingBottom: theme.spacing.xxl,
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.section,
+      gap: theme.spacing.lg,
+    },
+    header: {
+      gap: theme.spacing.xs,
     },
     headline: {
-      ...theme.typography.headline,
+      ...theme.typography.title,
       color: theme.colors.text,
     },
     subtitle: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+      ...theme.typography.callout,
+      color: mutedColor,
     },
     input: {
       minHeight: 140,
@@ -20,15 +28,15 @@ export const createScamCheckStyles = (theme) =>
       ...theme.typography.body,
       color: theme.colors.text,
       backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.borderStrong,
+      borderColor: controlBorderColor,
       borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.md,
-      padding: theme.spacing.md,
+      borderRadius: theme.radii.default,
+      padding: theme.spacing.base,
     },
     resultCard: {
-      borderRadius: theme.radii.lg,
-      borderWidth: theme.metrics.borderWidth.emphasis,
-      padding: theme.spacing.md,
+      borderRadius: theme.radii.default,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      padding: theme.spacing.base,
       gap: theme.spacing.sm,
     },
     resultHigh: {
@@ -40,22 +48,23 @@ export const createScamCheckStyles = (theme) =>
       borderColor: theme.colors.warning,
     },
     resultLow: {
-      backgroundColor: theme.colors.successSoft,
-      borderColor: theme.colors.success,
+      backgroundColor: theme.colors.primarySoft,
+      borderColor: theme.colors.primary,
     },
     resultTitle: {
-      ...theme.typography.subtitle,
+      ...theme.typography.headline,
       color: theme.colors.text,
     },
     scoreText: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+      ...theme.typography.mono,
+      color: mutedColor,
     },
     reasonText: {
-      ...theme.typography.bodySmall,
+      ...theme.typography.callout,
       color: theme.colors.text,
     },
     actions: {
       gap: theme.spacing.sm,
     },
   });
+};

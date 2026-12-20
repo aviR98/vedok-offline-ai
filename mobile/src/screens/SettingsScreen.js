@@ -1,29 +1,58 @@
-import React, { useMemo, useState } from 'react';
-import { Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import {
-  Archive,
-  Brain,
+  Activity,
+  FileText,
   Gauge,
   HardDrive,
   Info,
-  ShieldAlert,
-  ShieldCheck,
-  Sparkles,
-  Type,
+  KeyRound,
+  Languages,
+  LifeBuoy,
+  Lock,
+  MessageCircleHeart,
+  SunMoon,
+  Trash2,
+  TriangleAlert,
+  Users,
 } from 'lucide-react-native';
 
-import { useApp } from '../context/AppContext';
-import { useTheme } from '../theme/ThemeProvider';
-import { ScreenContainer } from '../components/ScreenContainer';
 import { AppButton } from '../components/AppButton';
+import { AppSheet } from '../components/AppSheet';
+import { GroupedList } from '../components/GroupedList';
+import { Icon } from '../components/Icon';
+import { ListRow } from '../components/ListRow';
 import { PinModal } from '../components/PinModal';
+import { ProfileSwitcherSheet } from '../components/ProfileSwitcherSheet';
+import { ScreenContainer } from '../components/ScreenContainer';
+import { SegmentedControl } from '../components/SegmentedControl';
+import { StatusToast } from '../components/StatusToast';
+import { useApp } from '../context/AppContext';
+import { useTranslation } from '../i18n';
 import { clearAllThreads } from '../storage/sqlite';
+import { useTheme } from '../theme/ThemeProvider';
+import { formatBytes } from '../utils/formatters';
 import { triggerHaptic } from '../utils/haptics';
 import { clearKidPin, getPinStatus, setKidPin, verifyKidPin } from '../utils/securePin';
 import { createSettingsStyles } from './SettingsScreen.styles';
 
 const APP_VERSION = '1.0.0';
+
+const THEME_OPTIONS = Object.freeze([
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+]);
+
+const CLOSED_PIN_MODAL = Object.freeze({
+  visible: false,
+  mode: 'setup',
+  purpose: 'set_pin',
+  title: '',
+  subtitle: '',
+  lockoutMs: 0,
+});
 
 export function SettingsScreen() {
   const router = useRouter();
@@ -33,32 +62,42 @@ export function SettingsScreen() {
     themePreference,
     updateThemePreference,
     activeProfileId,
+    activeProfile,
     backupExclusionStatus,
-    appLockEnabled,
-    updateAppLockEnabled,
+    installedModels,
+    installedPacks,
   } = useApp();
+  const { currentLanguageMeta } = useTranslation();
   const theme = useTheme();
   const styles = useMemo(() => createSettingsStyles(theme), [theme]);
 
   const [tapCount, setTapCount] = useState(0);
-  const [pinModal, setPinModal] = useState({
-    visible: false,
-    mode: 'setup',
-    purpose: 'set_pin',
-    title: '',
-    subtitle: '',
-    lockoutMs: 0,
-  });
+  const [pinConfigured, setPinConfigured] = useState(false);
+  const [pinMenuOpen, setPinMenuOpen] = useState(false);
+  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
+  const [clearSheetOpen, setClearSheetOpen] = useState(false);
+  const [pinModal, setPinModal] = useState(CLOSED_PIN_MODAL);
+  const [toast, setToast] = useState({ message: '', tone: 'success' });
 
-  const closePinModal = () =>
-    setPinModal({
-      visible: false,
-      mode: 'setup',
-      purpose: 'set_pin',
-      title: '',
-      subtitle: '',
-      lockoutMs: 0,
-    });
+  useEffect(() => {
+    let active = true;
+    getPinStatus()
+      .then((status) => {
+        if (active) setPinConfigured(status.state !== 'empty');
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const totalStorageBytes = useMemo(() => {
+    const modelBytes = (installedModels || []).reduce((sum, m) => sum + (m.size_bytes || 0), 0);
+    const packBytes = (installedPacks || []).reduce((sum, p) => sum + (p.size_bytes || 0), 0);
+    return modelBytes + packBytes;
+  }, [installedModels, installedPacks]);
+
+  const closePinModal = () => setPinModal(CLOSED_PIN_MODAL);
 
   const handleVersionTap = () => {
     const next = tapCount + 1;
@@ -70,22 +109,27 @@ export function SettingsScreen() {
     }
   };
 
-  const confirmAndClearHistory = () => {
-    Alert.alert('Clear all chats?', 'This deletes all local chat threads from this device.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Clear All',
-        style: 'destructive',
-        onPress: async () => {
-          await clearAllThreads();
-          triggerHaptic('success');
-          Alert.alert('Cleared', 'Local chat history has been removed.');
-        },
-      },
-    ]);
+  const handleOpenPinRow = async () => {
+    triggerHaptic('selection');
+    const status = await getPinStatus();
+    const hasPin = status.state !== 'empty';
+    setPinConfigured(hasPin);
+    if (!hasPin) {
+      setPinModal({
+        visible: true,
+        mode: 'setup',
+        purpose: 'set_pin',
+        title: 'Set Parent PIN',
+        subtitle: 'Choose a 4–8 digit PIN stored securely on this device to lock Kid Mode.',
+        lockoutMs: 0,
+      });
+      return;
+    }
+    setPinMenuOpen(true);
   };
 
   const handleRequestSetPin = async () => {
+    setPinMenuOpen(false);
     const status = await getPinStatus();
     if (status.state !== 'empty') {
       setPinModal({
@@ -94,7 +138,7 @@ export function SettingsScreen() {
         purpose: 'verify_before_update',
         title: 'Verify Current PIN',
         subtitle: 'Enter your current parent PIN before setting a new one.',
-        lockoutMs: status.remainingMs,
+        lockoutMs: status.remainingMs || 0,
       });
       return;
     }
@@ -109,9 +153,11 @@ export function SettingsScreen() {
   };
 
   const handleRequestClearPin = async () => {
+    setPinMenuOpen(false);
     const status = await getPinStatus();
     if (status.state === 'empty') {
-      Alert.alert('No PIN set', 'There is no Kid Mode parent PIN configured.');
+      setPinConfigured(false);
+      setToast({ message: 'No parent PIN configured.', tone: 'warning' });
       return;
     }
     setPinModal({
@@ -120,7 +166,7 @@ export function SettingsScreen() {
       purpose: 'clear_pin',
       title: 'Verify Parent PIN',
       subtitle: 'Enter the parent PIN to remove Kid Mode protection.',
-      lockoutMs: status.remainingMs,
+      lockoutMs: status.remainingMs || 0,
     });
   };
 
@@ -133,11 +179,18 @@ export function SettingsScreen() {
         purpose: 'clear_history',
         title: 'Verify Parent PIN',
         subtitle: 'Enter the parent PIN before deleting local chat history.',
-        lockoutMs: status.remainingMs,
+        lockoutMs: status.remainingMs || 0,
       });
       return;
     }
-    confirmAndClearHistory();
+    setClearSheetOpen(true);
+  };
+
+  const handleConfirmClearHistory = async () => {
+    await clearAllThreads();
+    setClearSheetOpen(false);
+    triggerHaptic('success');
+    setToast({ message: 'Local chat history cleared.', tone: 'success' });
   };
 
   const handleOpenStorage = async () => {
@@ -150,7 +203,7 @@ export function SettingsScreen() {
         purpose: 'open_storage',
         title: 'Verify Parent PIN',
         subtitle: 'Enter the parent PIN to manage offline storage in Kid Mode.',
-        lockoutMs: status.remainingMs,
+        lockoutMs: status.remainingMs || 0,
       });
       return;
     }
@@ -160,18 +213,20 @@ export function SettingsScreen() {
   const handlePinSubmit = async (pin) => {
     if (pinModal.purpose === 'set_pin') {
       await setKidPin(pin);
+      setPinConfigured(true);
       closePinModal();
       triggerHaptic('success');
-      Alert.alert('Saved', 'Kid Mode parent PIN updated.');
+      setToast({ message: 'Parent PIN saved.', tone: 'success' });
       return { ok: true };
     }
 
     if (pinModal.purpose === 'clear_pin') {
       const res = await clearKidPin({ pin });
       if (res.ok) {
+        setPinConfigured(false);
         closePinModal();
         triggerHaptic('success');
-        Alert.alert('Removed', 'Kid Mode PIN cleared.');
+        setToast({ message: 'Parent PIN removed.', tone: 'success' });
       }
       return res;
     }
@@ -194,194 +249,262 @@ export function SettingsScreen() {
     const purpose = pinModal.purpose;
     closePinModal();
     if (purpose === 'clear_history') {
-      confirmAndClearHistory();
+      setClearSheetOpen(true);
     } else if (purpose === 'open_storage') {
       router.push('/storage');
     }
     return { ok: true };
   };
 
-  const themeOptions = [
-    { id: 'system', label: 'System' },
-    { id: 'light', label: 'Light' },
-    { id: 'dark', label: 'Dark' },
-  ];
+  const backupOk = !backupExclusionStatus || backupExclusionStatus.ok;
+  const privacyFooter = (
+    <View style={styles.footerStack}>
+      <Text style={styles.footerText}>
+        Speed reports include only the model name, memory size and speed — never your chats.
+      </Text>
+      {!backupOk ? (
+        <Text testID="settings-backup-warning" style={styles.warningText}>
+          Some Vedok files could not be excluded from iCloud backup (
+          {backupExclusionStatus.failedKinds.join(', ')}). Reinstall the app to fix this.
+        </Text>
+      ) : null}
+    </View>
+  );
 
   return (
-    <ScreenContainer padded>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        <Text style={styles.headline}>Settings</Text>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Appearance</Text>
-          {activeProfileId === 'elder' ? (
-            <Text style={styles.warningText}>
-              Elder Mode enforces high-contrast palette and 1.35x typography.
-            </Text>
-          ) : null}
-          <View style={styles.row}>
-            {themeOptions.map((opt) => (
-              <AppButton
-                key={opt.id}
-                title={opt.label}
-                variant={themePreference === opt.id ? 'primary' : 'secondary'}
-                onPress={() => {
-                  triggerHaptic('selection');
-                  updateThemePreference(opt.id);
-                }}
-                style={styles.flex}
-              />
-            ))}
-          </View>
-        </View>
-
-        <View style={styles.toggleRow}>
-          <View style={styles.toggleText}>
-            <Text style={styles.sectionTitle}>Anonymous Benchmarks</Text>
-            <Text style={styles.caption}>
-              Strict opt-in (default OFF). Sends model ID, RAM bucket, tok/s, TTFT, and peak RAM
-              only. Zero chats or identifiers.
-            </Text>
-          </View>
-          <Switch
-            testID="settings-telemetry-switch"
-            value={telemetryOptIn}
-            onValueChange={updateTelemetryOptIn}
-            accessibilityLabel="Anonymous benchmark telemetry toggle"
-            trackColor={{ false: theme.colors.borderStrong, true: theme.colors.primary }}
-            thumbColor={theme.colors.surface}
-          />
-        </View>
-
-        <View style={styles.toggleRow}>
-          <View style={styles.toggleText}>
-            <Text style={styles.sectionTitle}>Biometric App Lock</Text>
-            <Text style={styles.caption}>
-              Blur screen when switching apps and require Face ID, fingerprint, or passcode on
-              return.
-            </Text>
-          </View>
-          <Switch
-            testID="settings-applock-switch"
-            value={appLockEnabled}
-            onValueChange={updateAppLockEnabled}
-            accessibilityLabel="Biometric App Lock toggle"
-            trackColor={{ false: theme.colors.borderStrong, true: theme.colors.primary }}
-            thumbColor={theme.colors.surface}
-          />
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Personalization & Tools</Text>
-          <AppButton
-            testID="settings-open-a11y-btn"
-            title="Accessibility & Reading (0.9x–1.6x)"
-            variant="secondary"
-            icon={<Type size={18} color={theme.colors.text} />}
-            onPress={() => router.push('/accessibility')}
-          />
-          <AppButton
-            testID="settings-open-personas-btn"
-            title="Personas & Projects"
-            variant="secondary"
-            icon={<Sparkles size={18} color={theme.colors.text} />}
-            onPress={() => router.push('/personas')}
-          />
-          <AppButton
-            testID="settings-open-memory-btn"
-            title="On-Device Memory"
-            variant="secondary"
-            icon={<Brain size={18} color={theme.colors.text} />}
-            onPress={() => router.push('/memory')}
-          />
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Trust, Health & Backup</Text>
-          <AppButton
-            testID="settings-open-trust-btn"
-            title="Privacy, Trust & Security Center"
-            variant="secondary"
-            icon={<ShieldCheck size={18} color={theme.colors.text} />}
-            onPress={() => router.push('/privacy-trust')}
-          />
-          <AppButton
-            testID="settings-open-health-btn"
-            title="Device Health & 30s Speed Test"
-            variant="secondary"
-            icon={<Gauge size={18} color={theme.colors.text} />}
-            onPress={() => router.push('/device-health')}
-          />
-          <AppButton
-            testID="settings-open-backup-btn"
-            title="Export & Encrypted Backup"
-            variant="secondary"
-            icon={<Archive size={18} color={theme.colors.text} />}
-            onPress={() => router.push('/backup')}
-          />
-          <AppButton
-            testID="settings-open-about-btn"
-            title="About, Licenses & Offline FAQ"
-            variant="ghost"
-            icon={<Info size={18} color={theme.colors.text} />}
-            onPress={() => router.push('/about')}
-          />
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Kid Mode Parent PIN</Text>
-          <AppButton
-            testID="settings-set-pin-btn"
-            title="Set / Update PIN"
-            onPress={handleRequestSetPin}
-          />
-          <AppButton
-            testID="settings-clear-pin-btn"
-            title="Clear Kid PIN"
-            variant="ghost"
-            onPress={handleRequestClearPin}
-          />
-        </View>
-
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Local Data</Text>
-          <Text style={styles.caption}>
-            Cloud backups are disabled on Android and excluded per-file on iOS.
+    <ScreenContainer>
+      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <View style={styles.header}>
+          <Text testID="settings-title" style={styles.largeTitle}>
+            Settings
           </Text>
-          {backupExclusionStatus && !backupExclusionStatus.ok ? (
-            <View testID="settings-backup-warning" style={styles.row}>
-              <ShieldAlert size={16} color={theme.colors.warning} />
-              <Text style={styles.warningText}>
-                Backup exclusion failed for: {backupExclusionStatus.failedKinds.join(', ')}. Rebuild
-                with Expo Dev Client to restore iCloud exclusion.
-              </Text>
+        </View>
+
+        <GroupedList label="Appearance">
+          {theme.isElder ? (
+            <ListRow
+              testID="settings-elder-theme-note"
+              icon={SunMoon}
+              title="Theme"
+              subtitle="Elder Mode uses its own high-contrast theme."
+            />
+          ) : (
+            <View style={styles.themeBlock}>
+              <View style={styles.themeHeader}>
+                <Icon icon={SunMoon} size="md" color={theme.colors.text} />
+                <Text style={styles.themeTitle}>Theme</Text>
+              </View>
+              <SegmentedControl
+                testID="settings-theme-segmented"
+                options={THEME_OPTIONS}
+                value={themePreference}
+                onChange={updateThemePreference}
+                accessibilityLabel="Theme"
+              />
             </View>
-          ) : null}
-          <AppButton
+          )}
+        </GroupedList>
+
+        <GroupedList label="Family">
+          <ListRow
+            testID="settings-profiles-row"
+            icon={Users}
+            title="Profiles"
+            value={activeProfile?.label || 'Standard'}
+            chevron
+            onPress={() => {
+              triggerHaptic('selection');
+              setProfileSheetOpen(true);
+            }}
+          />
+          <ListRow
+            testID="settings-pin-row"
+            icon={KeyRound}
+            title="Parent PIN"
+            value={pinConfigured ? 'On' : 'Off'}
+            chevron
+            onPress={handleOpenPinRow}
+          />
+        </GroupedList>
+
+        <GroupedList label="Language">
+          <ListRow
+            testID="settings-language-row"
+            icon={Languages}
+            title="Language"
+            value={currentLanguageMeta.name}
+            chevron
+            onPress={() => {
+              triggerHaptic('selection');
+              router.push('/languages');
+            }}
+          />
+        </GroupedList>
+
+        <GroupedList label="Privacy" footer={privacyFooter}>
+          <ListRow
+            testID="settings-telemetry-row"
+            icon={Activity}
+            title="Share anonymous speed numbers"
+            switchProps={{
+              testID: 'settings-telemetry-switch',
+              value: telemetryOptIn,
+              onValueChange: updateTelemetryOptIn,
+              accessibilityLabel: 'Share anonymous speed numbers',
+            }}
+          />
+          <ListRow
+            testID="settings-backup-row"
+            icon={Lock}
+            title="Cloud backup"
+            value={backupOk ? 'Off for Vedok files' : undefined}
+            badge={
+              backupOk
+                ? undefined
+                : { label: 'Needs attention', tone: 'warning', icon: TriangleAlert }
+            }
+          />
+        </GroupedList>
+
+        <GroupedList label="Storage">
+          <ListRow
             testID="settings-open-storage-btn"
-            title="Storage & Integrity Manager"
-            variant="secondary"
-            icon={<HardDrive size={18} color={theme.colors.text} />}
+            icon={HardDrive}
+            title="Storage & integrity"
+            value={formatBytes(totalStorageBytes)}
+            valueMono
+            chevron
             onPress={handleOpenStorage}
           />
-          <AppButton
+        </GroupedList>
+
+        <GroupedList label="About & support">
+          <ListRow
+            testID="settings-open-trust-btn"
+            icon={FileText}
+            title="Legal & privacy"
+            chevron
+            onPress={() => router.push('/privacy-trust')}
+          />
+          <ListRow
+            testID="settings-open-limits-btn"
+            icon={Gauge}
+            title="Limits & capabilities"
+            chevron
+            onPress={() => router.push('/limits-capabilities')}
+          />
+          <ListRow
+            testID="settings-open-devmsg-btn"
+            icon={MessageCircleHeart}
+            title="Developer message"
+            chevron
+            onPress={() => router.push('/developer-message')}
+          />
+          <ListRow
+            testID="settings-open-support-btn"
+            icon={LifeBuoy}
+            title="Support request"
+            chevron
+            onPress={() => router.push('/support-request')}
+          />
+          <ListRow
+            testID="settings-open-about-btn"
+            icon={Info}
+            title="About"
+            chevron
+            onPress={() => router.push('/about')}
+          />
+        </GroupedList>
+
+        <GroupedList>
+          <ListRow
             testID="settings-clear-history-btn"
-            title="Clear Chat History"
-            variant="danger"
+            icon={Trash2}
+            title="Clear chat history"
+            destructive
             onPress={handleClearHistory}
           />
-        </View>
+        </GroupedList>
 
         <Pressable
           testID="settings-version-tap"
           accessibilityRole="button"
-          accessibilityLabel={`App version ${APP_VERSION}`}
+          accessibilityLabel={`Vedok ${APP_VERSION}. Runs fully offline.`}
           onPress={handleVersionTap}
           style={styles.versionBox}
         >
-          <Text style={styles.versionText}>Vedok Offline AI v{APP_VERSION}</Text>
+          <Text style={styles.versionText}>Vedok {APP_VERSION} · Runs fully offline</Text>
         </Pressable>
       </ScrollView>
+
+      <ProfileSwitcherSheet
+        visible={profileSheetOpen}
+        onClose={() => setProfileSheetOpen(false)}
+        onProfileChanged={(_id, label) => {
+          setToast({ message: `Switched to ${label}.`, tone: 'success' });
+        }}
+      />
+
+      <AppSheet
+        testID="settings-pin-sheet"
+        visible={pinMenuOpen}
+        title="Parent PIN"
+        subtitle="Manage your Kid Mode parent PIN."
+        onClose={() => setPinMenuOpen(false)}
+      >
+        <GroupedList>
+          <ListRow
+            testID="settings-set-pin-btn"
+            icon={KeyRound}
+            title="Change parent PIN"
+            chevron
+            onPress={handleRequestSetPin}
+          />
+          <ListRow
+            testID="settings-clear-pin-btn"
+            icon={Trash2}
+            title="Remove parent PIN"
+            destructive
+            onPress={handleRequestClearPin}
+          />
+        </GroupedList>
+      </AppSheet>
+
+      <AppSheet
+        testID="settings-clear-confirm-sheet"
+        visible={clearSheetOpen}
+        title="Clear chat history?"
+        onClose={() => setClearSheetOpen(false)}
+        footer={
+          <View style={styles.confirmActions}>
+            <AppButton
+              testID="settings-clear-cancel-btn"
+              title="Cancel"
+              variant="secondary"
+              onPress={() => setClearSheetOpen(false)}
+              style={styles.confirmBtn}
+            />
+            <AppButton
+              testID="settings-clear-confirm-btn"
+              title="Delete all"
+              variant="danger"
+              icon={
+                <Icon
+                  icon={Trash2}
+                  size="md"
+                  color={theme.colors.onDanger || theme.colors.textInverse}
+                />
+              }
+              onPress={handleConfirmClearHistory}
+              style={styles.confirmBtn}
+            />
+          </View>
+        }
+      >
+        <Text style={styles.confirmBody}>
+          Delete all offline chats on this phone? This cannot be undone.
+        </Text>
+      </AppSheet>
 
       <PinModal
         visible={pinModal.visible}
@@ -391,6 +514,14 @@ export function SettingsScreen() {
         lockoutRemainingMs={pinModal.lockoutMs}
         onClose={closePinModal}
         onSubmit={handlePinSubmit}
+      />
+
+      <StatusToast
+        testID="settings-toast"
+        visible={Boolean(toast.message)}
+        message={toast.message}
+        tone={toast.tone}
+        onDismiss={() => setToast({ message: '', tone: 'success' })}
       />
     </ScreenContainer>
   );

@@ -1,18 +1,27 @@
 import { StyleSheet } from 'react-native';
 
-export const createTemplatesStyles = (theme) =>
-  StyleSheet.create({
+export const createTemplatesStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const sunkenColor = theme.colors.sunken || theme.colors.surfaceAlt;
+  const hairlineColor = theme.colors.hairline || theme.colors.border;
+
+  return StyleSheet.create({
     scrollContent: {
-      gap: theme.spacing.md,
-      paddingBottom: theme.spacing.xxl,
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.md,
+      paddingBottom: theme.spacing.section,
+      gap: theme.spacing.lg,
+    },
+    header: {
+      gap: theme.spacing.xs,
     },
     headline: {
-      ...theme.typography.headline,
+      ...theme.typography.title,
       color: theme.colors.text,
     },
     subtitle: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+      ...theme.typography.callout,
+      color: mutedColor,
     },
     strip: {
       flexGrow: 0,
@@ -23,41 +32,42 @@ export const createTemplatesStyles = (theme) =>
     chip: {
       minHeight: theme.minTouchTarget,
       justifyContent: 'center',
-      paddingHorizontal: theme.spacing.md,
-      borderRadius: theme.radii.pill,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
+      paddingHorizontal: theme.spacing.base,
+      borderRadius: theme.radii.full,
+      backgroundColor: sunkenColor,
     },
     chipActive: {
       backgroundColor: theme.colors.primarySoft,
-      borderColor: theme.colors.primary,
     },
     chipText: {
-      ...theme.typography.caption,
+      ...theme.typography.footnote,
       color: theme.colors.text,
     },
     chipTextActive: {
-      color: theme.colors.primary,
+      ...theme.typography.sectionLabel,
+      color: theme.colors.onPrimarySoft || theme.colors.primary,
+    },
+    listWrap: {
+      gap: theme.spacing.sm,
     },
     card: {
       backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
+      borderColor: hairlineColor,
       borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.md,
+      borderRadius: theme.radii.default,
+      padding: theme.spacing.base,
       gap: theme.spacing.xs,
     },
     cardPressed: {
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: sunkenColor,
     },
     cardTitle: {
-      ...theme.typography.subtitle,
+      ...theme.typography.headline,
       color: theme.colors.text,
     },
     cardSummary: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+      ...theme.typography.callout,
+      color: mutedColor,
     },
     metaRow: {
       flexDirection: 'row',
@@ -66,7 +76,8 @@ export const createTemplatesStyles = (theme) =>
       paddingTop: theme.spacing.xs,
     },
     badge: {
-      ...theme.typography.caption,
+      ...theme.typography.footnote,
       color: theme.colors.primary,
     },
   });
+};
