@@ -71,7 +71,9 @@ export class PackSearchService {
       if (ftsQuery) {
         try {
           rows = await db.getAllAsync(
-            `SELECT id, title, body, source FROM entries_fts
+            `SELECT e.id, e.title, e.body, e.category
+             FROM entries_fts
+             JOIN entries e ON e.id = entries_fts.rowid
              WHERE entries_fts MATCH ?
              ORDER BY bm25(entries_fts)
              LIMIT ?;`,
@@ -85,7 +87,7 @@ export class PackSearchService {
       if (!usedFts) {
         const keyword = `%${escapeLikePattern(trimmed.slice(0, 64))}%`;
         rows = await db.getAllAsync(
-          `SELECT id, title, body, source FROM entries
+          `SELECT id, title, body, category FROM entries
            WHERE title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\'
            LIMIT ?;`,
           [keyword, keyword, safeLimit],
@@ -123,7 +125,9 @@ export class PackSearchService {
         if (ftsQuery) {
           try {
             rows = await db.getAllAsync(
-              `SELECT id, title, body, source FROM entries_fts
+              `SELECT e.id, e.title, e.body, e.category
+               FROM entries_fts
+               JOIN entries e ON e.id = entries_fts.rowid
                WHERE entries_fts MATCH ?
                ORDER BY bm25(entries_fts)
                LIMIT ? OFFSET ?;`,
@@ -137,7 +141,7 @@ export class PackSearchService {
         if (!usedFts) {
           const keyword = `%${escapeLikePattern(trimmed.slice(0, 64))}%`;
           rows = await db.getAllAsync(
-            `SELECT id, title, body, source FROM entries
+            `SELECT id, title, body, category FROM entries
              WHERE title LIKE ? ESCAPE '\\' OR body LIKE ? ESCAPE '\\'
              ORDER BY title ASC
              LIMIT ? OFFSET ?;`,
@@ -146,7 +150,7 @@ export class PackSearchService {
         }
       } else {
         rows = await db.getAllAsync(
-          `SELECT id, title, body, source FROM entries
+          `SELECT id, title, body, category FROM entries
            ORDER BY title ASC
            LIMIT ? OFFSET ?;`,
           [safeLimit + 1, safeOffset],
@@ -176,7 +180,7 @@ export class PackSearchService {
     try {
       db = await this.openReadOnly(pack.local_uri);
       const rows = await db.getAllAsync(
-        `SELECT id, title, body, source FROM entries WHERE id = ? LIMIT 1;`,
+        `SELECT id, title, body, category FROM entries WHERE id = ? LIMIT 1;`,
         [idStr],
       );
       if (!rows || rows.length === 0) return null;

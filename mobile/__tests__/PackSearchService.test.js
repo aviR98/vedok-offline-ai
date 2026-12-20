@@ -142,4 +142,52 @@ describe('PackSearchService', () => {
     expect(hits).toHaveLength(1);
     expect(hits[0].packId).toBe('good');
   });
+
+  it('matches build_packs.py SQLite schema (no source column; FTS5 joined by rowid)', async () => {
+    const assertValidSql = (sql) => {
+      if (/\bsource\b/i.test(sql)) {
+        throw new Error('no such column: source');
+      }
+      if (
+        /FROM entries_fts/i.test(sql) &&
+        !/JOIN entries\s+e\s+ON\s+e\.id\s*=\s*entries_fts\.rowid/i.test(sql)
+      ) {
+        throw new Error('no such column: id on entries_fts');
+      }
+    };
+    const getAllAsync = jest.fn(async (sql) => {
+      assertValidSql(sql);
+      return [
+        {
+          id: 1,
+          title: 'Adult CPR Basics',
+          body: 'Call emergency services first.',
+          category: 'cardiac',
+        },
+      ];
+    });
+    const closeAsync = jest.fn(async () => {});
+    const svc = new PackSearchService({ openReadOnly: async () => ({ getAllAsync, closeAsync }) });
+    const pack = {
+      id: FIRST_AID_PACK_ID,
+      title: 'First Aid & Emergency',
+      local_uri: 'file:///packs/first-aid-emergency.sqlite',
+    };
+
+    const hits = await svc.searchPack({ pack, query: 'Basic firstaid' });
+    expect(hits).toHaveLength(1);
+    expect(hits[0].source).toBe('First Aid & Emergency');
+
+    const browsed = await svc.browseEntries({ pack, query: 'CPR', limit: 10, offset: 0 });
+    expect(browsed.entries).toHaveLength(1);
+
+    const listed = await svc.browseEntries({ pack, query: '', limit: 10, offset: 0 });
+    expect(listed.entries).toHaveLength(1);
+
+    const entry = await svc.getEntryById({ pack, entryId: 1 });
+    expect(entry.title).toBe('Adult CPR Basics');
+
+    expect(getAllAsync).toHaveBeenCalledTimes(4);
+    expect(closeAsync).toHaveBeenCalledTimes(4);
+  });
 });
