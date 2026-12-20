@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Tabs, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Library, LockKeyhole, MessageSquare, Settings } from 'lucide-react-native';
+import { LayoutGrid, Library, LockKeyhole, MessageSquare, Settings } from 'lucide-react-native';
 
 import { ChatTopBar } from '../../src/components/ChatTopBar';
 import { Icon } from '../../src/components/Icon';
@@ -131,7 +131,12 @@ export default function TabsLayout() {
       }
       e.preventDefault();
       triggerHaptic('light');
-      const targetRoute = tabName === 'library' ? '/(tabs)/library' : '/(tabs)/settings';
+      const targetRoute =
+        tabName === 'library'
+          ? '/(tabs)/library'
+          : tabName === 'tools'
+            ? '/(tabs)/tools'
+            : '/(tabs)/settings';
       getPinStatus()
         .then((status) => {
           if (status.state === 'empty') {
@@ -157,7 +162,11 @@ export default function TabsLayout() {
       const res = await verifyKidPin(pin);
       if (res.ok && pinGate.targetTab) {
         const targetRoute =
-          pinGate.targetTab === 'library' ? '/(tabs)/library' : '/(tabs)/settings';
+          pinGate.targetTab === 'library'
+            ? '/(tabs)/library'
+            : pinGate.targetTab === 'tools'
+              ? '/(tabs)/tools'
+              : '/(tabs)/settings';
         // Dismiss PIN sheet before navigating to target tab (T4).
         setPinGate({ visible: false, targetTab: null, lockoutMs: 0 });
         triggerHaptic('selection');
@@ -224,6 +233,31 @@ export default function TabsLayout() {
           }}
         />
         <Tabs.Screen
+          name="tools"
+          options={{
+            title: 'Tools',
+            tabBarLabel: 'Tools',
+            href: isKidMode ? null : undefined,
+            tabBarButtonTestID: 'tab-tools',
+            tabBarAccessibilityLabel: isKidMode ? 'Tools (Parent PIN required)' : 'Tools',
+            headerShown: false,
+            tabBarIcon: ({ color }) => (
+              <TabIconWithLock
+                icon={LayoutGrid}
+                size={tabIconSize}
+                color={color}
+                locked={isKidMode}
+                lockColor={mutedColor}
+                lockTestID="tab-tools-lock-badge"
+                styles={styles}
+              />
+            ),
+          }}
+          listeners={{
+            tabPress: handleProtectedTabPress('tools'),
+          }}
+        />
+        <Tabs.Screen
           name="library"
           options={{
             title: 'Library',
@@ -279,7 +313,9 @@ export default function TabsLayout() {
         subtitle={
           pinGate.targetTab === 'library'
             ? 'Kid Mode is locked. Enter the parent PIN to open Library.'
-            : 'Kid Mode is locked. Enter the parent PIN to open Settings.'
+            : pinGate.targetTab === 'tools'
+              ? 'Kid Mode is locked. Enter the parent PIN to open Tools.'
+              : 'Kid Mode is locked. Enter the parent PIN to open Settings.'
         }
         onClose={() => setPinGate({ visible: false, targetTab: null, lockoutMs: 0 })}
         onSubmit={handlePinVerify}

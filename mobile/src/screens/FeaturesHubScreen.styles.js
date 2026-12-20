@@ -26,6 +26,10 @@ export const createFeaturesHubStyles = (theme) => {
       alignItems: 'center',
       justifyContent: 'center',
     },
+    navSpacer: {
+      minWidth: theme.minTouchTarget,
+      minHeight: theme.minTouchTarget,
+    },
     navBtnPressed: {
       backgroundColor: sunkenColor,
     },

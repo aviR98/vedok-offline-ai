@@ -14,7 +14,7 @@ export const createFlashcardsStyles = (theme) => {
     ...createStudyTopBarStyles(theme, palette),
     ...buildProgressWidthStyles(),
     content: {
-      flex: 1,
+      flexGrow: 1,
       paddingHorizontal: theme.spacing.gutter,
       paddingVertical: theme.spacing.lg,
       justifyContent: 'space-between',

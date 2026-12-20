@@ -273,7 +273,7 @@ const TOOL_GROUPS = Object.freeze([
   },
 ]);
 
-export function FeaturesHubScreen() {
+export function FeaturesHubScreen({ isTab = false }) {
   const router = useRouter();
   const navigation = useNavigation();
   const { t } = useTranslation();
@@ -332,17 +332,21 @@ export function FeaturesHubScreen() {
   );
 
   return (
-    <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
+    <ScreenContainer edges={isTab ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']}>
       <View testID="tools-top-bar" style={styles.topBar}>
-        <Pressable
-          testID="tools-back-btn"
-          accessibilityRole="button"
-          accessibilityLabel="Back to Chat"
-          onPress={handleBack}
-          style={({ pressed }) => [styles.navBtn, pressed && styles.navBtnPressed]}
-        >
-          <Icon icon={ArrowLeft} size="lg" color={theme.colors.text} />
-        </Pressable>
+        {isTab ? (
+          <View style={styles.navSpacer} />
+        ) : (
+          <Pressable
+            testID="tools-back-btn"
+            accessibilityRole="button"
+            accessibilityLabel="Back to Chat"
+            onPress={handleBack}
+            style={({ pressed }) => [styles.navBtn, pressed && styles.navBtnPressed]}
+          >
+            <Icon icon={ArrowLeft} size="lg" color={theme.colors.text} />
+          </Pressable>
+        )}
 
         <View style={styles.titleCenter}>
           <Text testID="tools-header-title" style={styles.titleText}>

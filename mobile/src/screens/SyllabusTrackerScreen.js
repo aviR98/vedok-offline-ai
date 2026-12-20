@@ -2,11 +2,14 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Check, FileUp, WifiOff } from 'lucide-react-native';
+import { ArrowLeft, Check, FileUp, Sparkles, WifiOff } from 'lucide-react-native';
 
+import { AppButton } from '../components/AppButton';
 import { Icon } from '../components/Icon';
+import { LocalAiResultCard } from '../components/LocalAiResultCard';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { StatusToast } from '../components/StatusToast';
+import { useLocalToolAi } from '../hooks/useLocalToolAi';
 import { processDocumentAttachment, TEXT_DOC_TYPES } from '../services/AttachmentService';
 import {
   addSyllabusTopics,
@@ -20,6 +23,7 @@ import {
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
 import { calculateSyllabusCompletion, clampPercentage } from '../utils/studyMath';
+import { buildSyllabusPlanTask } from '../utils/toolPrompts';
 import { createSyllabusTrackerStyles, resolveStudyPalette } from './SyllabusTrackerScreen.styles';
 
 export function SyllabusTrackerScreen() {
@@ -32,6 +36,7 @@ export function SyllabusTrackerScreen() {
   const [topics, setTopics] = useState(() => getSyllabusTopics(getSelectedExamId()));
   const [subjectFilter, setSubjectFilter] = useState('All');
   const [toast, setToast] = useState({ visible: false, message: '', tone: 'success' });
+  const toolAi = useLocalToolAi();
 
   const examMeta = useMemo(() => getExamMeta(examId), [examId]);
   const completion = useMemo(() => calculateSyllabusCompletion(topics), [topics]);
@@ -129,6 +134,17 @@ export function SyllabusTrackerScreen() {
     return Array.from(base);
   }, [examMeta.subjects, topics]);
 
+  const handleBuildRevisionPlan = async () => {
+    triggerHaptic('selection');
+    const task = buildSyllabusPlanTask({
+      examLabel: examMeta.label,
+      daysLeft: examMeta.daysLeft,
+      completion,
+      topics,
+    });
+    await toolAi.runTask(task);
+  };
+
   return (
     <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
       <View style={styles.topBar}>
@@ -218,6 +234,28 @@ export function SyllabusTrackerScreen() {
             <Text style={styles.progressMeta}>{examMeta.daysLeft} days to exam</Text>
           </View>
         </View>
+
+        <AppButton
+          testID="syllabus-ai-plan-btn"
+          title="Suggest Revision Order"
+          variant="secondary"
+          loading={toolAi.loading}
+          icon={<Icon icon={Sparkles} size="sm" color={palette.onSurface} />}
+          onPress={handleBuildRevisionPlan}
+        />
+
+        {toolAi.loading || toolAi.result ? (
+          <LocalAiResultCard
+            testID="syllabus-ai-card"
+            title="Revision Order"
+            result={toolAi.result}
+            streamText={toolAi.streamText}
+            loading={toolAi.loading}
+            hasModel={toolAi.hasModel}
+            onCancel={toolAi.cancel}
+            onOpenLibrary={toolAi.openLibrary}
+          />
+        ) : null}
 
         <ScrollView
           horizontal

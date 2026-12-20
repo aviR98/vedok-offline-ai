@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, Text, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { ArrowUp, Mic, MicOff, Square, WifiOff, X } from 'lucide-react-native';
 
@@ -18,6 +18,7 @@ import {
 } from '../components/VoiceModal';
 import { useReduceMotion } from '../hooks/useReduceMotion';
 import { useTranslation } from '../i18n';
+import { setPendingToolInput } from '../services/ToolInputBridge';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
 import { logger } from '../utils/logger';
@@ -44,6 +45,15 @@ export function VoiceInputScreen({
   initialTranscript = '',
 }) {
   const router = useRouter();
+  const params = useLocalSearchParams?.() || {};
+  const returnTo = Array.isArray(params.returnTo) ? params.returnTo[0] : params.returnTo;
+  const returnTarget = Array.isArray(params.returnTarget)
+    ? params.returnTarget[0]
+    : params.returnTarget;
+  const returnLabel = Array.isArray(params.returnLabel)
+    ? params.returnLabel[0]
+    : params.returnLabel;
+  const hasToolReturn = Boolean(returnTo && returnTarget);
   const theme = useTheme();
   const reduceMotion = useReduceMotion();
   const { language, currentLanguageMeta } = useTranslation();
@@ -215,11 +225,20 @@ export function VoiceInputScreen({
     if (!trimmed) return;
     stopRecognition();
     triggerHaptic('success');
+    if (hasToolReturn) {
+      setPendingToolInput({ target: returnTarget, kind: 'voice', text: trimmed });
+      if (router.canGoBack?.()) {
+        router.back();
+      } else {
+        router.replace(returnTo);
+      }
+      return;
+    }
     router.replace({
       pathname: '/(tabs)/chat',
       params: { prefill: trimmed },
     });
-  }, [router, stopRecognition, transcript]);
+  }, [hasToolReturn, returnTarget, returnTo, router, stopRecognition, transcript]);
 
   const statusText = isListening
     ? 'Listening offline…'
@@ -363,7 +382,13 @@ export function VoiceInputScreen({
               />
               <AppButton
                 testID="voice-input-send-btn"
-                title="Send to Chat"
+                title={
+                  hasToolReturn
+                    ? returnLabel
+                      ? `Use in ${returnLabel}`
+                      : 'Use in Tool'
+                    : 'Send to Chat'
+                }
                 variant="primary"
                 disabled={!transcript.trim()}
                 icon={<Icon icon={ArrowUp} size="sm" color={onPrimaryColor} />}

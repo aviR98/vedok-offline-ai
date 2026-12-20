@@ -1,4 +1,12 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { AppState, Platform } from 'react-native';
 import * as Device from 'expo-device';
 
@@ -38,6 +46,7 @@ import {
 } from '../storage/sqlite';
 import { sha256File } from '../../modules/vedok-file-utils';
 import { inferenceService } from '../services/InferenceService';
+import { registerToolRunnerBridge } from '../services/LocalToolRunner';
 import { buildArtifactPaths, modelDownloader } from '../services/ModelDownloader';
 import { storageManager } from '../services/StorageManager';
 import { getDeviceRamMb } from '../utils/deviceGuard';
@@ -440,6 +449,22 @@ export function AppProvider({ children, onThemePreferenceLoaded }) {
   }, []);
 
   const activeProfile = useMemo(() => getProfile(activeProfileId), [activeProfileId]);
+  const activeModelRef = useRef(activeModel);
+
+  useEffect(() => {
+    activeModelRef.current = activeModel;
+  }, [activeModel]);
+
+  useEffect(() => {
+    registerToolRunnerBridge({
+      activeModel,
+      modelLoading,
+      activeProfileId,
+      getActiveModel: () => activeModelRef.current,
+      ensureActiveModelLoaded,
+    });
+    return () => registerToolRunnerBridge(null);
+  }, [activeModel, activeProfileId, ensureActiveModelLoaded, modelLoading]);
 
   const value = useMemo(
     () => ({

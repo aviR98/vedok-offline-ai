@@ -8,16 +8,22 @@ import {
   CheckCircle2,
   ChevronRight,
   Mic,
+  Sparkles,
   Sprout,
   WifiOff,
 } from 'lucide-react-native';
 
 import { AppButton } from '../components/AppButton';
+import { CapturedNoteBox } from '../components/CapturedNoteBox';
 import { Icon } from '../components/Icon';
+import { LocalAiResultCard } from '../components/LocalAiResultCard';
 import { ScreenContainer } from '../components/ScreenContainer';
+import { useLocalToolAi } from '../hooks/useLocalToolAi';
+import { subscribePendingToolInput } from '../services/ToolInputBridge';
 import { useTheme } from '../theme/ThemeProvider';
 import { CROP_INPUT_RATES, computeCropInputs, computeSprayDose } from '../utils/fieldMath';
 import { triggerHaptic } from '../utils/haptics';
+import { buildFarmerGuidanceTask } from '../utils/toolPrompts';
 import { createFarmerCompanionStyles } from './FarmerCompanionScreen.styles';
 
 const CROPS = Object.values(CROP_INPUT_RATES);
@@ -42,6 +48,14 @@ export function FarmerCompanionScreen() {
   const [dosePerLitreText, setDosePerLitreText] = useState('2');
   const [tankCapacityText, setTankCapacityText] = useState('16');
   const [fieldTaskDone, setFieldTaskDone] = useState(false);
+  const [capturedNote, setCapturedNote] = useState({ kind: 'voice', text: '' });
+  const toolAi = useLocalToolAi();
+
+  useEffect(() => {
+    return subscribePendingToolInput('farmer', (payload) => {
+      setCapturedNote({ kind: payload.kind, text: payload.text });
+    });
+  }, []);
 
   useEffect(() => {
     if (typeof navigation?.setOptions === 'function') {
@@ -85,6 +99,22 @@ export function FarmerCompanionScreen() {
     setFieldTaskDone(true);
   }, []);
 
+  const handleGenerateGuidance = useCallback(async () => {
+    triggerHaptic('selection');
+    const cropMeta = CROP_INPUT_RATES[selectedCrop] || CROPS[0];
+    const task = buildFarmerGuidanceTask({
+      cropLabel: cropMeta.label,
+      stageLabel: cropInputs.stageLabel,
+      areaValue: parsedArea,
+      areaUnit,
+      ureaKg: cropInputs.ureaKg,
+      dapKg: cropInputs.dapKg,
+      sprayDose,
+      fieldNote: capturedNote.text,
+    });
+    await toolAi.runTask(task);
+  }, [areaUnit, capturedNote.text, cropInputs, parsedArea, selectedCrop, sprayDose, toolAi]);
+
   return (
     <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
       <View testID="farmer-top-bar" style={styles.topBar}>
@@ -114,7 +144,14 @@ export function FarmerCompanionScreen() {
           accessibilityLabel="Speak crop question"
           onPress={() => {
             triggerHaptic('light');
-            router.push('/voice-input');
+            router.push({
+              pathname: '/voice-input',
+              params: {
+                returnTo: '/farmer-companion',
+                returnTarget: 'farmer',
+                returnLabel: 'Field Guide',
+              },
+            });
           }}
           style={({ pressed }) => [styles.navBtn, pressed && styles.navBtnPressed]}
         >
@@ -288,7 +325,14 @@ export function FarmerCompanionScreen() {
             accessibilityLabel="Scan Leaf or Soil Label"
             onPress={() => {
               triggerHaptic('light');
-              router.push('/scan-ocr');
+              router.push({
+                pathname: '/scan-ocr',
+                params: {
+                  returnTo: '/farmer-companion',
+                  returnTarget: 'farmer',
+                  returnLabel: 'Field Guide',
+                },
+              });
             }}
             style={({ pressed }) => [styles.scanCard, pressed && styles.scanCardPressed]}
           >
@@ -303,6 +347,37 @@ export function FarmerCompanionScreen() {
             </View>
             <Icon icon={ChevronRight} size="md" color={mutedColor} />
           </Pressable>
+
+          <CapturedNoteBox
+            testID="farmer-captured-note"
+            kind={capturedNote.kind}
+            value={capturedNote.text}
+            onChangeText={(text) => setCapturedNote((prev) => ({ ...prev, text }))}
+            onClear={() => setCapturedNote({ kind: 'ocr', text: '' })}
+          />
+
+          <AppButton
+            testID="farmer-ai-btn"
+            title="Get Offline Field Guidance"
+            variant="secondary"
+            loading={toolAi.loading}
+            icon={<Icon icon={Sparkles} size="md" color={theme.colors.text} />}
+            onPress={handleGenerateGuidance}
+          />
+
+          {toolAi.loading || toolAi.result ? (
+            <LocalAiResultCard
+              testID="farmer-ai-card"
+              title="Field Guidance"
+              result={toolAi.result}
+              streamText={toolAi.streamText}
+              loading={toolAi.loading}
+              hasModel={toolAi.hasModel}
+              disclaimer="Double-check chemical brand labels before spraying."
+              onCancel={toolAi.cancel}
+              onOpenLibrary={toolAi.openLibrary}
+            />
+          ) : null}
 
           <AppButton
             testID="farmer-mark-done-btn"

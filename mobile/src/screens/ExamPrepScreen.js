@@ -11,14 +11,17 @@ import {
   HelpCircle,
   LockKeyhole,
   Play,
+  Sparkles,
   WifiOff,
   Zap,
 } from 'lucide-react-native';
 
 import { AppButton } from '../components/AppButton';
 import { Icon } from '../components/Icon';
+import { LocalAiResultCard } from '../components/LocalAiResultCard';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { StatusToast } from '../components/StatusToast';
+import { useLocalToolAi } from '../hooks/useLocalToolAi';
 import { processDocumentAttachment, TEXT_DOC_TYPES } from '../services/AttachmentService';
 import {
   attachExamNote,
@@ -30,6 +33,7 @@ import { getActiveProfileId } from '../storage/mmkv';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
 import { calculateExamReadiness, clampMaxMarks, clampPercentage } from '../utils/studyMath';
+import { buildExamStudyPlanTask } from '../utils/toolPrompts';
 import { createExamPrepStyles } from './ExamPrepScreen.styles';
 import { resolveStudyPalette } from './SyllabusTrackerScreen.styles';
 
@@ -69,6 +73,7 @@ export function ExamPrepScreen({ profileId: profileIdOverride = null }) {
   const [prepState, setPrepState] = useState(() => getExamPrepState());
   const [marksDraft, setMarksDraft] = useState(() => String(getExamPrepState().maxMarks));
   const [toast, setToast] = useState({ visible: false, message: '', tone: 'success' });
+  const toolAi = useLocalToolAi();
 
   const readiness = useMemo(
     () => calculateExamReadiness(prepState.units, prepState.maxMarks),
@@ -149,6 +154,17 @@ export function ExamPrepScreen({ profileId: profileIdOverride = null }) {
       params.topic = topicFilter;
     }
     router.push({ pathname: '/exam-mock-quiz', params });
+  };
+
+  const handleBuildStudyPlan = async () => {
+    triggerHaptic('selection');
+    const task = buildExamStudyPlanTask({
+      subjectName: prepState.subjectName,
+      maxMarks: prepState.maxMarks,
+      readiness,
+      units: prepState.units,
+    });
+    await toolAi.runTask(task);
   };
 
   return (
@@ -375,6 +391,28 @@ export function ExamPrepScreen({ profileId: profileIdOverride = null }) {
             icon={<Icon icon={Play} size="md" color={palette.onPrimary} />}
             onPress={() => handleStartPractice(null)}
           />
+
+          <AppButton
+            testID="exam-prep-ai-plan-btn"
+            title="Build Study Plan"
+            variant="secondary"
+            loading={toolAi.loading}
+            icon={<Icon icon={Sparkles} size="md" color={palette.onSurface} />}
+            onPress={handleBuildStudyPlan}
+          />
+
+          {toolAi.loading || toolAi.result ? (
+            <LocalAiResultCard
+              testID="exam-prep-ai-card"
+              title="Revision Plan"
+              result={toolAi.result}
+              streamText={toolAi.streamText}
+              loading={toolAi.loading}
+              hasModel={toolAi.hasModel}
+              onCancel={toolAi.cancel}
+              onOpenLibrary={toolAi.openLibrary}
+            />
+          ) : null}
         </View>
       </ScrollView>
 
