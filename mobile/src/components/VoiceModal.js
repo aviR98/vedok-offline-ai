@@ -1,14 +1,25 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Animated, Pressable, Text, TextInput, View } from 'react-native';
-import { requireOptionalNativeModule } from 'expo-modules-core';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, Text, TextInput, View } from 'react-native';
 import * as Speech from 'expo-speech';
-import { Mic, MicOff, Square, Volume2 } from 'lucide-react-native';
+import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
+import { Mic, MicOff, Square, Volume2, WifiOff } from 'lucide-react-native';
+import Animated, {
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 
 import { useReduceMotion } from '../hooks/useReduceMotion';
+import { useTranslation } from '../i18n';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
+import { logger } from '../utils/logger';
 import { AppButton } from './AppButton';
 import { AppSheet } from './AppSheet';
+import { Icon } from './Icon';
 import { createVoiceModalStyles } from './VoiceModal.styles';
 
 const SPEED_OPTIONS = Object.freeze([
@@ -17,14 +28,136 @@ const SPEED_OPTIONS = Object.freeze([
   { id: 'fast', label: '1.2x', rate: 1.2 },
 ]);
 
-const BAR_TARGETS = [0.45, 0.9, 0.65, 1.0, 0.55];
+const MODAL_BARS = Object.freeze([
+  { id: 'b0', peak: 0.45, duration: 320, soft: true },
+  { id: 'b1', peak: 0.9, duration: 390, soft: false },
+  { id: 'b2', peak: 0.65, duration: 460, soft: false },
+  { id: 'b3', peak: 1.0, duration: 410, soft: false },
+  { id: 'b4', peak: 0.55, duration: 350, soft: true },
+]);
+
+const SPEECH_LOCALE_MAP = Object.freeze({
+  en: 'en-US',
+  hi: 'hi-IN',
+  bn: 'bn-IN',
+  ta: 'ta-IN',
+  mr: 'mr-IN',
+  te: 'te-IN',
+  kn: 'kn-IN',
+  es: 'es-ES',
+  fr: 'fr-FR',
+  ar: 'ar-SA',
+  sw: 'sw-KE',
+});
+
+export function resolveSpeechLocale(languageCode) {
+  if (typeof languageCode !== 'string' || !languageCode.trim()) {
+    return 'en-US';
+  }
+  const normalized = languageCode.trim().toLowerCase();
+  if (SPEECH_LOCALE_MAP[normalized]) {
+    return SPEECH_LOCALE_MAP[normalized];
+  }
+  return normalized.includes('-') ? languageCode.trim() : 'en-US';
+}
 
 export function isOfflineSttAvailable() {
   try {
-    return Boolean(requireOptionalNativeModule('VedokSpeechToText'));
+    const supportsOnDevice =
+      typeof ExpoSpeechRecognitionModule?.supportsOnDeviceRecognition === 'function'
+        ? Boolean(ExpoSpeechRecognitionModule.supportsOnDeviceRecognition())
+        : false;
+    const isAvailable =
+      typeof ExpoSpeechRecognitionModule?.isRecognitionAvailable === 'function'
+        ? Boolean(ExpoSpeechRecognitionModule.isRecognitionAvailable())
+        : false;
+    return supportsOnDevice && isAvailable;
   } catch {
     return false;
   }
+}
+
+export function mapSpeechErrorMessage(errorCode, fallbackMessage) {
+  switch (errorCode) {
+    case 'aborted':
+      return '';
+    case 'not-allowed':
+      return 'Microphone or speech recognition permission is denied. Enable it in Settings or type below.';
+    case 'language-not-supported':
+    case 'service-not-allowed':
+      return 'On-device speech pack is unavailable on this phone. Use your keyboard mic or type below.';
+    case 'no-speech':
+    case 'speech-timeout':
+      return 'No speech detected. Tap the microphone to try again.';
+    default:
+      return fallbackMessage || 'Offline speech recognition stopped. You can type or try again.';
+  }
+}
+
+function WaveformBar({ active, peak, duration, reduceMotion, barStyle, softStyle, idleStyle }) {
+  const scale = useSharedValue(active ? peak : 0.28);
+
+  useEffect(() => {
+    if (!active || reduceMotion) {
+      cancelAnimation(scale);
+      scale.set(active ? peak : 0.28);
+      return undefined;
+    }
+
+    scale.set(
+      withRepeat(
+        withSequence(withTiming(peak, { duration }), withTiming(0.24, { duration })),
+        -1,
+        true,
+      ),
+    );
+    return () => {
+      cancelAnimation(scale);
+    };
+  }, [active, duration, peak, reduceMotion, scale]);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleY: scale.get() }],
+  }));
+
+  return (
+    <Animated.View
+      style={[barStyle, softStyle && active && softStyle, !active && idleStyle, animatedStyle]}
+    />
+  );
+}
+
+export function VoiceWaveform({
+  bars = MODAL_BARS,
+  active,
+  reduceMotion,
+  rowStyle,
+  barStyle,
+  softBarStyle,
+  idleBarStyle,
+  testID,
+}) {
+  return (
+    <View
+      testID={testID}
+      style={rowStyle}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {bars.map((bar) => (
+        <WaveformBar
+          key={bar.id}
+          active={active}
+          peak={bar.peak}
+          duration={bar.duration}
+          reduceMotion={reduceMotion}
+          barStyle={barStyle}
+          softStyle={bar.soft ? softBarStyle : null}
+          idleStyle={idleBarStyle}
+        />
+      ))}
+    </View>
+  );
 }
 
 export function VoiceModal({
@@ -37,7 +170,13 @@ export function VoiceModal({
 }) {
   const theme = useTheme();
   const reduceMotion = useReduceMotion();
+  const { language } = useTranslation();
   const styles = useMemo(() => createVoiceModalStyles(theme), [theme]);
+
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const onSurfaceColor = theme.colors.onSurface || theme.colors.text;
+  const onPrimaryColor = theme.colors.onPrimary || theme.colors.textInverse;
+  const onWarningSoftColor = theme.colors.onWarningSoft || theme.colors.warning;
 
   const sttReady =
     typeof sttAvailableOverride === 'boolean' ? sttAvailableOverride : isOfflineSttAvailable();
@@ -47,72 +186,107 @@ export function VoiceModal({
   const [rate, setRate] = useState(1.0);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isListening, setIsListening] = useState(false);
-  const [barScales] = useState(() => BAR_TARGETS.map(() => new Animated.Value(0.3)));
+  const [sttError, setSttError] = useState('');
+
+  const isListeningRef = useRef(false);
+  const visibleRef = useRef(Boolean(visible));
+  const sessionBaseTextRef = useRef('');
+  const [prevVisible, setPrevVisible] = useState(Boolean(visible));
+
+  if (prevVisible !== Boolean(visible)) {
+    const nextVisible = Boolean(visible);
+    setPrevVisible(nextVisible);
+    if (!nextVisible) {
+      setIsSpeaking(false);
+      setIsListening(false);
+    }
+  }
 
   const speechText = draftText ?? initialText ?? '';
 
+  const stopRecognition = useCallback(() => {
+    if (!isListeningRef.current) {
+      setIsListening(false);
+      return;
+    }
+    isListeningRef.current = false;
+    setIsListening(false);
+    try {
+      ExpoSpeechRecognitionModule?.stop?.();
+    } catch (err) {
+      logger.warn('VoiceModal', { action: 'stop', error: err?.message });
+    }
+  }, []);
+
   useEffect(() => {
+    visibleRef.current = Boolean(visible);
     if (!visible) {
       Speech.stop?.().catch?.(() => {});
+      if (isListeningRef.current) {
+        isListeningRef.current = false;
+        try {
+          ExpoSpeechRecognitionModule?.stop?.();
+        } catch (err) {
+          logger.warn('VoiceModal', { action: 'stop', error: err?.message });
+        }
+      }
     }
   }, [visible]);
 
   useEffect(() => {
     return () => {
       Speech.stop?.().catch?.(() => {});
+      if (isListeningRef.current) {
+        isListeningRef.current = false;
+        try {
+          ExpoSpeechRecognitionModule?.stop?.();
+        } catch {
+          // Ignore unmount stop errors.
+        }
+      }
     };
   }, []);
 
-  const activePulse = visible && (isSpeaking || isListening);
-
-  useEffect(() => {
-    if (!activePulse || reduceMotion) {
-      barScales.forEach((val, idx) => {
-        val.setValue(activePulse ? BAR_TARGETS[idx] : 0.25);
-      });
-      return undefined;
+  useSpeechRecognitionEvent('result', (event) => {
+    if (!visibleRef.current || !isListeningRef.current) return;
+    const transcript = event?.results?.[0]?.transcript;
+    if (typeof transcript !== 'string') return;
+    const trimmed = transcript.trim();
+    if (!trimmed) return;
+    const base = sessionBaseTextRef.current;
+    const nextText = base ? `${base} ${trimmed}` : trimmed;
+    setDraftText(nextText);
+    if (event?.isFinal) {
+      sessionBaseTextRef.current = nextText;
     }
+  });
 
-    const loops = barScales.map((val, idx) => {
-      const peak = BAR_TARGETS[idx];
-      return Animated.loop(
-        Animated.sequence([
-          Animated.timing(val, {
-            toValue: peak,
-            duration: 320 + idx * 70,
-            useNativeDriver: true,
-          }),
-          Animated.timing(val, {
-            toValue: 0.22,
-            duration: 320 + idx * 70,
-            useNativeDriver: true,
-          }),
-        ]),
-      );
-    });
-    loops.forEach((loop) => loop.start());
-    return () => {
-      loops.forEach((loop) => loop.stop());
-    };
-  }, [activePulse, barScales, reduceMotion]);
+  useSpeechRecognitionEvent('error', (event) => {
+    if (!visibleRef.current || !isListeningRef.current) return;
+    isListeningRef.current = false;
+    setIsListening(false);
+    const notice = mapSpeechErrorMessage(event?.error, event?.message);
+    if (notice) {
+      logger.warn('VoiceModal', { action: 'event_error', error: event?.error });
+      setSttError(notice);
+    }
+  });
 
-  const barAnimatedStyles = useMemo(
-    () =>
-      barScales.map((val) => [
-        styles.bar,
-        !activePulse && styles.barIdle,
-        { transform: [{ scaleY: val }] },
-      ]),
-    [activePulse, barScales, styles.bar, styles.barIdle],
-  );
+  useSpeechRecognitionEvent('end', () => {
+    if (!isListeningRef.current) return;
+    isListeningRef.current = false;
+    setIsListening(false);
+  });
 
-  const handleStopSpeech = async () => {
+  const activePulse = Boolean(visible) && (isSpeaking || isListening);
+
+  const handleStopSpeech = useCallback(async () => {
     triggerHaptic('light');
     await Speech.stop?.().catch?.(() => {});
     setIsSpeaking(false);
-  };
+  }, []);
 
-  const handleStartSpeech = async () => {
+  const handleStartSpeech = useCallback(async () => {
     const content = speechText.trim();
     if (!content) return;
     triggerHaptic('selection');
@@ -124,28 +298,59 @@ export function VoiceModal({
       onStopped: () => setIsSpeaking(false),
       onError: () => setIsSpeaking(false),
     });
-  };
+  }, [rate, speechText]);
 
-  const handleToggleListening = () => {
+  const handleToggleListening = useCallback(async () => {
     if (!sttReady) return;
-    triggerHaptic('selection');
-    setIsListening((prev) => !prev);
-  };
+    if (isListeningRef.current) {
+      triggerHaptic('light');
+      stopRecognition();
+      return;
+    }
+
+    setSttError('');
+    try {
+      const perm = await ExpoSpeechRecognitionModule?.requestPermissionsAsync?.();
+      if (perm && perm.granted === false) {
+        setSttError(mapSpeechErrorMessage('not-allowed'));
+        return;
+      }
+
+      triggerHaptic('selection');
+      sessionBaseTextRef.current = draftText ? draftText.trim() : '';
+      isListeningRef.current = true;
+      setIsListening(true);
+
+      ExpoSpeechRecognitionModule?.start?.({
+        lang: resolveSpeechLocale(language),
+        interimResults: true,
+        requiresOnDeviceRecognition: true,
+      });
+    } catch (err) {
+      isListeningRef.current = false;
+      setIsListening(false);
+      logger.warn('VoiceModal', { action: 'start', error: err?.message });
+      setSttError(mapSpeechErrorMessage(err?.code, err?.message));
+    }
+  }, [draftText, language, stopRecognition, sttReady]);
 
   const handleInsert = () => {
     const content = speechText.trim();
     if (!content) return;
+    stopRecognition();
     triggerHaptic('success');
     onInsertText?.(content);
     setDraftText(null);
+    setSttError('');
     onClose?.();
   };
 
   const handleClose = () => {
     Speech.stop?.().catch?.(() => {});
+    stopRecognition();
     setDraftText(null);
+    setSttError('');
     setIsSpeaking(false);
-    setIsListening(false);
     onClose?.();
   };
 
@@ -156,7 +361,7 @@ export function VoiceModal({
       : mode === 'stt'
         ? sttReady
           ? 'Tap Start Listening to dictate offline.'
-          : 'Offline STT native module unavailable — use keyboard mic or type below.'
+          : 'On-device speech unavailable — use keyboard mic or type below.'
         : 'Ready to read replies aloud offline.';
 
   return (
@@ -164,7 +369,7 @@ export function VoiceModal({
       testID={testID}
       visible={visible}
       title="Offline Voice"
-      subtitle="On-device text-to-speech & dictation controls."
+      subtitle="On this phone · zero audio leaves your device."
       onClose={handleClose}
       footer={
         <View style={styles.footerRow}>
@@ -174,7 +379,7 @@ export function VoiceModal({
                 testID={`${testID}-stop-tts`}
                 title="Stop Speech"
                 variant="danger"
-                icon={<Square size={16} color={theme.colors.textInverse} />}
+                icon={<Icon icon={Square} size="sm" color={onPrimaryColor} />}
                 onPress={handleStopSpeech}
                 style={styles.flex}
               />
@@ -184,7 +389,7 @@ export function VoiceModal({
                 title="Speak Aloud"
                 variant="primary"
                 disabled={!speechText.trim()}
-                icon={<Volume2 size={16} color={theme.colors.textInverse} />}
+                icon={<Icon icon={Volume2} size="sm" color={onPrimaryColor} />}
                 onPress={handleStartSpeech}
                 style={styles.flex}
               />
@@ -198,12 +403,13 @@ export function VoiceModal({
                 disabled={!sttReady}
                 icon={
                   sttReady ? (
-                    <Mic
-                      size={16}
-                      color={isListening ? theme.colors.textInverse : theme.colors.text}
+                    <Icon
+                      icon={isListening ? Square : Mic}
+                      size="sm"
+                      color={isListening ? onPrimaryColor : onSurfaceColor}
                     />
                   ) : (
-                    <MicOff size={16} color={theme.colors.textSecondary} />
+                    <Icon icon={MicOff} size="sm" color={mutedColor} />
                   )
                 }
                 onPress={handleToggleListening}
@@ -229,14 +435,15 @@ export function VoiceModal({
           accessibilityState={{ selected: mode === 'tts' }}
           onPress={() => {
             triggerHaptic('selection');
-            setIsListening(false);
+            stopRecognition();
             setMode('tts');
           }}
           style={[styles.tabBtn, mode === 'tts' && styles.tabBtnActive]}
         >
-          <Volume2
-            size={16}
-            color={mode === 'tts' ? theme.colors.primary : theme.colors.textSecondary}
+          <Icon
+            icon={Volume2}
+            size="sm"
+            color={mode === 'tts' ? theme.colors.primary : mutedColor}
           />
           <Text style={[styles.tabText, mode === 'tts' && styles.tabTextActive]}>Read Aloud</Text>
         </Pressable>
@@ -251,32 +458,42 @@ export function VoiceModal({
           }}
           style={[styles.tabBtn, mode === 'stt' && styles.tabBtnActive]}
         >
-          <Mic
-            size={16}
-            color={mode === 'stt' ? theme.colors.primary : theme.colors.textSecondary}
-          />
+          <Icon icon={Mic} size="sm" color={mode === 'stt' ? theme.colors.primary : mutedColor} />
           <Text style={[styles.tabText, mode === 'stt' && styles.tabTextActive]}>Dictate</Text>
         </Pressable>
       </View>
 
       <View testID={`${testID}-visualizer`} style={styles.visualizerCard}>
-        <View style={styles.barsRow}>
-          {barAnimatedStyles.map((barStyle, idx) => (
-            <Animated.View key={BAR_TARGETS[idx]} style={barStyle} />
-          ))}
-        </View>
-        <Text testID={`${testID}-status`} style={styles.statusLabel}>
+        <VoiceWaveform
+          active={activePulse}
+          reduceMotion={reduceMotion}
+          rowStyle={styles.barsRow}
+          barStyle={styles.bar}
+          softBarStyle={styles.barSoft}
+          idleBarStyle={styles.barIdle}
+        />
+        <Text
+          testID={`${testID}-status`}
+          style={[styles.statusLabel, activePulse && styles.statusLabelActive]}
+        >
           {statusCopy}
         </Text>
       </View>
 
       {mode === 'stt' && !sttReady ? (
         <View testID={`${testID}-stt-fallback`} style={styles.noticeCard}>
-          <MicOff size={18} color={theme.colors.warning} />
+          <Icon icon={WifiOff} size="sm" color={onWarningSoftColor} />
           <Text style={styles.noticeText}>
-            Native offline speech recognition (VedokSpeechToText) is not bundled in this build. You
-            can use your device keyboard&apos;s offline microphone or type a message below.
+            On-device speech recognition is not available on this phone. You can still use your
+            device keyboard&apos;s offline microphone or type below.
           </Text>
+        </View>
+      ) : null}
+
+      {mode === 'stt' && sttReady && sttError ? (
+        <View testID={`${testID}-stt-error`} style={styles.noticeCard}>
+          <Icon icon={MicOff} size="sm" color={onWarningSoftColor} />
+          <Text style={styles.noticeText}>{sttError}</Text>
         </View>
       ) : null}
 
@@ -313,10 +530,10 @@ export function VoiceModal({
         multiline
         placeholder={
           mode === 'stt'
-            ? 'Type or use keyboard offline dictation…'
+            ? 'Speak offline or type a message below…'
             : 'Paste or edit text to read aloud offline…'
         }
-        placeholderTextColor={theme.colors.textSecondary}
+        placeholderTextColor={mutedColor}
         accessibilityLabel="Voice text input"
         style={styles.input}
       />

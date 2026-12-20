@@ -1,7 +1,15 @@
 import { StyleSheet } from 'react-native';
 
-export const createVoiceModalStyles = (theme) =>
-  StyleSheet.create({
+export const createVoiceModalStyles = (theme) => {
+  const hairline = theme.colors.hairline || theme.colors.border;
+  const controlBorder = theme.colors.controlBorder || theme.colors.borderStrong;
+  const sunken = theme.colors.sunken || theme.colors.surfaceAlt;
+  const muted = theme.colors.muted || theme.colors.textSecondary;
+  const onSurface = theme.colors.onSurface || theme.colors.text;
+  const onPrimarySoft = theme.colors.onPrimarySoft || theme.colors.primary;
+  const onWarningSoft = theme.colors.onWarningSoft || theme.colors.warning;
+
+  return StyleSheet.create({
     tabRow: {
       flexDirection: 'row',
       gap: theme.spacing.sm,
@@ -13,9 +21,9 @@ export const createVoiceModalStyles = (theme) =>
       justifyContent: 'center',
       gap: theme.spacing.xs,
       minHeight: theme.minTouchTarget,
-      borderRadius: theme.radii.md,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
+      borderRadius: theme.radii.default,
+      backgroundColor: sunken,
+      borderColor: hairline,
       borderWidth: theme.metrics.borderWidth.hairline,
     },
     tabBtnActive: {
@@ -23,20 +31,20 @@ export const createVoiceModalStyles = (theme) =>
       borderColor: theme.colors.primary,
     },
     tabText: {
-      ...theme.typography.label,
-      color: theme.colors.textSecondary,
+      ...theme.typography.sectionLabel,
+      color: muted,
     },
     tabTextActive: {
-      color: theme.colors.primary,
+      color: onPrimarySoft,
     },
     visualizerCard: {
       alignItems: 'center',
       justifyContent: 'center',
       paddingVertical: theme.spacing.lg,
-      paddingHorizontal: theme.spacing.md,
-      borderRadius: theme.radii.lg,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
+      paddingHorizontal: theme.spacing.base,
+      borderRadius: theme.radii.default,
+      backgroundColor: sunken,
+      borderColor: hairline,
       borderWidth: theme.metrics.borderWidth.hairline,
       gap: theme.spacing.sm,
     },
@@ -44,37 +52,46 @@ export const createVoiceModalStyles = (theme) =>
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      height: 56,
-      gap: theme.spacing.sm,
+      height: 44,
+      gap: theme.spacing.xs,
     },
     bar: {
-      width: 8,
-      height: 44,
-      borderRadius: theme.radii.pill,
+      width: 6,
+      height: 40,
+      borderRadius: theme.radii.full,
       backgroundColor: theme.colors.primary,
     },
+    barSoft: {
+      backgroundColor: theme.colors.primarySoft,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      borderColor: theme.colors.primary,
+    },
     barIdle: {
-      backgroundColor: theme.colors.borderStrong,
+      backgroundColor: controlBorder,
+      borderWidth: 0,
     },
     statusLabel: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+      ...theme.typography.mono,
+      color: muted,
       textAlign: 'center',
+    },
+    statusLabelActive: {
+      color: theme.colors.primary,
     },
     noticeCard: {
       flexDirection: 'row',
       alignItems: 'flex-start',
       gap: theme.spacing.sm,
       padding: theme.spacing.md,
-      borderRadius: theme.radii.md,
+      borderRadius: theme.radii.default,
       backgroundColor: theme.colors.warningSoft,
       borderColor: theme.colors.warning,
       borderWidth: theme.metrics.borderWidth.hairline,
     },
     noticeText: {
       flex: 1,
-      ...theme.typography.caption,
-      color: theme.colors.warning,
+      ...theme.typography.footnote,
+      color: onWarningSoft,
     },
     rateRow: {
       flexDirection: 'row',
@@ -82,16 +99,16 @@ export const createVoiceModalStyles = (theme) =>
       gap: theme.spacing.sm,
     },
     rateLabel: {
-      ...theme.typography.label,
-      color: theme.colors.textSecondary,
+      ...theme.typography.sectionLabel,
+      color: muted,
     },
     rateChip: {
       minHeight: theme.minTouchTarget,
       minWidth: 56,
       paddingHorizontal: theme.spacing.sm,
-      borderRadius: theme.radii.pill,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderColor: theme.colors.border,
+      borderRadius: theme.radii.full,
+      backgroundColor: sunken,
+      borderColor: hairline,
       borderWidth: theme.metrics.borderWidth.hairline,
       alignItems: 'center',
       justifyContent: 'center',
@@ -101,21 +118,21 @@ export const createVoiceModalStyles = (theme) =>
       borderColor: theme.colors.primary,
     },
     rateChipText: {
-      ...theme.typography.caption,
-      color: theme.colors.text,
+      ...theme.typography.mono,
+      color: onSurface,
     },
     rateChipTextActive: {
-      color: theme.colors.primary,
+      color: onPrimarySoft,
     },
     input: {
-      minHeight: 88,
+      minHeight: 96,
       textAlignVertical: 'top',
       ...theme.typography.body,
-      color: theme.colors.text,
+      color: onSurface,
       backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.borderStrong,
+      borderColor: controlBorder,
       borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.md,
+      borderRadius: theme.radii.default,
       padding: theme.spacing.md,
     },
     footerRow: {
@@ -126,3 +143,4 @@ export const createVoiceModalStyles = (theme) =>
       flex: 1,
     },
   });
+};
