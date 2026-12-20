@@ -160,6 +160,12 @@ Replaced root `expo-router/drawer` with `expo-router` `Stack` (`mobile/app/_layo
 - **Offline i18n extended (11 locales):** Added `chat.*`, `library.*`, `settings.*`, `compliance.*`, and `tools.*` keys across `en`, `hi`, `bn`, `ta`, `mr`, `te`, `kn`, `es`, `fr`, `ar`, and `sw` (non-English entries marked `// needs native review`), wired into `ChatTopBar.js`, `ModelsScreen.js`, `SettingsScreen.js`, `PrivacyTrustScreen.js`, and `FeaturesHubScreen.js`.
 - **Backend `RedisTelemetryStore`:** `TELEMETRY_BACKEND=redis` is already implemented in `backend/app/config.py` (`resolved_telemetry_redis_url()`) and `backend/app/services/telemetry_store.py` (`RedisTelemetryStore`, bounded rolling-window buckets without timestamps, IDs, or IPs).
 
+## Launch-Ready CI & Prebuild Audit
+
+- **Catalog CI Parity Restored:** Restored `backend/app/data/manifest.payload.json` to match signed `backend/app/data/manifest.json["payload"]` and `web/src/lib/fallbackData.ts` so `.github/workflows/ci.yml` catalog parity passes without fabricating a signature; staged verified Hugging Face URLs/SHA-256/sizes in `backend/app/data/manifest.hf.payload.json` for 1-command release signing once `vedok-ed25519-2026-01` private key/seed is supplied.
+- **Maestro E2E Selectors Updated:** Updated `mobile/.maestro/{01_onboarding_ram_check,02_family_profiles,03_chat_smoke,04_diagnostics_access,05_drawer_search_smoke}.yaml` to match redesigned Onboarding (`onboarding-ram-line`, `onboarding-browse-models-btn`) and 3-tab (`tab-chat`, `tab-settings`) testIDs.
+- **Prebuild & Audits:** Verified `npx expo prebuild --platform android --no-install` (`allowBackup=false`, `dataExtractionRules=@xml/data_extraction_rules`, `CAMERA` + `RECORD_AUDIO` permissions) and `npx expo prebuild --platform ios --no-install` (`vedok-file-utils` `NSURLIsExcludedFromBackupKey`), plus `pip-audit` (0 vulnerabilities), `web npm audit` (0 vulnerabilities), and `mobile npm audit --audit-level=high` (0 high/critical vulnerabilities).
+
 ## Swarm Quota Checkpoint — M2 Complete (Board #55)
 
 Paused due to `[quota]` warning (`gemini-4-hydrogen-high` at 13% remaining, resets `2026-12-20T08:09:12Z`). All workers are `waiting` (0 tokens). M2 edits remain uncommitted on branch `feat/field-guide-redesign`.
