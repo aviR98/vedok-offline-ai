@@ -1,17 +1,20 @@
 import React, { useMemo } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { BookOpen } from 'lucide-react-native';
+import { BookOpen, MessageSquare } from 'lucide-react-native';
 
+import { AppButton } from '../components/AppButton';
+import { DisclaimerBanner } from '../components/DisclaimerBanner';
+import { GroupedList } from '../components/GroupedList';
+import { Icon } from '../components/Icon';
+import { ListRow } from '../components/ListRow';
+import { ScreenContainer } from '../components/ScreenContainer';
 import { useApp } from '../context/AppContext';
 import { getCachedPacks } from '../services/CatalogService';
 import { FIRST_AID_DISCLAIMER, FIRST_AID_PACK_ID } from '../services/PackSearchService';
 import { useTheme } from '../theme/ThemeProvider';
 import { unwrapCatalogResult } from '../utils/catalogCompat';
 import { formatBytes } from '../utils/formatters';
-import { AppButton } from '../components/AppButton';
-import { DisclaimerBanner } from '../components/DisclaimerBanner';
-import { ScreenContainer } from '../components/ScreenContainer';
 import { createPackDetailStyles } from './PackDetailScreen.styles';
 
 export function PackDetailScreen() {
@@ -35,13 +38,15 @@ export function PackDetailScreen() {
 
   if (!pack) {
     return (
-      <ScreenContainer padded>
-        <View style={styles.hero}>
-          <Text style={styles.title}>Life Pack not found</Text>
-          <Text style={styles.summary}>
-            Refresh the signed catalog in Models & Packs to inspect this Life Pack.
-          </Text>
-          <AppButton title="Back" onPress={() => router.back()} />
+      <ScreenContainer>
+        <View style={styles.scrollContent}>
+          <View style={styles.hero}>
+            <Text style={styles.title}>Life Pack not found</Text>
+            <Text style={styles.summary}>
+              Refresh the signed catalog in Library to inspect this Life Pack.
+            </Text>
+            <AppButton title="Back" onPress={() => router.back()} />
+          </View>
         </View>
       </ScreenContainer>
     );
@@ -51,14 +56,14 @@ export function PackDetailScreen() {
   const showDisclaimer = pack.id === FIRST_AID_PACK_ID;
 
   return (
-    <ScreenContainer padded>
+    <ScreenContainer>
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <View style={styles.hero}>
           <Text testID="pack-detail-title" style={styles.title}>
             {pack.title || pack.id}
           </Text>
           <Text style={styles.summary}>
-            {pack.summary || 'Curated read-only SQLite + FTS5 knowledge pack for offline use.'}
+            {pack.summary || 'Curated offline knowledge pack ready for instant search.'}
           </Text>
         </View>
 
@@ -70,35 +75,17 @@ export function PackDetailScreen() {
           />
         ) : null}
 
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Pack Details</Text>
-          <View style={styles.specRow}>
-            <Text style={styles.specLabel}>Pack ID</Text>
-            <Text style={styles.specValue}>{pack.id}</Text>
-          </View>
-          <View style={styles.specRow}>
-            <Text style={styles.specLabel}>Size</Text>
-            <Text style={styles.specValue}>{formatBytes(pack.size_bytes)}</Text>
-          </View>
-          <View style={styles.specRow}>
-            <Text style={styles.specLabel}>License</Text>
-            <Text style={styles.specValue}>{pack.license || 'See catalog metadata'}</Text>
-          </View>
-          <View style={styles.specRow}>
-            <Text style={styles.specLabel}>Recommended Model</Text>
-            <Text style={styles.specValue}>
-              {pack.recommended_model_id || 'Any installed model'}
-            </Text>
-          </View>
-          <View style={styles.specRow}>
-            <Text style={styles.specLabel}>Min App Version</Text>
-            <Text style={styles.specValue}>{pack.min_app_version || '1.0.0'}</Text>
-          </View>
-          <View style={styles.specRowLast}>
-            <Text style={styles.specLabel}>SHA-256</Text>
-            <Text style={styles.specValue}>{shaPreview}</Text>
-          </View>
-        </View>
+        <GroupedList label="Pack Details">
+          <ListRow title="Pack ID" value={pack.id} valueMono />
+          <ListRow title="Size" value={formatBytes(pack.size_bytes)} valueMono />
+          <ListRow title="License" value={pack.license || 'See catalog metadata'} />
+          <ListRow
+            title="Recommended Model"
+            value={pack.recommended_model_id || 'Any installed model'}
+          />
+          <ListRow title="Min App Version" value={pack.min_app_version || '1.0.0'} valueMono />
+          <ListRow title="Fingerprint" value={shaPreview} valueMono />
+        </GroupedList>
 
         <View style={styles.actions}>
           {installedPack ? (
@@ -107,15 +94,22 @@ export function PackDetailScreen() {
                 testID="pack-detail-browse-btn"
                 title="Browse Offline (Instant, No AI)"
                 variant="primary"
-                icon={<BookOpen size={18} color={theme.colors.textInverse} />}
+                icon={
+                  <Icon
+                    icon={BookOpen}
+                    size="md"
+                    color={theme.colors.onPrimary || theme.colors.textInverse}
+                  />
+                }
                 onPress={() =>
                   router.push({ pathname: '/packs/reader', params: { packId: pack.id } })
                 }
               />
               <AppButton
                 testID="pack-detail-use-in-chat-btn"
-                title="Ground Chat With This Pack"
+                title="Use in Chat"
                 variant="secondary"
+                icon={<Icon icon={MessageSquare} size="md" color={theme.colors.text} />}
                 onPress={() => {
                   setActivePackId(pack.id);
                   router.navigate('/chat');
@@ -125,13 +119,13 @@ export function PackDetailScreen() {
           ) : (
             <AppButton
               testID="pack-detail-back-btn"
-              title="Back to Models & Packs to Download"
+              title="Back to Library to Download"
               variant="primary"
               onPress={() => router.back()}
             />
           )}
           <Text style={styles.note}>
-            Browse Offline reads directly from local SQLite without loading an AI model—ideal on low
+            Browse Offline reads directly from this phone without loading an AI model—ideal on low
             battery.
           </Text>
         </View>

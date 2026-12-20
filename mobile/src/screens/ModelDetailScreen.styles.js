@@ -1,36 +1,48 @@
 import { StyleSheet } from 'react-native';
 
-export const createModelDetailStyles = (theme) =>
-  StyleSheet.create({
+export const createModelDetailStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const sunkenColor = theme.colors.sunken || theme.colors.surfaceAlt;
+  const hairlineColor = theme.colors.hairline || theme.colors.border;
+
+  return StyleSheet.create({
+    root: {
+      flex: 1,
+    },
     scrollContent: {
-      gap: theme.spacing.lg,
-      paddingBottom: theme.spacing.xxl,
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.base,
+      paddingBottom: theme.spacing.xxxl,
+      gap: theme.spacing.section,
     },
     hero: {
-      gap: theme.spacing.xs,
+      gap: theme.spacing.sm,
     },
     title: {
-      ...theme.typography.headline,
-      color: theme.colors.text,
+      ...theme.typography.title,
+      color: theme.colors.onBackground || theme.colors.text,
     },
     subtitle: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+      ...theme.typography.callout,
+      color: mutedColor,
     },
     badgeRow: {
       flexDirection: 'row',
       flexWrap: 'wrap',
-      gap: theme.spacing.xs,
+      gap: theme.spacing.sm,
       marginTop: theme.spacing.xs,
     },
     badge: {
-      borderRadius: theme.radii.pill,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
+      borderRadius: theme.radii.full,
       paddingHorizontal: theme.spacing.md,
       paddingVertical: theme.spacing.xs,
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: sunkenColor,
     },
     badgeAllow: {
-      backgroundColor: theme.colors.successSoft,
+      backgroundColor: theme.colors.primarySoft,
     },
     badgeWarn: {
       backgroundColor: theme.colors.warningSoft,
@@ -39,55 +51,23 @@ export const createModelDetailStyles = (theme) =>
       backgroundColor: theme.colors.dangerSoft,
     },
     badgeText: {
-      ...theme.typography.label,
+      ...theme.typography.footnote,
+      fontFamily: theme.typography.families.sansSemiBold,
       color: theme.colors.text,
     },
     badgeTextAllow: {
-      color: theme.colors.success,
+      color: theme.colors.onPrimarySoft || theme.colors.primary,
     },
     badgeTextWarn: {
-      color: theme.colors.warning,
+      color: theme.colors.onWarningSoft || theme.colors.warning,
     },
     badgeTextBlock: {
-      color: theme.colors.danger,
+      color: theme.colors.onDangerSoft || theme.colors.danger,
     },
-    card: {
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.md,
-      gap: theme.spacing.sm,
-    },
-    cardTitle: {
-      ...theme.typography.subtitle,
-      color: theme.colors.text,
-    },
-    specRow: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: theme.spacing.sm,
-      borderBottomColor: theme.colors.border,
-      borderBottomWidth: theme.metrics.borderWidth.hairline,
-      paddingVertical: theme.spacing.xs,
-    },
-    specRowLast: {
-      flexDirection: 'row',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      gap: theme.spacing.sm,
-      paddingVertical: theme.spacing.xs,
-    },
-    specLabel: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
-    },
-    specValue: {
-      ...theme.typography.bodyMedium,
-      color: theme.colors.text,
-      flexShrink: 1,
-      textAlign: 'right',
+    crowdContainer: {
+      paddingHorizontal: theme.spacing.base,
+      paddingVertical: theme.spacing.base,
+      gap: theme.spacing.md,
     },
     kpiGrid: {
       flexDirection: 'row',
@@ -95,28 +75,29 @@ export const createModelDetailStyles = (theme) =>
     },
     kpiBox: {
       flex: 1,
-      backgroundColor: theme.colors.surfaceAlt,
-      borderRadius: theme.radii.md,
+      backgroundColor: sunkenColor,
+      borderRadius: theme.radii.default,
       padding: theme.spacing.md,
       gap: theme.spacing.xs,
     },
     kpiLabel: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+      ...theme.typography.footnote,
+      color: mutedColor,
     },
     kpiValue: {
-      ...theme.typography.title,
+      ...theme.typography.monoLg,
       color: theme.colors.primary,
     },
     note: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+      ...theme.typography.footnote,
+      color: mutedColor,
+    },
+    divider: {
+      height: theme.metrics.borderWidth.hairline,
+      backgroundColor: hairlineColor,
     },
     actions: {
       gap: theme.spacing.sm,
     },
-    statusText: {
-      ...theme.typography.caption,
-      color: theme.colors.primary,
-    },
   });
+};

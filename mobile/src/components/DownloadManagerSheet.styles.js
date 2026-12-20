@@ -8,34 +8,39 @@ function buildFillWidths() {
   return map;
 }
 
-export const createDownloadManagerStyles = (theme) =>
-  StyleSheet.create({
+export const createDownloadManagerStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const sunkenColor = theme.colors.sunken || theme.colors.surfaceAlt;
+  const hairlineColor = theme.colors.hairline || theme.colors.border;
+  const controlBorder = theme.colors.controlBorder || theme.colors.borderStrong;
+
+  return StyleSheet.create({
     list: {
       gap: theme.spacing.md,
     },
     emptyBox: {
-      backgroundColor: theme.colors.surfaceAlt,
-      borderRadius: theme.radii.md,
-      padding: theme.spacing.lg,
+      backgroundColor: sunkenColor,
+      borderRadius: theme.radii.default,
+      padding: theme.spacing.xl,
       alignItems: 'center',
-      gap: theme.spacing.xs,
+      gap: theme.spacing.sm,
     },
     emptyTitle: {
-      ...theme.typography.subtitle,
+      ...theme.typography.headline,
       color: theme.colors.text,
       textAlign: 'center',
     },
     emptyBody: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+      ...theme.typography.callout,
+      color: mutedColor,
       textAlign: 'center',
     },
     itemCard: {
       backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
+      borderColor: hairlineColor,
       borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.md,
-      padding: theme.spacing.md,
+      borderRadius: theme.radii.default,
+      padding: theme.spacing.base,
       gap: theme.spacing.sm,
     },
     itemHeader: {
@@ -49,18 +54,18 @@ export const createDownloadManagerStyles = (theme) =>
       gap: theme.spacing.xs,
     },
     itemTitle: {
-      ...theme.typography.label,
+      ...theme.typography.headline,
       color: theme.colors.text,
     },
     itemMeta: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+      ...theme.typography.mono,
+      color: mutedColor,
     },
     statusBadge: {
-      borderRadius: theme.radii.pill,
+      borderRadius: theme.radii.badge,
       paddingHorizontal: theme.spacing.sm,
       paddingVertical: theme.spacing.xs,
-      backgroundColor: theme.colors.surfaceAlt,
+      backgroundColor: sunkenColor,
     },
     statusDownloading: {
       backgroundColor: theme.colors.primarySoft,
@@ -72,26 +77,27 @@ export const createDownloadManagerStyles = (theme) =>
       backgroundColor: theme.colors.dangerSoft,
     },
     statusCompleted: {
-      backgroundColor: theme.colors.successSoft,
+      backgroundColor: theme.colors.primarySoft,
     },
     statusText: {
-      ...theme.typography.caption,
+      ...theme.typography.footnote,
+      fontFamily: theme.typography.families.sansSemiBold,
       color: theme.colors.text,
     },
     progressTrack: {
-      height: theme.spacing.sm,
+      height: 4,
       width: '100%',
-      backgroundColor: theme.colors.surfaceAlt,
-      borderRadius: theme.radii.pill,
+      backgroundColor: sunkenColor,
+      borderRadius: theme.radii.full,
       overflow: 'hidden',
     },
     progressFillBase: {
       height: '100%',
       backgroundColor: theme.colors.primary,
-      borderRadius: theme.radii.pill,
+      borderRadius: theme.radii.full,
     },
     errorText: {
-      ...theme.typography.caption,
+      ...theme.typography.footnote,
       color: theme.colors.danger,
     },
     actionsRow: {
@@ -102,9 +108,9 @@ export const createDownloadManagerStyles = (theme) =>
     iconBtn: {
       minHeight: theme.minTouchTarget,
       paddingHorizontal: theme.spacing.md,
-      borderRadius: theme.radii.md,
+      borderRadius: theme.radii.default,
       borderWidth: theme.metrics.borderWidth.hairline,
-      borderColor: theme.colors.borderStrong,
+      borderColor: controlBorder,
       backgroundColor: theme.colors.surface,
       flexDirection: 'row',
       alignItems: 'center',
@@ -120,32 +126,37 @@ export const createDownloadManagerStyles = (theme) =>
       backgroundColor: theme.colors.dangerSoft,
     },
     iconBtnPressed: {
-      opacity: 0.8,
+      backgroundColor: sunkenColor,
     },
     btnLabel: {
-      ...theme.typography.label,
+      ...theme.typography.callout,
+      fontFamily: theme.typography.families.sansSemiBold,
       color: theme.colors.text,
     },
     btnLabelInverse: {
-      ...theme.typography.label,
-      color: theme.colors.textInverse,
+      ...theme.typography.callout,
+      fontFamily: theme.typography.families.sansSemiBold,
+      color: theme.colors.onPrimary || theme.colors.textInverse,
     },
     btnLabelDanger: {
-      ...theme.typography.label,
-      color: theme.colors.danger,
+      ...theme.typography.callout,
+      fontFamily: theme.typography.families.sansSemiBold,
+      color: theme.colors.onDangerSoft || theme.colors.danger,
     },
     screenScroll: {
-      padding: theme.spacing.lg,
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.base,
       gap: theme.spacing.md,
-      paddingBottom: theme.spacing.xxl,
+      paddingBottom: theme.spacing.xxxl,
     },
     screenHeading: {
-      ...theme.typography.headline,
-      color: theme.colors.text,
+      ...theme.typography.title,
+      color: theme.colors.onBackground || theme.colors.text,
     },
     screenSubtitle: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+      ...theme.typography.callout,
+      color: mutedColor,
     },
     ...buildFillWidths(),
   });
+};

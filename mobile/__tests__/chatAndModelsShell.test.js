@@ -368,18 +368,28 @@ describe('ChatScreen & ModelsScreen Sprint 2 flows', () => {
 
     act(() => {
       tree.root.findByProps({ testID: 'model-detail-link-m1' }).props.onPress();
-      tree.root.findByProps({ testID: 'pack-browse-btn-fa' }).props.onPress();
       tree.root.findByProps({ testID: 'models-open-downloads-btn' }).props.onPress();
     });
     expect(mockPush).toHaveBeenCalledWith('/models/m1');
-    expect(mockPush).toHaveBeenCalledWith({ pathname: '/packs/reader', params: { packId: 'fa' } });
     expect(tree.root.findByProps({ testID: 'download-manager-sheet' })).toBeTruthy();
 
     // Triggering Download on m2 opens NetworkDiskGateSheet when cellular confirmation required.
-    const buttons = tree.root.findAllByProps({ title: 'Download' });
     await act(async () => {
-      await buttons[0].props.onPress();
+      await tree.root.findByProps({ testID: 'download-model-m2' }).props.onPress();
     });
     expect(tree.root.findByProps({ testID: 'network-disk-gate-sheet' })).toBeTruthy();
+
+    // Switch to Life Packs segment and open offline pack reader.
+    act(() => {
+      tree.root.findByProps({ testID: 'library-segment-control-tab-packs' }).props.onPress();
+    });
+    act(() => {
+      tree.root.findByProps({ testID: 'pack-browse-btn-fa' }).props.onPress();
+    });
+    expect(mockPush).toHaveBeenCalledWith({ pathname: '/packs/reader', params: { packId: 'fa' } });
+
+    act(() => {
+      tree.unmount();
+    });
   });
 });

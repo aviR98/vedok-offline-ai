@@ -1,129 +1,142 @@
 import { StyleSheet } from 'react-native';
 
-export const createStorageStyles = (theme) =>
-  StyleSheet.create({
-    scrollContent: {
-      gap: theme.spacing.lg,
-      paddingBottom: theme.spacing.xxl,
-    },
-    header: {
-      gap: theme.spacing.xs,
-    },
-    headline: {
-      ...theme.typography.headline,
-      color: theme.colors.text,
-    },
-    subtitle: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
-    },
-    statusText: {
-      ...theme.typography.caption,
-      color: theme.colors.primary,
-    },
-    summaryCard: {
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      overflow: 'hidden',
-    },
-    summaryRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      paddingHorizontal: theme.spacing.md,
-      paddingVertical: theme.spacing.sm,
-      gap: theme.spacing.sm,
-    },
-    summaryRowBorder: {
-      borderBottomColor: theme.colors.border,
-      borderBottomWidth: theme.metrics.borderWidth.hairline,
-    },
-    summaryLabel: {
-      ...theme.typography.label,
-      color: theme.colors.textSecondary,
-    },
-    summaryValue: {
-      ...theme.typography.mono,
-      color: theme.colors.text,
-    },
-    actionGroup: {
-      gap: theme.spacing.sm,
-    },
-    section: {
-      gap: theme.spacing.md,
-    },
-    sectionTitle: {
-      ...theme.typography.subtitle,
-      color: theme.colors.text,
-    },
-    card: {
-      backgroundColor: theme.colors.surface,
-      borderColor: theme.colors.border,
-      borderWidth: theme.metrics.borderWidth.hairline,
-      borderRadius: theme.radii.lg,
-      padding: theme.spacing.md,
-      gap: theme.spacing.xs,
-    },
-    rowBetween: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: theme.spacing.sm,
-    },
-    cardTitle: {
-      ...theme.typography.bodyMedium,
-      color: theme.colors.text,
+function buildPercentWidths() {
+  const map = {};
+  for (let pct = 0; pct <= 100; pct += 1) {
+    map[`pct${pct}`] = { width: `${pct}%` };
+  }
+  return map;
+}
+
+export const createStorageStyles = (theme) => {
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
+  const sunkenColor = theme.colors.sunken || theme.colors.surfaceAlt;
+
+  return StyleSheet.create({
+    root: {
       flex: 1,
     },
-    cardMeta: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+    scrollContent: {
+      paddingHorizontal: theme.spacing.gutter,
+      paddingTop: theme.spacing.base,
+      paddingBottom: theme.spacing.xxxl,
+      gap: theme.spacing.section,
     },
-    cardBody: {
-      ...theme.typography.bodySmall,
-      color: theme.colors.textSecondary,
+    usageSection: {
+      gap: theme.spacing.md,
     },
-    badge: {
+    usageBaseline: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      flexWrap: 'wrap',
+      gap: theme.spacing.sm,
+    },
+    usageNumber: {
+      ...theme.typography.monoLg,
+      color: theme.colors.onBackground || theme.colors.text,
+    },
+    usageLabel: {
+      ...theme.typography.callout,
+      color: mutedColor,
+    },
+    usageBarTrack: {
+      width: '100%',
+      height: theme.spacing.sm,
+      borderRadius: theme.radii.full,
+      backgroundColor: sunkenColor,
+      overflow: 'hidden',
+      flexDirection: 'row',
+      gap: 2,
+    },
+    usageBarModels: {
+      height: '100%',
+      backgroundColor: theme.colors.primary,
+    },
+    usageBarPacks: {
+      height: '100%',
+      backgroundColor: theme.colors.primarySoft,
+    },
+    usageLegend: {
+      ...theme.typography.mono,
+      color: mutedColor,
+    },
+    rowWrap: {
+      position: 'relative',
+    },
+    metaStack: {
+      gap: theme.spacing.xs,
+    },
+    metaMono: {
+      ...theme.typography.mono,
+      color: mutedColor,
+    },
+    redownloadBtn: {
+      alignSelf: 'flex-start',
+      minHeight: theme.isElder ? theme.metrics.touchTargets.standard : 32,
+      justifyContent: 'center',
+      paddingVertical: theme.spacing.xs,
+    },
+    redownloadText: {
+      ...theme.typography.footnote,
+      fontFamily: theme.typography.families.sansSemiBold,
+      color: theme.colors.primary,
+    },
+    trailingCluster: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: theme.spacing.xs,
-      borderRadius: theme.radii.pill,
-      paddingHorizontal: theme.spacing.sm,
-      paddingVertical: theme.spacing.xs,
     },
-    badgeOk: {
-      backgroundColor: theme.colors.successSoft,
+    statusCluster: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.xs,
     },
-    badgeWarn: {
-      backgroundColor: theme.colors.warningSoft,
+    statusTextOk: {
+      ...theme.typography.footnote,
+      color: theme.colors.primary,
     },
-    badgeErr: {
-      backgroundColor: theme.colors.dangerSoft,
+    statusTextIdle: {
+      ...theme.typography.footnote,
+      color: mutedColor,
     },
-    badgeIdle: {
-      backgroundColor: theme.colors.surfaceAlt,
-    },
-    badgeTextOk: {
-      ...theme.typography.caption,
-      color: theme.colors.success,
-    },
-    badgeTextErr: {
-      ...theme.typography.caption,
+    statusTextErr: {
+      ...theme.typography.footnote,
       color: theme.colors.danger,
     },
-    badgeTextIdle: {
-      ...theme.typography.caption,
-      color: theme.colors.textSecondary,
+    trashBtn: {
+      minWidth: theme.minTouchTarget,
+      minHeight: theme.minTouchTarget,
+      borderRadius: theme.radii.full,
+      alignItems: 'center',
+      justifyContent: 'center',
     },
-    actions: {
+    trashBtnPressed: {
+      backgroundColor: sunkenColor,
+    },
+    verifyProgressTrack: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 2,
+      backgroundColor: sunkenColor,
+    },
+    verifyProgressFill: {
+      height: '100%',
+      backgroundColor: theme.colors.primary,
+    },
+    sheetBody: {
+      ...theme.typography.callout,
+      color: mutedColor,
+    },
+    sheetFooterRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: theme.spacing.sm,
-      marginTop: theme.spacing.xs,
     },
     flex: {
       flex: 1,
     },
+    ...buildPercentWidths(),
   });
+};

@@ -1,12 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { Pause, Play, RotateCcw, Trash2, X } from 'lucide-react-native';
+import { Download, Pause, Play, RotateCcw, Trash2, X } from 'lucide-react-native';
 
 import { modelDownloader } from '../services/ModelDownloader';
 import { useTheme } from '../theme/ThemeProvider';
 import { formatBytes } from '../utils/formatters';
 import { AppButton } from './AppButton';
 import { AppSheet } from './AppSheet';
+import { Icon } from './Icon';
 import { createDownloadManagerStyles } from './DownloadManagerSheet.styles';
 
 function formatEta(seconds) {
@@ -37,6 +38,7 @@ export function DownloadManagerContent({
 }) {
   const theme = useTheme();
   const styles = useMemo(() => createDownloadManagerStyles(theme), [theme]);
+  const mutedColor = theme.colors.muted || theme.colors.textSecondary;
   const [tasks, setTasks] = useState([]);
   const [busyId, setBusyId] = useState(null);
   const [actionError, setActionError] = useState(null);
@@ -123,6 +125,7 @@ export function DownloadManagerContent({
 
       {tasks.length === 0 ? (
         <View testID="download-manager-empty" style={styles.emptyBox}>
+          <Icon icon={Download} size="xl" color={mutedColor} />
           <Text style={styles.emptyTitle}>No active downloads</Text>
           <Text style={styles.emptyBody}>
             Paused, active, and interrupted model or pack downloads stay saved here so you can
@@ -179,7 +182,7 @@ export function DownloadManagerContent({
                     onPress={() => handlePause(task.id)}
                     style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
                   >
-                    <Pause size={16} color={theme.colors.text} />
+                    <Icon icon={Pause} size="sm" color={theme.colors.text} />
                     <Text style={styles.btnLabel}>Pause</Text>
                   </Pressable>
                 ) : null}
@@ -197,14 +200,12 @@ export function DownloadManagerContent({
                       pressed && styles.iconBtnPressed,
                     ]}
                   >
-                    {task.status === 'failed' ? (
-                      <RotateCcw size={16} color={theme.colors.textInverse} />
-                    ) : (
-                      <Play size={16} color={theme.colors.textInverse} />
-                    )}
-                    <Text style={styles.btnLabelInverse}>
-                      {task.status === 'failed' ? 'Resume' : 'Resume'}
-                    </Text>
+                    <Icon
+                      icon={task.status === 'failed' ? RotateCcw : Play}
+                      size="sm"
+                      color={theme.colors.onPrimary || theme.colors.textInverse}
+                    />
+                    <Text style={styles.btnLabelInverse}>Resume</Text>
                   </Pressable>
                 ) : null}
 
@@ -221,7 +222,11 @@ export function DownloadManagerContent({
                       pressed && styles.iconBtnPressed,
                     ]}
                   >
-                    <X size={16} color={theme.colors.danger} />
+                    <Icon
+                      icon={X}
+                      size="sm"
+                      color={theme.colors.onDangerSoft || theme.colors.danger}
+                    />
                     <Text style={styles.btnLabelDanger}>Cancel</Text>
                   </Pressable>
                 ) : null}
@@ -235,7 +240,7 @@ export function DownloadManagerContent({
                     onPress={() => handleRemove(task.id)}
                     style={({ pressed }) => [styles.iconBtn, pressed && styles.iconBtnPressed]}
                   >
-                    <Trash2 size={16} color={theme.colors.text} />
+                    <Icon icon={Trash2} size="sm" color={theme.colors.text} />
                     <Text style={styles.btnLabel}>Clear</Text>
                   </Pressable>
                 ) : null}
