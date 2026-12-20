@@ -1,3 +1,6 @@
-import { ModelsScreen } from '../src/screens/ModelsScreen';
+import React from 'react';
+import { Redirect } from 'expo-router';
 
-export default ModelsScreen;
+export default function ModelsAliasRoute() {
+  return <Redirect href="/(tabs)/library" />;
+}

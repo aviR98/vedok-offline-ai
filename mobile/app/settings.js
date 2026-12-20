@@ -1,3 +1,6 @@
-import { SettingsScreen } from '../src/screens/SettingsScreen';
+import React from 'react';
+import { Redirect } from 'expo-router';
 
-export default SettingsScreen;
+export default function SettingsAliasRoute() {
+  return <Redirect href="/(tabs)/settings" />;
+}

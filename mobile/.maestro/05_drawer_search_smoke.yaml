@@ -11,9 +11,15 @@ appId: app.vedok.offlineai
 - tapOn:
     id: 'onboarding-explore-chat-btn'
 
-# Verify single-header Drawer shell & Model Pill switcher.
+# Verify 3-Tab shell, ChatTopBar, & Model Pill switcher.
 - assertVisible:
-    id: 'chat-nav-drawer'
+    id: 'tab-chat'
+- assertVisible:
+    id: 'tab-library'
+- assertVisible:
+    id: 'tab-settings'
+- assertVisible:
+    id: 'chat-profile-btn'
 - assertVisible:
     id: 'chat-model-pill'
 - tapOn:
@@ -23,15 +29,15 @@ appId: app.vedok.offlineai
 - tapOn:
     id: 'model-switcher-sheet-close'
 
-# Open Thread History Drawer and navigate to Global Offline Search.
+# Open Recent Chats bottom sheet and navigate to Global Offline Search.
 - tapOn:
-    id: 'chat-nav-drawer'
+    id: 'chat-nav-recent'
 - assertVisible:
-    id: 'thread-drawer'
+    id: 'recent-chats-sheet'
 - assertVisible:
-    id: 'drawer-new-chat-btn'
+    id: 'recent-chats-new-btn'
 - tapOn:
-    id: 'drawer-search-btn'
+    id: 'recent-chats-search-btn'
 - assertVisible:
     id: 'global-search-input'
 - tapOn:

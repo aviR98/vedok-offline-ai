@@ -11,7 +11,7 @@ appId: app.vedok.offlineai
 - tapOn:
     id: 'onboarding-explore-chat-btn'
 - tapOn:
-    id: 'chat-nav-settings'
+    id: 'tab-settings'
 
 # Scroll to bottom if needed on smaller screens, then tap version 5 times to unlock Diagnostics.
 - scrollUntilVisible:
