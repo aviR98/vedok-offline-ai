@@ -6,6 +6,9 @@ export const createSupportRequestStyles = (theme) => {
   const controlBorderColor = theme.colors.controlBorder || theme.colors.borderStrong;
 
   return StyleSheet.create({
+    flex: {
+      flex: 1,
+    },
     scrollContent: {
       paddingHorizontal: theme.spacing.gutter,
       paddingTop: theme.spacing.base,
@@ -137,6 +140,43 @@ export const createSupportRequestStyles = (theme) => {
     specsMeta: {
       ...theme.typography.mono,
       color: mutedColor,
+    },
+    stackSection: {
+      paddingTop: theme.spacing.sm,
+      borderTopWidth: theme.metrics.borderWidth.hairline,
+      borderTopColor: hairlineColor,
+      gap: theme.spacing.sm,
+    },
+    stackHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+    },
+    stackToggleBtn: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: theme.spacing.sm,
+      minHeight: theme.minTouchTarget,
+    },
+    clearStackBtn: {
+      minHeight: theme.minTouchTarget,
+      justifyContent: 'center',
+      paddingHorizontal: theme.spacing.sm,
+    },
+    clearStackText: {
+      ...theme.typography.footnote,
+      fontFamily: theme.typography.families.sansSemiBold,
+      color: mutedColor,
+    },
+    stackPreview: {
+      ...theme.typography.mono,
+      color: mutedColor,
+      backgroundColor: theme.colors.background,
+      borderRadius: theme.radii.badge,
+      borderWidth: theme.metrics.borderWidth.hairline,
+      borderColor: hairlineColor,
+      padding: theme.spacing.sm,
     },
     draftBanner: {
       backgroundColor: theme.colors.primarySoft,

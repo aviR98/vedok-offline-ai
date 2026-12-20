@@ -1,4 +1,5 @@
 // Redacted logger: never logs prompts, completions, PINs, or PII.
+import { recordCrashEntry } from './crashLog';
 
 const REDACTED_KEYS = new Set([
   'prompt',
@@ -43,6 +44,12 @@ export const logger = Object.freeze({
   },
   error(tag, meta) {
     console.error(`[${tag}]`, meta !== undefined ? sanitize(meta) : '');
+    if (meta && typeof meta === 'object') {
+      const code = meta.code || meta.event || meta.error || 'RUNTIME_ERROR';
+      const name = meta.name || (meta instanceof Error ? meta.name : 'Error');
+      const stack = typeof meta.stack === 'string' ? meta.stack : '';
+      recordCrashEntry({ module: String(tag || 'App'), name, code, stack });
+    }
   },
 });
 

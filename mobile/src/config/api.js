@@ -48,4 +48,5 @@ export const API_ENDPOINTS = Object.freeze({
   packs: '/v1/packs',
   telemetryBenchmarks: '/v1/telemetry/benchmarks',
   telemetrySummary: '/v1/telemetry/summary',
+  issueReport: '/v1/issues/report',
 });

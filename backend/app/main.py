@@ -20,6 +20,7 @@ from app.middleware import (
 )
 from app.observability import AppMetrics, configure_logging
 from app.routers.health import build_health_router
+from app.routers.issues import build_issues_router
 from app.routers.models import build_models_router
 from app.routers.packs import build_packs_router
 from app.routers.telemetry import build_telemetry_router
@@ -94,6 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(build_models_router(limiter))
     app.include_router(build_packs_router(limiter))
     app.include_router(build_telemetry_router(limiter, max_body_bytes=cfg.telemetry_max_body_bytes))
+    app.include_router(build_issues_router(limiter, max_body_bytes=cfg.issue_report_max_body_bytes))
     return app
 
 

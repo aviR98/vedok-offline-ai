@@ -63,6 +63,15 @@ class Settings(BaseSettings):
 
     max_body_bytes: int = Field(default=16_384, ge=0, le=1_048_576)
     telemetry_max_body_bytes: int = Field(default=2_048, ge=256, le=65_536)
+    issue_report_max_body_bytes: int = Field(default=8_192, ge=512, le=32_768)
+
+    github_issues_token: str = ""
+    github_issues_repo: str = Field(
+        default="aviR98/vedok-offline-ai",
+        min_length=3,
+        max_length=128,
+        pattern=r"^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$",
+    )
 
     telemetry_min_bucket_samples: int = Field(default=5, ge=1, le=1_000)
     telemetry_max_buckets: int = Field(default=256, ge=1, le=4_096)
