@@ -18,7 +18,7 @@ Vedok Offline AI executes quantized open-weight LLMs locally on iOS and Android 
 | --- | --- | --- |
 | **Backend API (`vedok-api`)** | [`https://vedok-api.vercel.app`](https://vedok-api.vercel.app) | `/health`, `/v1/models/manifest`, `/v1/packs` |
 | **Web Frontend (`vedok-web`)** | [`https://vedok-web.vercel.app`](https://vedok-web.vercel.app) | `/`, `/benchmarks`, `/privacy` |
-| **Android APK (`v1.0.0`)** | [GitHub Release `v1.0.0`](https://github.com/aviR98/vedok-offline-ai/releases/tag/v1.0.0) | `vedok-v1.0.0-android-arm64-v8a.apk` (`65.66 MiB`) + `SHA256SUMS.txt` |
+| **Android APK (`v1.0.1`)** | [GitHub Release `v1.0.1`](https://github.com/aviR98/vedok-offline-ai/releases/tag/v1.0.1) | `vedok-v1.0.1-android-arm64-v8a.apk` (`65.66 MiB`) + `SHA256SUMS.txt` |
 | **Life Packs (`packs-v2026.12.1`)** | [GitHub Release `packs-v2026.12.1`](https://github.com/aviR98/vedok-offline-ai/releases/tag/packs-v2026.12.1) | 3 signed SQLite packs (`36 KiB` each) |
 
 ## End-to-End System Architecture
