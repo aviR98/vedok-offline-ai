@@ -1,15 +1,28 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation, useRouter } from 'expo-router';
-import { ArrowLeft, Camera, Check, CheckCircle2, Droplets, Utensils } from 'lucide-react-native';
+import {
+  ArrowLeft,
+  Camera,
+  Check,
+  CheckCircle2,
+  Droplets,
+  Sparkles,
+  Utensils,
+} from 'lucide-react-native';
 
 import { AppButton } from '../components/AppButton';
+import { CapturedNoteBox } from '../components/CapturedNoteBox';
 import { Icon } from '../components/Icon';
+import { LocalAiResultCard } from '../components/LocalAiResultCard';
 import { ScreenContainer } from '../components/ScreenContainer';
+import { useLocalToolAi } from '../hooks/useLocalToolAi';
+import { subscribePendingToolInput } from '../services/ToolInputBridge';
 import { getPrefsStorage } from '../storage/mmkv';
 import { useTheme } from '../theme/ThemeProvider';
 import { computeMedicineScheduleStats } from '../utils/fieldMath';
 import { triggerHaptic } from '../utils/haptics';
+import { buildMedicineExplainTask, MEDICAL_DISCLAIMER } from '../utils/toolPrompts';
 import { createElderMedicineStyles } from './ElderMedicineScreen.styles';
 
 const ELDER_MEDS_KEY = 'elder_medicine_schedule_json';
@@ -60,6 +73,14 @@ export function ElderMedicineScreen({ initialMeds }) {
   const [meds, setMeds] = useState(() =>
     Array.isArray(initialMeds) && initialMeds.length > 0 ? initialMeds : loadSavedMeds(),
   );
+  const [capturedScan, setCapturedScan] = useState({ kind: 'ocr', text: '' });
+  const toolAi = useLocalToolAi();
+
+  useEffect(() => {
+    return subscribePendingToolInput('elder-medicine', (payload) => {
+      setCapturedScan({ kind: payload.kind, text: payload.text });
+    });
+  }, []);
 
   useEffect(() => {
     if (typeof navigation?.setOptions === 'function') {
@@ -115,6 +136,16 @@ export function ElderMedicineScreen({ initialMeds }) {
     });
   }, []);
 
+  const handleExplainMedicine = useCallback(async () => {
+    triggerHaptic('selection');
+    const task = buildMedicineExplainTask({
+      medicineName: primaryMed.name,
+      purpose: primaryMed.purpose,
+      scannedText: capturedScan.text,
+    });
+    await toolAi.runTask({ ...task, profileId: 'elder' });
+  }, [capturedScan.text, primaryMed.name, primaryMed.purpose, toolAi]);
+
   return (
     <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
       <View testID="elder-med-top-bar" style={styles.topBar}>
@@ -138,7 +169,14 @@ export function ElderMedicineScreen({ initialMeds }) {
           accessibilityLabel="Scan medicine strip"
           onPress={() => {
             triggerHaptic('light');
-            router.push('/scan-ocr');
+            router.push({
+              pathname: '/scan-ocr',
+              params: {
+                returnTo: '/elder-medicine',
+                returnTarget: 'elder-medicine',
+                returnLabel: 'Medicine Guide',
+              },
+            });
           }}
           style={({ pressed }) => [styles.navBtn, pressed && styles.navBtnPressed]}
         >
@@ -224,6 +262,39 @@ export function ElderMedicineScreen({ initialMeds }) {
             </React.Fragment>
           ))}
         </View>
+
+        <CapturedNoteBox
+          testID="elder-med-captured-scan"
+          kind={capturedScan.kind}
+          value={capturedScan.text}
+          onChangeText={(text) => setCapturedScan((prev) => ({ ...prev, text }))}
+          onClear={() => setCapturedScan({ kind: 'ocr', text: '' })}
+        />
+
+        <AppButton
+          testID="elder-med-ai-btn"
+          title="Explain Label in Plain Words"
+          variant="secondary"
+          loading={toolAi.loading}
+          icon={<Icon icon={Sparkles} size="lg" color={theme.colors.text} />}
+          onPress={handleExplainMedicine}
+          style={styles.doseButton}
+        />
+
+        {toolAi.loading || toolAi.result ? (
+          <LocalAiResultCard
+            testID="elder-med-ai-card"
+            title="Plain-language explanation"
+            result={toolAi.result}
+            streamText={toolAi.streamText}
+            loading={toolAi.loading}
+            hasModel={toolAi.hasModel}
+            disclaimer={MEDICAL_DISCLAIMER}
+            largeType
+            onCancel={toolAi.cancel}
+            onOpenLibrary={toolAi.openLibrary}
+          />
+        ) : null}
 
         <AppButton
           testID="elder-med-take-btn"

@@ -1,14 +1,18 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Award, Check, ListChecks, RotateCcw, Zap } from 'lucide-react-native';
+import { ArrowLeft, Award, Check, ListChecks, RotateCcw, Sparkles, Zap } from 'lucide-react-native';
 
+import { AppButton } from '../components/AppButton';
 import { Icon } from '../components/Icon';
+import { LocalAiResultCard } from '../components/LocalAiResultCard';
 import { ScreenContainer } from '../components/ScreenContainer';
+import { useLocalToolAi } from '../hooks/useLocalToolAi';
 import { getFlashcards, getStudyStreak, rateFlashcard } from '../services/StudyStore';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
 import { calculateFlashcardMastery, clampPercentage } from '../utils/studyMath';
+import { buildFlashcardHintTask } from '../utils/toolPrompts';
 import { createFlashcardsStyles } from './FlashcardsScreen.styles';
 import { resolveStudyPalette } from './SyllabusTrackerScreen.styles';
 
@@ -22,6 +26,7 @@ export function FlashcardsScreen() {
   const [streak, setStreak] = useState(() => getStudyStreak());
   const [cardIndex, setCardIndex] = useState(0);
   const [flipped, setFlipped] = useState(false);
+  const toolAi = useLocalToolAi();
 
   const mastery = useMemo(() => calculateFlashcardMastery(cards), [cards]);
   const pctStep = clampPercentage(mastery.percentage);
@@ -54,7 +59,15 @@ export function FlashcardsScreen() {
     setCards(updated.cards);
     setStreak(updated.streak);
     setFlipped(false);
+    toolAi.clear();
     setCardIndex((prev) => (updated.cards.length > 0 ? (prev + 1) % updated.cards.length : 0));
+  };
+
+  const handleExplainCard = async () => {
+    if (!currentCard) return;
+    triggerHaptic('selection');
+    const task = buildFlashcardHintTask({ card: currentCard });
+    await toolAi.runTask(task);
   };
 
   return (
@@ -96,7 +109,7 @@ export function FlashcardsScreen() {
         </Pressable>
       </View>
 
-      <View style={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.masteryGroup}>
           <View style={styles.masteryHeader}>
             <Text style={styles.masteryTag}>Active recall</Text>
@@ -148,6 +161,30 @@ export function FlashcardsScreen() {
           </View>
         ) : null}
 
+        {currentCard ? (
+          <AppButton
+            testID="flashcard-ai-hint-btn"
+            title="Memory Hint"
+            variant="secondary"
+            loading={toolAi.loading}
+            icon={<Icon icon={Sparkles} size="sm" color={palette.onSurface} />}
+            onPress={handleExplainCard}
+          />
+        ) : null}
+
+        {toolAi.loading || toolAi.result ? (
+          <LocalAiResultCard
+            testID="flashcard-ai-card"
+            title="Recall Cue"
+            result={toolAi.result}
+            streamText={toolAi.streamText}
+            loading={toolAi.loading}
+            hasModel={toolAi.hasModel}
+            onCancel={toolAi.cancel}
+            onOpenLibrary={toolAi.openLibrary}
+          />
+        ) : null}
+
         <View style={styles.ratingRow}>
           <Pressable
             testID="flashcard-rate-again"
@@ -182,7 +219,7 @@ export function FlashcardsScreen() {
             <Text style={styles.rateEasyLabel}>Easy</Text>
           </Pressable>
         </View>
-      </View>
+      </ScrollView>
     </ScreenContainer>
   );
 }

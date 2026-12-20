@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
   ArrowLeft,
   Camera,
@@ -22,12 +22,22 @@ import {
   setPendingDocumentHandoff,
 } from '../services/AttachmentService';
 import { captureAndRecognizePage, pickImageAndRecognizePage } from '../services/OcrService';
+import { setPendingToolInput } from '../services/ToolInputBridge';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
 import { createScanOcrStyles } from './ScanOcrScreen.styles';
 
 export function ScanOcrScreen({ initialPages = [] }) {
   const router = useRouter();
+  const params = useLocalSearchParams?.() || {};
+  const returnTo = Array.isArray(params.returnTo) ? params.returnTo[0] : params.returnTo;
+  const returnTarget = Array.isArray(params.returnTarget)
+    ? params.returnTarget[0]
+    : params.returnTarget;
+  const returnLabel = Array.isArray(params.returnLabel)
+    ? params.returnLabel[0]
+    : params.returnLabel;
+  const hasToolReturn = Boolean(returnTo && returnTarget);
   const theme = useTheme();
   const styles = useMemo(() => createScanOcrStyles(theme), [theme]);
   const mutedColor = theme.colors.muted || theme.colors.textSecondary;
@@ -93,6 +103,24 @@ export function ScanOcrScreen({ initialPages = [] }) {
     if (pages.length === 0 || busy) return;
     setErrorMsg('');
     triggerHaptic('success');
+    if (hasToolReturn) {
+      const combinedText = pages
+        .map((p) => String(p?.text || '').trim())
+        .filter(Boolean)
+        .join('\n\n');
+      setPendingToolInput({
+        target: returnTarget,
+        kind: 'ocr',
+        text: combinedText,
+        meta: { pageCount: pages.length },
+      });
+      if (router.canGoBack?.()) {
+        router.back();
+      } else {
+        router.replace(returnTo);
+      }
+      return;
+    }
     const docName =
       pages.length === 1 ? 'Scanned_Page_1.txt' : `Scanned_Pages_${pages.length}p.txt`;
     const attachment = processOcrTextAttachment({
@@ -228,72 +256,83 @@ export function ScanOcrScreen({ initialPages = [] }) {
           </View>
         ) : null}
 
-        <View style={styles.sectionBlock}>
-          <Text accessibilityRole="header" style={styles.sectionLabel}>
-            Send extracted text to
-          </Text>
-          <View style={styles.modeGrid}>
-            <Pressable
-              testID="scan-ocr-mode-student"
-              accessibilityRole="button"
-              accessibilityState={{ selected: destinationMode === 'student' }}
-              accessibilityLabel="Student Q&A: Generate study Q&As"
-              onPress={() => {
-                triggerHaptic('selection');
-                setDestinationMode('student');
-              }}
-              style={({ pressed }) => [
-                styles.modeCard,
-                destinationMode === 'student' && styles.modeCardSelected,
-                pressed && styles.modeCardPressed,
-              ]}
-            >
-              <View style={styles.modeHeaderRow}>
-                <Icon icon={GraduationCap} size="sm" color={theme.colors.primary} />
-                <Text
-                  style={[
-                    styles.modeTitle,
-                    destinationMode === 'student' && styles.modeTitleSelected,
-                  ]}
-                >
-                  Student Q&amp;A
-                </Text>
-              </View>
-              <Text style={styles.modeSubtitle}>Generate study Q&amp;As</Text>
-            </Pressable>
+        {hasToolReturn ? null : (
+          <View style={styles.sectionBlock}>
+            <Text accessibilityRole="header" style={styles.sectionLabel}>
+              Send extracted text to
+            </Text>
+            <View style={styles.modeGrid}>
+              <Pressable
+                testID="scan-ocr-mode-student"
+                accessibilityRole="button"
+                accessibilityState={{ selected: destinationMode === 'student' }}
+                accessibilityLabel="Student Q&A: Generate study Q&As"
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setDestinationMode('student');
+                }}
+                style={({ pressed }) => [
+                  styles.modeCard,
+                  destinationMode === 'student' && styles.modeCardSelected,
+                  pressed && styles.modeCardPressed,
+                ]}
+              >
+                <View style={styles.modeHeaderRow}>
+                  <Icon icon={GraduationCap} size="sm" color={theme.colors.primary} />
+                  <Text
+                    style={[
+                      styles.modeTitle,
+                      destinationMode === 'student' && styles.modeTitleSelected,
+                    ]}
+                  >
+                    Student Q&amp;A
+                  </Text>
+                </View>
+                <Text style={styles.modeSubtitle}>Generate study Q&amp;As</Text>
+              </Pressable>
 
-            <Pressable
-              testID="scan-ocr-mode-exam"
-              accessibilityRole="button"
-              accessibilityState={{ selected: destinationMode === 'exam' }}
-              accessibilityLabel="Exam Prep: Add to unit checklist"
-              onPress={() => {
-                triggerHaptic('selection');
-                setDestinationMode('exam');
-              }}
-              style={({ pressed }) => [
-                styles.modeCard,
-                destinationMode === 'exam' && styles.modeCardSelected,
-                pressed && styles.modeCardPressed,
-              ]}
-            >
-              <View style={styles.modeHeaderRow}>
-                <Icon icon={ClipboardCheck} size="sm" color={theme.colors.primary} />
-                <Text
-                  style={[styles.modeTitle, destinationMode === 'exam' && styles.modeTitleSelected]}
-                >
-                  Exam Prep
-                </Text>
-              </View>
-              <Text style={styles.modeSubtitle}>Add to unit checklist</Text>
-            </Pressable>
+              <Pressable
+                testID="scan-ocr-mode-exam"
+                accessibilityRole="button"
+                accessibilityState={{ selected: destinationMode === 'exam' }}
+                accessibilityLabel="Exam Prep: Add to unit checklist"
+                onPress={() => {
+                  triggerHaptic('selection');
+                  setDestinationMode('exam');
+                }}
+                style={({ pressed }) => [
+                  styles.modeCard,
+                  destinationMode === 'exam' && styles.modeCardSelected,
+                  pressed && styles.modeCardPressed,
+                ]}
+              >
+                <View style={styles.modeHeaderRow}>
+                  <Icon icon={ClipboardCheck} size="sm" color={theme.colors.primary} />
+                  <Text
+                    style={[
+                      styles.modeTitle,
+                      destinationMode === 'exam' && styles.modeTitleSelected,
+                    ]}
+                  >
+                    Exam Prep
+                  </Text>
+                </View>
+                <Text style={styles.modeSubtitle}>Add to unit checklist</Text>
+              </Pressable>
+            </View>
           </View>
-        </View>
+        )}
 
         <View style={styles.actionsBlock}>
           <AppButton
             testID="scan-ocr-index-btn"
-            title="Index & Chat with Scan"
+            title={
+              hasToolReturn
+                ? returnLabel
+                  ? `Use in ${returnLabel}`
+                  : 'Use Scan in Tool'
+                : 'Index & Chat with Scan'
+            }
             variant="primary"
             disabled={pages.length === 0 || busy}
             icon={<Icon icon={Check} size="md" color={onPrimaryColor} />}

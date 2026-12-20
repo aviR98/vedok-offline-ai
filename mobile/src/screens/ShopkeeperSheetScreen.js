@@ -1,15 +1,21 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useNavigation, useRouter } from 'expo-router';
-import { ArrowLeft, Mic, ScanLine } from 'lucide-react-native';
+import { ArrowLeft, Mic, ScanLine, Sparkles } from 'lucide-react-native';
 
+import { AppButton } from '../components/AppButton';
+import { CapturedNoteBox } from '../components/CapturedNoteBox';
 import { Icon } from '../components/Icon';
+import { LocalAiResultCard } from '../components/LocalAiResultCard';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { SegmentedControl } from '../components/SegmentedControl';
+import { useLocalToolAi } from '../hooks/useLocalToolAi';
+import { subscribePendingToolInput } from '../services/ToolInputBridge';
 import { getPrefsStorage } from '../storage/mmkv';
 import { useTheme } from '../theme/ThemeProvider';
 import { computeDailyLedger, formatINR } from '../utils/fieldMath';
 import { triggerHaptic } from '../utils/haptics';
+import { buildShopkeeperTask } from '../utils/toolPrompts';
 import { createShopkeeperSheetStyles } from './ShopkeeperSheetScreen.styles';
 
 const SHOPKEEPER_STATE_KEY = 'shopkeeper_sheet_state_json';
@@ -71,6 +77,8 @@ export function ShopkeeperSheetScreen({ initialEntries, initialInventory }) {
   const styles = useMemo(() => createShopkeeperSheetStyles(theme), [theme]);
 
   const [activeTab, setActiveTab] = useState('inventory');
+  const [capturedNote, setCapturedNote] = useState({ kind: 'voice', text: '' });
+  const toolAi = useLocalToolAi();
   const [sheetState, setSheetState] = useState(() => {
     if (Array.isArray(initialEntries) || Array.isArray(initialInventory)) {
       return {
@@ -90,6 +98,12 @@ export function ShopkeeperSheetScreen({ initialEntries, initialInventory }) {
       navigation.setOptions({ headerShown: false });
     }
   }, [navigation]);
+
+  useEffect(() => {
+    return subscribePendingToolInput('shopkeeper', (payload) => {
+      setCapturedNote({ kind: payload.kind, text: payload.text });
+    });
+  }, []);
 
   const ledgerSummary = useMemo(() => computeDailyLedger(sheetState.entries), [sheetState.entries]);
 
@@ -144,6 +158,21 @@ export function ShopkeeperSheetScreen({ initialEntries, initialInventory }) {
       return next;
     });
   }, []);
+
+  const handleRunShopAi = useCallback(
+    async (mode) => {
+      triggerHaptic('selection');
+      const task = buildShopkeeperTask({
+        mode,
+        ledgerSummary,
+        inventory: sheetState.inventory,
+        udharAccounts: DEFAULT_UDHAR_ACCOUNTS,
+        noteText: capturedNote.text,
+      });
+      await toolAi.runTask(task);
+    },
+    [capturedNote.text, ledgerSummary, sheetState.inventory, toolAi],
+  );
 
   const tabOptions = useMemo(
     () => [
@@ -228,7 +257,14 @@ export function ShopkeeperSheetScreen({ initialEntries, initialInventory }) {
             accessibilityLabel="Speak entry"
             onPress={() => {
               triggerHaptic('light');
-              router.push('/voice-input');
+              router.push({
+                pathname: '/voice-input',
+                params: {
+                  returnTo: '/shopkeeper-sheet',
+                  returnTarget: 'shopkeeper',
+                  returnLabel: 'Daily Sheet',
+                },
+              });
             }}
             style={({ pressed }) => [styles.quickActionBtn, pressed && styles.quickActionPressed]}
           >
@@ -242,7 +278,14 @@ export function ShopkeeperSheetScreen({ initialEntries, initialInventory }) {
             accessibilityLabel="Scan bill"
             onPress={() => {
               triggerHaptic('light');
-              router.push('/scan-ocr');
+              router.push({
+                pathname: '/scan-ocr',
+                params: {
+                  returnTo: '/shopkeeper-sheet',
+                  returnTarget: 'shopkeeper',
+                  returnLabel: 'Daily Sheet',
+                },
+              });
             }}
             style={({ pressed }) => [styles.quickActionBtn, pressed && styles.quickActionPressed]}
           >
@@ -250,6 +293,56 @@ export function ShopkeeperSheetScreen({ initialEntries, initialInventory }) {
             <Text style={styles.quickActionText}>Scan bill</Text>
           </Pressable>
         </View>
+
+        <CapturedNoteBox
+          testID="shopkeeper-captured-note"
+          kind={capturedNote.kind}
+          value={capturedNote.text}
+          onChangeText={(text) => setCapturedNote((prev) => ({ ...prev, text }))}
+          onClear={() => setCapturedNote({ kind: 'voice', text: '' })}
+        />
+
+        <View style={styles.aiActionsRow}>
+          <AppButton
+            testID="shopkeeper-ai-summary-btn"
+            title="Day Summary"
+            variant="secondary"
+            loading={toolAi.loading}
+            icon={<Icon icon={Sparkles} size="sm" color={theme.colors.text} />}
+            onPress={() => handleRunShopAi('summary')}
+            style={styles.aiActionBtn}
+          />
+          <AppButton
+            testID="shopkeeper-ai-restock-btn"
+            title="Restock List"
+            variant="secondary"
+            disabled={toolAi.loading}
+            onPress={() => handleRunShopAi('restock')}
+            style={styles.aiActionBtn}
+          />
+          <AppButton
+            testID="shopkeeper-ai-reminder-btn"
+            title="Udhar Draft"
+            variant="secondary"
+            disabled={toolAi.loading}
+            onPress={() => handleRunShopAi('reminder')}
+            style={styles.aiActionBtn}
+          />
+        </View>
+
+        {toolAi.loading || toolAi.result ? (
+          <LocalAiResultCard
+            testID="shopkeeper-ai-card"
+            title="Shop Assistant Draft"
+            result={toolAi.result}
+            streamText={toolAi.streamText}
+            loading={toolAi.loading}
+            hasModel={toolAi.hasModel}
+            disclaimer="Totals above use exact local math; review drafts before sending."
+            onCancel={toolAi.cancel}
+            onOpenLibrary={toolAi.openLibrary}
+          />
+        ) : null}
 
         <View style={styles.tabsSection}>
           <SegmentedControl

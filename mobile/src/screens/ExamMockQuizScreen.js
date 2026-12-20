@@ -9,12 +9,15 @@ import {
   ChevronRight,
   ListChecks,
   MessageSquare,
+  Sparkles,
   WifiOff,
 } from 'lucide-react-native';
 
 import { AppButton } from '../components/AppButton';
 import { Icon } from '../components/Icon';
+import { LocalAiResultCard } from '../components/LocalAiResultCard';
 import { ScreenContainer } from '../components/ScreenContainer';
+import { useLocalToolAi } from '../hooks/useLocalToolAi';
 import {
   DEFAULT_MOCK_TEST_SECTIONS,
   getExamPrepState,
@@ -77,6 +80,7 @@ export function ExamMockQuizScreen({ profileId: profileIdOverride = null }) {
   const [answers, setAnswers] = useState({});
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [drillReasoning, setDrillReasoning] = useState('');
+  const toolAi = useLocalToolAi();
 
   useEffect(() => {
     if (activeTab !== 'quiz') return undefined;
@@ -136,6 +140,21 @@ export function ExamMockQuizScreen({ profileId: profileIdOverride = null }) {
       maxMarks: prepState.maxMarks,
     });
     router.push('/exam-results');
+  };
+
+  const handleExplainCurrentInline = async () => {
+    if (!currentQuestion) return;
+    triggerHaptic('selection');
+    await toolAi.runTask({
+      taskId: 'exam-quiz-explain',
+      systemPrompt:
+        'Explain the correct quiz answer simply in 2 short sentences suitable for quick exam revision.',
+      userPrompt: `Question: ${currentQuestion.question}\nKey answer: ${currentQuestion.explanation}`,
+      maxTokens: 160,
+      temperature: 0.25,
+      profileId: isKidMode ? 'kid' : 'standard',
+      fallbackFn: () => currentQuestion.explanation,
+    });
   };
 
   const handleCheckDrillWithModel = () => {
@@ -283,7 +302,28 @@ export function ExamMockQuizScreen({ profileId: profileIdOverride = null }) {
                   </Text>
                 </View>
                 <Text style={styles.explanationBody}>{currentQuestion.explanation}</Text>
+                <AppButton
+                  testID="quiz-explain-ai-btn"
+                  title="Explain Simply"
+                  variant="secondary"
+                  loading={toolAi.loading}
+                  icon={<Icon icon={Sparkles} size="sm" color={palette.onSurface} />}
+                  onPress={handleExplainCurrentInline}
+                />
               </View>
+            ) : null}
+
+            {activeTab === 'quiz' && (toolAi.loading || toolAi.result) ? (
+              <LocalAiResultCard
+                testID="quiz-ai-card"
+                title="Simple Explanation"
+                result={toolAi.result}
+                streamText={toolAi.streamText}
+                loading={toolAi.loading}
+                hasModel={toolAi.hasModel}
+                onCancel={toolAi.cancel}
+                onOpenLibrary={toolAi.openLibrary}
+              />
             ) : null}
 
             <View style={styles.navRow}>

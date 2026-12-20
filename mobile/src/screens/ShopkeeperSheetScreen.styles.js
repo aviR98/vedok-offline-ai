@@ -234,5 +234,14 @@ export const createShopkeeperSheetStyles = (theme) => {
       color: mutedColor,
       paddingHorizontal: theme.spacing.xs,
     },
+    aiActionsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: theme.spacing.xs,
+    },
+    aiActionBtn: {
+      flexGrow: 1,
+      paddingHorizontal: theme.spacing.sm,
+    },
   });
 };

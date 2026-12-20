@@ -332,13 +332,14 @@ describe('B3 Navigation Shell & Mobile Shell (FDE-M08/M09/M10)', () => {
     ]);
   });
 
-  it('renders 3-tab bottom bar with 12px tab-label, 24pt/28pt icons, surface bg, and hairline border', () => {
+  it('renders 4-tab bottom bar with Tools tab, 12px tab-label, 24pt/28pt icons, surface bg, and hairline border', () => {
     let tree;
     act(() => {
       tree = renderer.create(wrap(React.createElement(TabsLayout)));
     });
 
-    expect(Object.keys(capturedTabs.screens)).toEqual(['chat', 'library', 'settings']);
+    expect(Object.keys(capturedTabs.screens)).toEqual(['chat', 'tools', 'library', 'settings']);
+    expect(capturedTabs.screens.tools.options.href).toBeUndefined();
     expect(capturedTabs.screenOptions.tabBarLabelStyle).toMatchObject({
       fontSize: 12,
       lineHeight: 13,
@@ -368,6 +369,7 @@ describe('B3 Navigation Shell & Mobile Shell (FDE-M08/M09/M10)', () => {
       .findByProps({ testID: 'tab-chat' })
       .findByProps({ accessibilityLabel: 'MessageSquare' });
     expect(elderIcon.props.size).toBe(28);
+    expect(capturedTabs.screens.tools.options.href).toBeUndefined();
 
     // Tapping profile avatar in ChatTopBar opens ProfileSwitcherSheet.
     expect(tree.root.findByProps({ testID: 'profile-switcher-sheet' }).props.visible).toBe(false);
@@ -390,6 +392,7 @@ describe('B3 Navigation Shell & Mobile Shell (FDE-M08/M09/M10)', () => {
     const settingsBadge = tree.root.findByProps({ testID: 'tab-settings-lock-badge' });
     expect(libraryBadge.findByProps({ accessibilityLabel: 'LockKeyhole' }).props.size).toBe(12);
     expect(settingsBadge.findByProps({ accessibilityLabel: 'LockKeyhole' }).props.size).toBe(12);
+    expect(capturedTabs.screens.tools.options.href).toBeNull();
 
     const preventDefault = jest.fn();
     await act(async () => {

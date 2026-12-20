@@ -2,14 +2,17 @@ import React, { useMemo, useState } from 'react';
 import { ScrollView, Text, TextInput, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { ClipboardPaste, ShieldAlert, ShieldCheck } from 'lucide-react-native';
+import { ClipboardPaste, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react-native';
 
 import { AppButton } from '../components/AppButton';
 import { Icon } from '../components/Icon';
+import { LocalAiResultCard } from '../components/LocalAiResultCard';
 import { ScreenContainer } from '../components/ScreenContainer';
+import { useLocalToolAi } from '../hooks/useLocalToolAi';
 import { useTheme } from '../theme/ThemeProvider';
 import { triggerHaptic } from '../utils/haptics';
 import { analyzeScamHeuristic } from '../utils/scamHeuristic';
+import { buildScamCheckTask } from '../utils/toolPrompts';
 import { createScamCheckStyles } from './ScamCheckScreen.styles';
 
 export function ScamCheckScreen() {
@@ -22,8 +25,17 @@ export function ScamCheckScreen() {
   const mutedColor = theme.colors.muted || theme.colors.textSecondary;
   const onPrimaryColor = theme.colors.onPrimary || theme.colors.textInverse;
   const [text, setText] = useState(incomingText ? String(incomingText) : '');
+  const toolAi = useLocalToolAi();
 
   const analysis = useMemo(() => analyzeScamHeuristic(text), [text]);
+
+  const handleLocalAiCheck = async () => {
+    const trimmed = text.trim();
+    if (!trimmed) return;
+    triggerHaptic('selection');
+    const task = buildScamCheckTask({ messageText: trimmed, analysis });
+    await toolAi.runTask(task);
+  };
 
   const handlePaste = async () => {
     const pasted = await Clipboard.getStringAsync();
@@ -96,6 +108,28 @@ export function ScamCheckScreen() {
         ) : null}
 
         <View style={styles.actions}>
+          <AppButton
+            testID="scam-ai-check-btn"
+            title="Run Local AI Check"
+            variant="secondary"
+            disabled={!text.trim()}
+            loading={toolAi.loading}
+            icon={<Icon icon={Sparkles} size="md" color={theme.colors.text} />}
+            onPress={handleLocalAiCheck}
+          />
+          {toolAi.loading || toolAi.result ? (
+            <LocalAiResultCard
+              testID="scam-ai-card"
+              title="Scam Assessment"
+              result={toolAi.result}
+              streamText={toolAi.streamText}
+              loading={toolAi.loading}
+              hasModel={toolAi.hasModel}
+              disclaimer="Never share OTP, PIN, or banking passwords."
+              onCancel={toolAi.cancel}
+              onOpenLibrary={toolAi.openLibrary}
+            />
+          ) : null}
           <AppButton
             testID="scam-deep-check-btn"
             title="Ask AI Deep Check (Incognito)"

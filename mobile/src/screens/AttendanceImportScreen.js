@@ -5,6 +5,7 @@ import {
   ArrowLeft,
   FileSpreadsheet,
   ShieldCheck,
+  Sparkles,
   Table,
   Upload,
   WifiOff,
@@ -14,17 +15,22 @@ import { AppButton } from '../components/AppButton';
 import { GroupedList } from '../components/GroupedList';
 import { Icon } from '../components/Icon';
 import { ListRow } from '../components/ListRow';
+import { LocalAiResultCard } from '../components/LocalAiResultCard';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { StatusToast } from '../components/StatusToast';
+import { useLocalToolAi } from '../hooks/useLocalToolAi';
 import {
   createSampleAttendanceSheet,
   getRecentSheets,
+  getWorkingSheet,
   importAttendanceSheetFromUri,
   pickAndImportAttendanceSheet,
   saveWorkingSheet,
 } from '../services/SpreadsheetService';
 import { useTheme } from '../theme/ThemeProvider';
+import { computeAttendanceStats } from '../utils/fieldMath';
 import { triggerHaptic } from '../utils/haptics';
+import { buildAttendanceTask } from '../utils/toolPrompts';
 import { createAttendanceImportStyles } from './AttendanceImportScreen.styles';
 
 const FALLBACK_RECENT_SHEETS = Object.freeze([
@@ -65,6 +71,7 @@ export function AttendanceImportScreen() {
 
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const toolAi = useLocalToolAi();
   const [recentSheets, setRecentSheets] = useState(() => {
     const saved = getRecentSheets();
     return saved.length > 0 ? saved : FALLBACK_RECENT_SHEETS;
@@ -126,6 +133,25 @@ export function AttendanceImportScreen() {
     },
     [router],
   );
+
+  const handleSummarizeActiveSheet = useCallback(async () => {
+    triggerHaptic('selection');
+    const activeSheet =
+      getWorkingSheet() ||
+      createSampleAttendanceSheet(
+        recentSheets[0]?.name || 'Grade_6B_Attendance.xlsx',
+        recentSheets[0]?.format === 'csv' ? 'csv' : 'xlsx',
+      );
+    const stats = computeAttendanceStats(activeSheet.rows || []);
+    const task = buildAttendanceTask({
+      mode: 'summary',
+      sheetName: activeSheet.name,
+      dateLabel: activeSheet.dateLabel || 'Today',
+      rows: activeSheet.rows || [],
+      stats,
+    });
+    await toolAi.runTask(task);
+  }, [recentSheets, toolAi]);
 
   return (
     <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
@@ -218,6 +244,28 @@ export function AttendanceImportScreen() {
             );
           })}
         </GroupedList>
+
+        <AppButton
+          testID="att-import-ai-summary-btn"
+          title="Summarize Latest Sheet"
+          variant="secondary"
+          loading={toolAi.loading}
+          icon={<Icon icon={Sparkles} size="sm" color={theme.colors.text} />}
+          onPress={handleSummarizeActiveSheet}
+        />
+
+        {toolAi.loading || toolAi.result ? (
+          <LocalAiResultCard
+            testID="att-import-ai-card"
+            title="Latest Sheet Summary"
+            result={toolAi.result}
+            streamText={toolAi.streamText}
+            loading={toolAi.loading}
+            hasModel={toolAi.hasModel}
+            onCancel={toolAi.cancel}
+            onOpenLibrary={toolAi.openLibrary}
+          />
+        ) : null}
 
         <View style={styles.footerRow}>
           <Icon icon={ShieldCheck} size="sm" color={mutedColor} />

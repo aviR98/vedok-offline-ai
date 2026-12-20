@@ -1,5 +1,5 @@
 import { getPrefsStorage } from '../storage/mmkv';
-import { inferenceService } from './InferenceService';
+import { runLocalToolTask } from './LocalToolRunner';
 
 const KEYS = Object.freeze({
   CURRENT_STORY: 'storyform_current_story_json',
@@ -529,32 +529,32 @@ function parseAiStoryResponse(rawText, fallbackStory) {
 
 export async function generateStoryOfflineOrAi(params = {}) {
   const fallback = buildOfflineStory(params);
-  try {
-    const diagnostics = inferenceService?.getDiagnostics?.();
-    if (!diagnostics?.isLoaded) {
-      return fallback;
-    }
+  const genre = getGenreMeta(params.genreId);
+  const prompt = [
+    `Write a gentle, parent-friendly ${genre.label} bedtime story for ${fallback.childName} (ages ${fallback.ageGroup}, ~${fallback.readingTime} min read).`,
+    fallback.moral ? `Include the moral: ${fallback.moral}.` : '',
+    'First line: Title. Next 3-4 short calm paragraphs. Final line starting with "Thought: ".',
+  ]
+    .filter(Boolean)
+    .join(' ');
 
-    const genre = getGenreMeta(params.genreId);
-    const prompt = [
-      `Write a gentle, parent-friendly ${genre.label} bedtime story for ${fallback.childName} (ages ${fallback.ageGroup}, ~${fallback.readingTime} min read).`,
-      fallback.moral ? `Include the moral: ${fallback.moral}.` : '',
-      'First line: Title. Next 3-4 short calm paragraphs. Final line starting with "Thought: ".',
-    ]
-      .filter(Boolean)
-      .join(' ');
+  const result = await runLocalToolTask({
+    taskId: 'story-generator',
+    systemPrompt: 'Write calm, age-appropriate bedtime stories with no scary content.',
+    userPrompt: prompt,
+    maxTokens: 420,
+    temperature: 0.7,
+    minOutputChars: 40,
+    activeModel: params.activeModel,
+    ensureLoaded: params.ensureLoaded,
+    fallbackFn: () => '',
+  });
 
-    const res = await inferenceService.generate({
-      profileId: 'standard',
-      userMessage: prompt,
-      maxTokens: 420,
-      temperature: 0.7,
-    });
-    const parsed = parseAiStoryResponse(res?.text, fallback);
-    return parsed || fallback;
-  } catch {
-    return fallback;
+  if (result.source === 'on-device-ai') {
+    const parsed = parseAiStoryResponse(result.text, fallback);
+    if (parsed) return parsed;
   }
+  return fallback;
 }
 
 export async function generateNewStoryEnding(story) {
@@ -690,36 +690,34 @@ export function buildOfflineForm({
 
 export async function generateFormOfflineOrAi(params = {}) {
   const fallback = buildOfflineForm(params);
-  try {
-    const diagnostics = inferenceService?.getDiagnostics?.();
-    if (!diagnostics?.isLoaded) {
-      return fallback;
-    }
-    const prompt = [
-      `Draft a concise, polite official ${fallback.formTypeLabel} addressed to ${fallback.recipient}.`,
-      `Subject: ${fallback.subject}.`,
-      `Applicant: ${fallback.applicantName}.`,
-      `Details: ${fallback.details}.`,
-      'Return plain text letter body only without markdown.',
-    ].join(' ');
-    const res = await inferenceService.generate({
-      profileId: 'standard',
-      userMessage: prompt,
-      maxTokens: 360,
-      temperature: 0.25,
-    });
-    const text = String(res?.text || '').trim();
-    if (text.length >= 40) {
-      return {
-        ...fallback,
-        formattedText: text,
-        source: 'on-device-ai',
-      };
-    }
-    return fallback;
-  } catch {
-    return fallback;
+  const prompt = [
+    `Draft a concise, polite official ${fallback.formTypeLabel} addressed to ${fallback.recipient}.`,
+    `Subject: ${fallback.subject}.`,
+    `Applicant: ${fallback.applicantName}.`,
+    `Details: ${fallback.details}.`,
+    'Return plain text letter body only without markdown.',
+  ].join(' ');
+
+  const result = await runLocalToolTask({
+    taskId: 'form-generator',
+    systemPrompt: 'Write clear, formal plain-text official letters without markdown.',
+    userPrompt: prompt,
+    maxTokens: 360,
+    temperature: 0.25,
+    minOutputChars: 40,
+    activeModel: params.activeModel,
+    ensureLoaded: params.ensureLoaded,
+    fallbackFn: () => '',
+  });
+
+  if (result.source === 'on-device-ai' && result.text.length >= 40) {
+    return {
+      ...fallback,
+      formattedText: result.text,
+      source: 'on-device-ai',
+    };
   }
+  return fallback;
 }
 
 export function formatFormExportText(form, fieldValues = {}) {

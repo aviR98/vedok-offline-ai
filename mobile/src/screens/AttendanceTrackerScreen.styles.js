@@ -316,5 +316,14 @@ export const createAttendanceTrackerStyles = (theme) => {
     toastPosition: {
       bottom: theme.spacing.xl,
     },
+    aiActionsRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: theme.spacing.xs,
+    },
+    aiActionBtn: {
+      flexGrow: 1,
+      paddingHorizontal: theme.spacing.sm,
+    },
   });
 };

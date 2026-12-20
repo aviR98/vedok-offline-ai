@@ -11,12 +11,15 @@ import {
   FileSpreadsheet,
   Search,
   Share2,
+  Sparkles,
 } from 'lucide-react-native';
 
 import { AppButton } from '../components/AppButton';
 import { Icon } from '../components/Icon';
+import { LocalAiResultCard } from '../components/LocalAiResultCard';
 import { ScreenContainer } from '../components/ScreenContainer';
 import { StatusToast } from '../components/StatusToast';
+import { useLocalToolAi } from '../hooks/useLocalToolAi';
 import {
   createSampleAttendanceSheet,
   exportWorkingSheet,
@@ -26,6 +29,7 @@ import {
 import { useTheme } from '../theme/ThemeProvider';
 import { computeAttendanceStats } from '../utils/fieldMath';
 import { triggerHaptic } from '../utils/haptics';
+import { buildAttendanceTask } from '../utils/toolPrompts';
 import { createAttendanceTrackerStyles } from './AttendanceTrackerScreen.styles';
 
 const DATE_LABELS = Object.freeze(['Dec 17, 2026', 'Dec 18, 2026', 'Dec 19, 2026', 'Dec 20, 2026']);
@@ -47,6 +51,7 @@ export function AttendanceTrackerScreen({ initialSheet }) {
   const [syncStatus, setSyncStatus] = useState('Direct write · Saved locally');
   const [busy, setBusy] = useState(false);
   const [toastMsg, setToastMsg] = useState('');
+  const toolAi = useLocalToolAi();
 
   useEffect(() => {
     if (typeof navigation?.setOptions === 'function') {
@@ -125,6 +130,21 @@ export function AttendanceTrackerScreen({ initialSheet }) {
   );
 
   const currentDateLabel = DATE_LABELS[dateIndex] || sheet.dateLabel || 'Dec 19, 2026';
+
+  const handleRunAttendanceAi = useCallback(
+    async (mode) => {
+      triggerHaptic('selection');
+      const task = buildAttendanceTask({
+        mode,
+        sheetName: sheet.name,
+        dateLabel: currentDateLabel,
+        rows: sheet.rows,
+        stats,
+      });
+      await toolAi.runTask(task);
+    },
+    [currentDateLabel, sheet.name, sheet.rows, stats, toolAi],
+  );
 
   return (
     <ScreenContainer edges={['top', 'left', 'right', 'bottom']}>
@@ -325,6 +345,47 @@ export function AttendanceTrackerScreen({ initialSheet }) {
             ))
           )}
         </View>
+
+        <View style={styles.aiActionsRow}>
+          <AppButton
+            testID="att-ai-summary-btn"
+            title="Absent Summary"
+            variant="secondary"
+            loading={toolAi.loading}
+            icon={<Icon icon={Sparkles} size="sm" color={theme.colors.text} />}
+            onPress={() => handleRunAttendanceAi('summary')}
+            style={styles.aiActionBtn}
+          />
+          <AppButton
+            testID="att-ai-parent-btn"
+            title="Parent Note"
+            variant="secondary"
+            disabled={toolAi.loading}
+            onPress={() => handleRunAttendanceAi('parent')}
+            style={styles.aiActionBtn}
+          />
+          <AppButton
+            testID="att-ai-quiz-btn"
+            title="Quick Quiz"
+            variant="secondary"
+            disabled={toolAi.loading}
+            onPress={() => handleRunAttendanceAi('quiz')}
+            style={styles.aiActionBtn}
+          />
+        </View>
+
+        {toolAi.loading || toolAi.result ? (
+          <LocalAiResultCard
+            testID="att-ai-card"
+            title="Attendance Assistant"
+            result={toolAi.result}
+            streamText={toolAi.streamText}
+            loading={toolAi.loading}
+            hasModel={toolAi.hasModel}
+            onCancel={toolAi.cancel}
+            onOpenLibrary={toolAi.openLibrary}
+          />
+        ) : null}
       </ScrollView>
 
       <View style={styles.footerBar}>
