@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Text, TextInput, View } from 'react-native';
+import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition';
 import { Mic, MicOff, Square, Volume2, WifiOff } from 'lucide-react-native';
@@ -77,14 +77,91 @@ export function isOfflineSttAvailable() {
   }
 }
 
-export function mapSpeechErrorMessage(errorCode, fallbackMessage) {
+export function pickInstalledSpeechLocale(preferredLocale, installedLocales = []) {
+  if (!Array.isArray(installedLocales) || installedLocales.length === 0) {
+    return preferredLocale;
+  }
+  const normalized = String(preferredLocale || 'en-US').toLowerCase();
+  const baseLang = normalized.split('-')[0];
+  const exact = installedLocales.find((item) => String(item || '').toLowerCase() === normalized);
+  if (exact) return exact;
+  const sameLang = installedLocales.find(
+    (item) =>
+      String(item || '')
+        .toLowerCase()
+        .split('-')[0] === baseLang,
+  );
+  return sameLang || preferredLocale;
+}
+
+export async function resolveInstalledSpeechLocale(languageCode) {
+  const preferred = resolveSpeechLocale(languageCode);
+  try {
+    if (typeof ExpoSpeechRecognitionModule?.getSupportedLocales !== 'function') {
+      return preferred;
+    }
+    const supported = await ExpoSpeechRecognitionModule.getSupportedLocales({});
+    return pickInstalledSpeechLocale(preferred, supported?.installedLocales);
+  } catch {
+    return preferred;
+  }
+}
+
+export function isMissingSpeechPackError(errorCode, errorMessage) {
+  if (errorCode !== 'language-not-supported') return false;
+  return !/not available to be used/i.test(String(errorMessage || ''));
+}
+
+export function canTriggerOfflineSpeechPackDownload(errorCode, errorMessage) {
+  return (
+    Platform.OS === 'android' &&
+    isMissingSpeechPackError(errorCode, errorMessage) &&
+    typeof ExpoSpeechRecognitionModule?.androidTriggerOfflineModelDownload === 'function'
+  );
+}
+
+export async function triggerOfflineSpeechPackDownload(locale) {
+  if (typeof ExpoSpeechRecognitionModule?.androidTriggerOfflineModelDownload !== 'function') {
+    return { ok: false, message: 'Offline speech pack download is unavailable on this device.' };
+  }
+  try {
+    const res = await ExpoSpeechRecognitionModule.androidTriggerOfflineModelDownload({
+      locale: locale || 'en-US',
+    });
+    if (res?.status === 'download_success') {
+      return { ok: true, message: 'Speech pack downloaded. Tap Start Listening to try again.' };
+    }
+    if (res?.status === 'download_scheduled') {
+      return {
+        ok: true,
+        message: 'Speech pack download scheduled. Wait a moment, then tap Start Listening again.',
+      };
+    }
+    return {
+      ok: true,
+      message: 'Speech pack download prompt opened. Finish installing, then try again.',
+    };
+  } catch (err) {
+    logger.warn('VoiceModal', { action: 'download_pack', locale, error: err?.message });
+    return {
+      ok: false,
+      message: 'Could not start speech pack download. Check device settings or use keyboard mic.',
+    };
+  }
+}
+
+export function mapSpeechErrorMessage(errorCode, fallbackMessage, locale = '') {
   switch (errorCode) {
     case 'aborted':
       return '';
     case 'not-allowed':
       return 'Microphone or speech recognition permission is denied. Enable it in Settings or type below.';
-    case 'language-not-supported':
     case 'service-not-allowed':
+      return 'On-device speech permission or service is blocked on this phone. Check Microphone permissions in Settings or type below.';
+    case 'language-not-supported':
+      if (/not yet downloaded/i.test(String(fallbackMessage || ''))) {
+        return `On-device speech pack (${locale || 'selected language'}) is not downloaded yet. Download it below, use your keyboard mic, or type.`;
+      }
       return 'On-device speech pack is unavailable on this phone. Use your keyboard mic or type below.';
     case 'no-speech':
     case 'speech-timeout':
@@ -187,10 +264,13 @@ export function VoiceModal({
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [sttError, setSttError] = useState('');
+  const [missingPackLocale, setMissingPackLocale] = useState('');
+  const [downloadingPack, setDownloadingPack] = useState(false);
 
   const isListeningRef = useRef(false);
   const visibleRef = useRef(Boolean(visible));
   const sessionBaseTextRef = useRef('');
+  const activeLocaleRef = useRef(resolveSpeechLocale(language));
   const [prevVisible, setPrevVisible] = useState(Boolean(visible));
 
   if (prevVisible !== Boolean(visible)) {
@@ -265,10 +345,14 @@ export function VoiceModal({
     if (!visibleRef.current || !isListeningRef.current) return;
     isListeningRef.current = false;
     setIsListening(false);
-    const notice = mapSpeechErrorMessage(event?.error, event?.message);
+    const activeLocale = activeLocaleRef.current || resolveSpeechLocale(language);
+    const notice = mapSpeechErrorMessage(event?.error, event?.message, activeLocale);
     if (notice) {
       logger.warn('VoiceModal', { action: 'event_error', error: event?.error });
       setSttError(notice);
+      setMissingPackLocale(
+        canTriggerOfflineSpeechPackDownload(event?.error, event?.message) ? activeLocale : '',
+      );
     }
   });
 
@@ -309,6 +393,7 @@ export function VoiceModal({
     }
 
     setSttError('');
+    setMissingPackLocale('');
     try {
       const perm = await ExpoSpeechRecognitionModule?.requestPermissionsAsync?.();
       if (perm && perm.granted === false) {
@@ -316,13 +401,16 @@ export function VoiceModal({
         return;
       }
 
+      const activeLocale = await resolveInstalledSpeechLocale(language);
+      activeLocaleRef.current = activeLocale;
+
       triggerHaptic('selection');
       sessionBaseTextRef.current = draftText ? draftText.trim() : '';
       isListeningRef.current = true;
       setIsListening(true);
 
       ExpoSpeechRecognitionModule?.start?.({
-        lang: resolveSpeechLocale(language),
+        lang: activeLocale,
         interimResults: true,
         requiresOnDeviceRecognition: true,
       });
@@ -330,9 +418,21 @@ export function VoiceModal({
       isListeningRef.current = false;
       setIsListening(false);
       logger.warn('VoiceModal', { action: 'start', error: err?.message });
-      setSttError(mapSpeechErrorMessage(err?.code, err?.message));
+      setSttError(mapSpeechErrorMessage(err?.code, err?.message, activeLocaleRef.current));
     }
   }, [draftText, language, stopRecognition, sttReady]);
+
+  const handleDownloadSpeechPack = useCallback(async () => {
+    if (!missingPackLocale || downloadingPack) return;
+    triggerHaptic('selection');
+    setDownloadingPack(true);
+    const outcome = await triggerOfflineSpeechPackDownload(missingPackLocale);
+    setDownloadingPack(false);
+    setSttError(outcome.message);
+    if (outcome.ok) {
+      setMissingPackLocale('');
+    }
+  }, [downloadingPack, missingPackLocale]);
 
   const handleInsert = () => {
     const content = speechText.trim();
@@ -350,6 +450,8 @@ export function VoiceModal({
     stopRecognition();
     setDraftText(null);
     setSttError('');
+    setMissingPackLocale('');
+    setDownloadingPack(false);
     setIsSpeaking(false);
     onClose?.();
   };
@@ -491,10 +593,21 @@ export function VoiceModal({
       ) : null}
 
       {mode === 'stt' && sttReady && sttError ? (
-        <View testID={`${testID}-stt-error`} style={styles.noticeCard}>
-          <Icon icon={MicOff} size="sm" color={onWarningSoftColor} />
-          <Text style={styles.noticeText}>{sttError}</Text>
-        </View>
+        <>
+          <View testID={`${testID}-stt-error`} style={styles.noticeCard}>
+            <Icon icon={MicOff} size="sm" color={onWarningSoftColor} />
+            <Text style={styles.noticeText}>{sttError}</Text>
+          </View>
+          {missingPackLocale ? (
+            <AppButton
+              testID={`${testID}-download-pack`}
+              title="Download Speech Pack"
+              variant="secondary"
+              loading={downloadingPack}
+              onPress={handleDownloadSpeechPack}
+            />
+          ) : null}
+        </>
       ) : null}
 
       {mode === 'tts' ? (
