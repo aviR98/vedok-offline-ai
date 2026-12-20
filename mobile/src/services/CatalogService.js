@@ -83,15 +83,14 @@ export function formatCatalogAge(fetchedAt, nowMs = Date.now()) {
  */
 export function classifyCachedEnvelope(
   envelope,
-  { verifyFn = verifySignedEnvelope, now = new Date(), fetchedAt = null, kind = 'manifest' } = {},
+  { verifyFn = verifySignedEnvelope, now = new Date(), fetchedAt = null } = {},
 ) {
   if (!envelope) {
     return { envelope: null, status: 'invalid_sig', fetchedAt, reason: 'No cached catalog.' };
   }
-  const normalized = normalizeCatalogEnvelope(envelope, kind);
   const check = verifyFn(envelope, { now });
   if (check.valid) {
-    return { envelope: normalized, status: 'fresh', fetchedAt, reason: null };
+    return { envelope, status: 'fresh', fetchedAt, reason: null };
   }
 
   const expiresRaw = envelope?.payload?.expires_at;
@@ -105,7 +104,7 @@ export function classifyCachedEnvelope(
       const sigCheckAtExpiry = verifyFn(envelope, { now: new Date(expiresMs - 1) });
       if (sigCheckAtExpiry.valid) {
         return {
-          envelope: normalized,
+          envelope,
           status: 'stale_offline',
           fetchedAt,
           reason: check.reason,
@@ -184,7 +183,7 @@ async function fetchVerifiedEnvelopeWithStatus(
     setCacheFn(cacheKey, rawEnvelope);
     writeFetchedAt(cacheKey, nowMs, storage);
     return {
-      envelope: normalizeCatalogEnvelope(rawEnvelope, kind),
+      envelope: rawEnvelope,
       status: 'fresh',
       fetchedAt: nowMs,
       reason: null,

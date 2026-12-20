@@ -4,7 +4,7 @@ module.exports = {
   expo: {
     name: 'Vedok Offline AI',
     slug: 'vedok-offline-ai',
-    version: '1.0.0',
+    version: '1.0.1',
     scheme: 'vedok',
     orientation: 'default',
     userInterfaceStyle: 'automatic',
@@ -29,6 +29,7 @@ module.exports = {
     },
     android: {
       package: 'app.vedok.offlineai',
+      versionCode: 2,
       allowBackup: false,
       adaptiveIcon: {
         foregroundImage: './assets/adaptive-icon.png',

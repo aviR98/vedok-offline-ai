@@ -1,10 +1,15 @@
+import manifestJson from '../../backend/app/data/manifest.json';
+import packsJson from '../../backend/app/data/packs.json';
+
 import {
   classifyCachedEnvelope,
   fetchSignedManifestWithStatus,
+  fetchSignedPacksWithStatus,
   formatCatalogAge,
   normalizeCatalogEnvelope,
 } from '../src/services/CatalogService';
 import { setPrefsStorageForTests } from '../src/storage/mmkv';
+import { verifySignedEnvelope } from '../src/utils/cryptoVerify';
 
 function makeMemoryStorage() {
   const map = new Map();
@@ -56,7 +61,7 @@ describe('CatalogService', () => {
       },
     });
     expect(expiredButSigned.status).toBe('stale_offline');
-    expect(expiredButSigned.envelope.payload.models[0].status).toBe('active');
+    expect(expiredButSigned.envelope).toEqual(SAMPLE_ENVELOPE);
 
     const tampered = classifyCachedEnvelope(SAMPLE_ENVELOPE, {
       now: new Date('2026-02-01T00:00:00Z'),
@@ -116,6 +121,31 @@ describe('CatalogService', () => {
     expect(offlineRes.status).toBe('stale_offline');
     expect(offlineRes.fetchedAt).toBe(nowMs);
     expect(offlineRes.envelope.payload.models).toHaveLength(1);
+  });
+
+  it('preserves raw Ed25519-verifiable manifest and packs envelopes after fetch and cache read', async () => {
+    const cache = new Map();
+    const nowMs = Date.parse('2026-12-20T06:00:00Z');
+
+    const manifestRes = await fetchSignedManifestWithStatus({
+      fetchFn: jest.fn(async () => ({ ok: true, json: async () => manifestJson })),
+      nowFn: () => nowMs,
+      storage,
+      getCacheFn: (k) => cache.get(k) || null,
+      setCacheFn: (k, v) => cache.set(k, v),
+    });
+    expect(manifestRes.status).toBe('fresh');
+    expect(verifySignedEnvelope(manifestRes.envelope, { now: new Date(nowMs) }).valid).toBe(true);
+
+    const packsRes = await fetchSignedPacksWithStatus({
+      fetchFn: jest.fn(async () => ({ ok: true, json: async () => packsJson })),
+      nowFn: () => nowMs,
+      storage,
+      getCacheFn: (k) => cache.get(k) || null,
+      setCacheFn: (k, v) => cache.set(k, v),
+    });
+    expect(packsRes.status).toBe('fresh');
+    expect(verifySignedEnvelope(packsRes.envelope, { now: new Date(nowMs) }).valid).toBe(true);
   });
 
   it('formats catalog age labels clearly', () => {
