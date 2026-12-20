@@ -177,6 +177,7 @@ export default function TabsLayout() {
       sceneStyle: { backgroundColor: theme.colors.background },
       tabBarActiveTintColor: theme.colors.primary,
       tabBarInactiveTintColor: mutedColor,
+      tabBarHideOnKeyboard: true,
       tabBarStyle: styles.tabBar,
       tabBarLabelStyle: styles.tabLabel,
       animation: theme.motion.reduceMotion ? 'none' : 'fade',
