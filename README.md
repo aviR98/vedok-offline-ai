@@ -12,6 +12,14 @@
 
 Vedok Offline AI executes quantized open-weight LLMs locally on iOS and Android devices through `llama.rn`, keeping prompts, completions, and chat history strictly on-device with zero user accounts. A hardened FastAPI control plane (`backend/`) serves Ed25519-signed, RFC 8785 canonicalized model and Life Pack catalogs plus strictly opt-in, k-anonymous (`sample_count >= 5`) benchmark telemetry behind daily-salted HMAC rate limiting. A Next.js 16 web app (`web/`) exposes a live RAM compatibility checker, benchmark dashboard, and store-aligned privacy page enforced by strict CSP headers and Playwright E2E tests against the live API. Monorepo quality and supply-chain integrity are gated by Husky + `lint-staged`, secret scanning, cross-stack schema contract tests, and a 7-job GitHub Actions CI pipeline.
 
+## Live Deployments
+
+| Surface | URL | Verified Routes / Status |
+| --- | --- | --- |
+| **Backend API (`vedok-api`)** | [`https://vedok-api.vercel.app`](https://vedok-api.vercel.app) | `/health`, `/v1/models/manifest`, `/v1/packs` |
+| **Web Frontend (`vedok-web`)** | [`https://vedok-web.vercel.app`](https://vedok-web.vercel.app) | `/`, `/benchmarks`, `/privacy` |
+| **Life Packs (`packs-v2026.12.1`)** | [GitHub Releases (`aviR98/vedok-offline-ai`)](https://github.com/aviR98/vedok-offline-ai/releases) | Pending manual upload of 3 signed SQLite packs |
+
 ## End-to-End System Architecture
 
 ```mermaid
@@ -137,7 +145,7 @@ pip-audit -r requirements-dev.txt --strict --progress-spinner off
 ```bash
 cd mobile
 npm ci
-cp .env.example .env   # EXPO_PUBLIC_API_BASE_URL=https://api.vedok.app
+cp .env.example .env   # EXPO_PUBLIC_API_BASE_URL=https://vedok-api.vercel.app
 
 # Quality gates
 npm run lint
