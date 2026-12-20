@@ -234,6 +234,9 @@ function ThemedStack() {
             headerLeft: () => renderBack({ navigation }),
           })}
         />
+        <Stack.Screen name="tools" options={{ headerShown: false }} />
+        <Stack.Screen name="scan-ocr" options={{ headerShown: false }} />
+        <Stack.Screen name="voice-input" options={{ headerShown: false }} />
       </Stack>
     </>
   );

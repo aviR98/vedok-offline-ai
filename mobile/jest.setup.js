@@ -315,3 +315,41 @@ jest.mock('lucide-react-native', () => {
     },
   );
 });
+
+jest.mock('expo-image-picker', () => ({
+  MediaTypeOptions: { Images: 'Images', All: 'All', Videos: 'Videos' },
+  requestCameraPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
+  requestMediaLibraryPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
+  launchCameraAsync: jest.fn(async () => ({ canceled: true, assets: null })),
+  launchImageLibraryAsync: jest.fn(async () => ({ canceled: true, assets: null })),
+}));
+
+jest.mock('expo-pdf-text-extract', () => ({
+  isAvailable: jest.fn(() => true),
+  getPageCount: jest.fn(async () => 0),
+  extractText: jest.fn(async () => ''),
+  extractTextFromPage: jest.fn(async () => ''),
+  isPasswordProtected: jest.fn(async () => false),
+  extractTextWithInfo: jest.fn(async () => ({
+    text: '',
+    pageCount: 0,
+    success: true,
+    isEncrypted: false,
+  })),
+}));
+
+jest.mock('expo-ocr-kit', () => ({
+  recognizeText: jest.fn(async () => ({ text: '', blocks: [] })),
+}));
+
+jest.mock('expo-speech-recognition', () => ({
+  useSpeechRecognitionEvent: jest.fn(),
+  ExpoSpeechRecognitionModule: {
+    supportsOnDeviceRecognition: jest.fn(() => false),
+    isRecognitionAvailable: jest.fn(() => false),
+    requestPermissionsAsync: jest.fn(async () => ({ granted: true, status: 'granted' })),
+    start: jest.fn(),
+    stop: jest.fn(),
+    abort: jest.fn(),
+  },
+}));

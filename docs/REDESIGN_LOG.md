@@ -83,6 +83,20 @@ Base commit: `65bf53e` (`main`) → branch `feat/field-guide-redesign`
 - **Web:** `npm run lint` (0 issues), `npm run typecheck` (`tsc --noEmit` OK), `npm run test:run` (8 files / 33 passed), `npx next build --webpack` (OK; Turbopack `npm run build` missing `@next/swc-darwin-arm64`), `npm run test:e2e` (3 passed against webpack build).
 - **Root:** `python3 scripts/check_secrets.py --all` (`secret-scan: OK (302 file(s) checked)`).
 
+## M2 Native Library Candidates (Expo 57 + RN 0.86 New Architecture)
+
+Inspected directly from npm registry metadata and package tarballs (`package.json`, `expo-module.config.json`, `android/build.gradle`, `ios/*.podspec`) prior to installation:
+
+| Capability | Candidate | Version | Expo 57 + New Arch Evidence | Selection |
+|---|---|---|---|---|
+| **PDF Text Extraction** | `expo-pdf-text-extract` | `1.1.0` | `expo-module.config.json` (`PdfExtractorModule`), `ExpoModulesCore` iOS pod (`>=15.1`), `ExpoModulesCorePlugin.gradle` + `com.tom-roush:pdfbox-android:2.0.27.0`, `getPageCount` + `extractTextFromPage` (per-page citations), `peerDependencies: expo >=49, react-native >=0.72` | **Selected** |
+| PDF Text Extraction (alt) | `react-native-pdf-text-extractor` | `0.1.1` | `codegenConfig: RnPdfTextExtractorSpec`, `TurboModuleRegistry.getEnforcing`, `com.facebook.react` newArch, `PDFKit` + `pdfbox-android:2.0.27.0` | Alternative |
+| **On-Device OCR** | `expo-ocr-kit` | `0.1.4` | `expo-module.config.json` (`ExpoOcrKitModule`), `ExpoModulesCore` iOS pod (`Vision`), `expo-module-gradle-plugin` + bundled `com.google.mlkit:text-recognition:16.0.1` (100% offline APK, zero Play Services download), `app.plugin.js` | **Selected** |
+| On-Device OCR (alt) | `@dariyd/react-native-text-recognition` | `2.0.21` | `codegenConfig: ReactNativeTextRecognitionSpec`, `android/src/newarch`, `peerDependencies: react-native >=0.77.3`, Apple Vision + ML Kit (Devanagari/CJK + Play Services Latin) | Alternative (kept as future regional-script OCR candidate) |
+| **Camera / Photo Picker** | `expo-image-picker` | `~57.0.22` | Listed in `mobile/node_modules/expo/bundledNativeModules.json` for Expo `57.0.34`; provides `launchCameraAsync` + `launchImageLibraryAsync` | **Selected** |
+| **Offline Speech-to-Text** | `expo-speech-recognition` | `~57.1.1` | SDK 57 release (`57.1.1`), `expo-module.config.json` (`ExpoSpeechRecognitionModule`), `ExpoModulesCore` iOS pod (`>=16.4`), `expo-module-gradle-plugin`, supports `supportsOnDeviceRecognition()` + `requiresOnDeviceRecognition: true` | **Selected** |
+| Offline STT (alt) | `whisper.rn` | `0.7.4` | `NativeRNWhisper.ts` TurboModule + JSI `whisper.cpp`, requires separate ~40–75 MB GGML model download | Alternative |
+
 ## B3 Route Map (`mobile/app/`)
 
 Replaced root `expo-router/drawer` with `expo-router` `Stack` (`mobile/app/_layout.js`) + 3-tab `(tabs)` navigator (`mobile/app/(tabs)/_layout.js`). All 28 route files are mapped with zero orphans.
@@ -121,3 +135,18 @@ Replaced root `expo-router/drawer` with `expo-router` `Stack` (`mobile/app/_layo
 | `limits-capabilities.js` | `/limits-capabilities` | Root Stack push | Stack back (`Limits & Capabilities`) | `LimitsCapabilitiesScreen` |
 | `developer-message.js` | `/developer-message` | Root Stack push | Stack back (`Developer Message`) | `DeveloperMessageScreen` |
 | `support-request.js` | `/support-request` | Root Stack push | Stack back (`Support Request`) | `SupportRequestScreen` |
+| `tools.js` | `/tools` | Root Stack push | Custom top bar (`Offline Tools`) | `FeaturesHubScreen` |
+| `scan-ocr.js` | `/scan-ocr` | Root Stack push | Custom top bar (`Scan Page & OCR`) | `ScanOcrScreen` |
+| `voice-input.js` | `/voice-input` | Root Stack push | Custom top bar (`Voice Input`) | `VoiceInputScreen` |
+
+## Swarm Quota Checkpoint — M2 Complete (Board #55)
+
+Paused due to `[quota]` warning (`gemini-4-hydrogen-high` at 13% remaining, resets `2026-12-20T08:09:12Z`). All workers are `waiting` (0 tokens). M2 edits remain uncommitted on branch `feat/field-guide-redesign`.
+
+- **Completed M2 lanes (uncommitted):**
+  - **M2 Native Deps (Lead):** `mobile/package.json`, `mobile/package-lock.json`, `mobile/app.config.js` (`expo-image-picker`, `expo-pdf-text-extract@1.1.0`, `expo-ocr-kit@0.1.4`, `expo-speech-recognition@~57.1.1`), `mobile/jest.setup.js` mocks. Verified `npx expo config --type public`.
+  - **M2 Voice (`m2-voice`, `#53`):** `mobile/src/components/VoiceModal{.js,.styles.js}`, `mobile/src/screens/VoiceInputScreen{.js,.styles.js}`, `mobile/app/voice-input.js`, `mobile/__tests__/m2Voice.test.js`. Verified eslint, prettier, `jest` (31/31 suites, 170/170 tests).
+  - **M2 Doc & OCR (`m2-doc-pipeline`, `#54`):** `mobile/src/services/{AttachmentService,OcrService}.js`, `mobile/src/components/AttachmentSheet{.js,.styles.js}`, `mobile/src/screens/ScanOcrScreen{.js,.styles.js}`, `mobile/app/scan-ocr.js`, `mobile/__tests__/m2DocOcr.test.js`. Verified eslint, prettier, `jest` (32/32 suites, 181/181 tests).
+  - **M2 Hub & Chat Doc (`m2-hub-chat`, `#55`):** `mobile/src/screens/FeaturesHubScreen{.js,.styles.js}`, `mobile/app/tools.js`, `mobile/src/screens/ChatScreen{.js,.styles.js}`, `mobile/src/components/CitationSheet.js`, `mobile/__tests__/m2HubChatDoc.test.js`. Verified `npm run lint` (0 errors), `prettier --check`, `npm test -- --silent` (33/33 suites, 186/186 tests).
+- **Remaining before M2 close & M3 start:**
+  - Register `tools`, `scan-ocr`, `voice-input` `<Stack.Screen>` entries in `mobile/app/_layout.js`, run M2 gate + per-lane commits, then execute **Milestone 3** (15 screens: Exam/Syllabus/Quiz/Flashcards, Bedtime Stories, Attendance CSV/XLSX, Forms, Professions Hub, Farmer/Elder Meds/Shopkeeper + pure JS math unit tests).

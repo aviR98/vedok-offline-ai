@@ -65,6 +65,9 @@ module.exports = {
       'expo-secure-store',
       'expo-sqlite',
       'expo-sharing',
+      'expo-image-picker',
+      'expo-ocr-kit',
+      'expo-speech-recognition',
       './plugins/withNoBackup',
     ],
     experiments: {
